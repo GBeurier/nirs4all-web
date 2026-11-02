@@ -112,11 +112,11 @@ export interface MaterializedDataset {
   /** column names from a non-numeric header, length nFeatures (absent: the
    *  columns are named by `axis`, or anonymous when axisUnit is 'index') */
   featureNames?: string[];
-  /** numeric target: value (regression) or class index (classification) */
+  /** numeric target: value (regression) or class index (classification); NaN where the target is missing */
   y: Float64Array;
   targetName: string;
   taskType: TaskType;
-  /** original labels for classification (length nSamples), parallel to y */
+  /** original labels for classification (length nSamples), parallel to y; '' where the label is missing */
   classes?: string[]
   /** original numeric target before any task encoding (NaN for non-numeric labels) — lets the UI re-encode on task-type change */
   yRaw?: Float64Array

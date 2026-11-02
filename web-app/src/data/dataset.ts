@@ -7,7 +7,7 @@ import { isRelationColumn, metadataRelations } from '@/engine/relations'
 // (+ metadata). `encodeTarget`/`inferTaskType`/`summarize` remain shared with wasm-io.ts.
 import type { MaterializedDataset, Partition, TaskType } from '@/engine/types'
 import { columnMismatch, columnName } from '@/engine/feature-identity'
-import { parseCsv } from './csv'
+import { isMissingToken, parseCsv } from './csv'
 
 export interface RawFile {
   name: string
@@ -51,7 +51,7 @@ export function datasetInputName(files: { name: string }[]): string {
 }
 
 /** Empty and conventional NA cells mark a missing target — never a value or a class. */
-export const isMissingLabel = (label: string): boolean => /^(|na|n\/a|nan|null|none)$/i.test(label.trim())
+export const isMissingLabel = (label: string): boolean => isMissingToken(label)
 
 export function inferTaskType(yNum: number[], labels: string[] | undefined): TaskType {
   if (labels && labels.some((l) => !isMissingLabel(l) && Number.isNaN(Number(l)))) {

@@ -14,6 +14,18 @@ export interface ParsedCsv {
 
 const CANDIDATES = [';', ',', '\t', /\s+/] as const
 
+// Cells that mean "no value", matched case-insensitively. This is the NA set of
+// nirs4all-io's CSV loader (pandas defaults), plus the "-" and "?" placeholders.
+const MISSING_TOKENS = new Set([
+  '', 'na', 'n/a', 'nan', 'null', 'none', '-', '?', '#n/a', '#n/a n/a', '#na', '<na>',
+  '-nan', '1.#ind', '-1.#ind', '1.#qnan', '-1.#qnan',
+])
+
+/** True when a raw cell is a missing-value token (empty, NA, N/A, NaN, null, None, -, ?, #N/A, ...). */
+export function isMissingToken(cell: string): boolean {
+  return MISSING_TOKENS.has(cell.trim().toLowerCase())
+}
+
 export function detectDelimiter(text: string): string {
   const line = text.split(/\r?\n/).find((l) => l.trim().length > 0) ?? ''
   let best = ','
@@ -43,14 +55,23 @@ function toNum(cell: string, commaDecimal: boolean): number {
 export function parseCsv(text: string, opts: { delimiter?: string } = {}): ParsedCsv {
   const delimiter = opts.delimiter ?? detectDelimiter(text)
   const commaDecimal = delimiter !== ','
-  const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0)
-  if (lines.length === 0) return { header: [], rows: [], raw: [], delimiter, hasHeader: false }
+  const isBlank = (l: string) => l.trim().length === 0
+  const allLines = text.split(/\r?\n/)
+  // newlines that end the file are not rows
+  while (allLines.length > 0 && isBlank(allLines[allLines.length - 1])) allLines.pop()
+  if (allLines.length === 0) return { header: [], rows: [], raw: [], delimiter, hasHeader: false }
+  // In a single-column file a blank line is a missing value and must keep its row,
+  // otherwise every following value shifts onto the wrong sample. Blank lines of
+  // a multi-column file are not rows.
+  const singleColumn = splitLine(allLines.find((l) => !isBlank(l)) ?? '', delimiter).length === 1
+  const lines = singleColumn ? allLines : allLines.filter((l) => !isBlank(l))
 
   const first = splitLine(lines[0], delimiter)
-  // header if the first row has any non-numeric cell while a later row is numeric
-  const firstNumeric = first.every((c) => !Number.isNaN(toNum(c, commaDecimal)))
-  const secondNumeric =
-    lines.length > 1 && splitLine(lines[1], delimiter).some((c) => !Number.isNaN(toNum(c, commaDecimal)))
+  // header if the first row has any non-numeric cell while a later row is numeric;
+  // missing-value cells (NA, blank, ...) are data, so they neither make a header nor hide one
+  const firstNumeric = first.every((c) => isMissingToken(c) || !Number.isNaN(toNum(c, commaDecimal)))
+  const next = lines.slice(1).find((l) => splitLine(l, delimiter).some((c) => !isMissingToken(c)))
+  const secondNumeric = next !== undefined && splitLine(next, delimiter).some((c) => !Number.isNaN(toNum(c, commaDecimal)))
   const hasHeader = !firstNumeric && secondNumeric
 
   const header = hasHeader ? first : first.map((_, i) => String(i))
