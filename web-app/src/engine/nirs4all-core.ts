@@ -1,3 +1,4 @@
+import type { ExecutionProfiles as CoreExecutionProfileDefinitions } from 'nirs4all'
 import {
   createDagMlModelManifest,
   createDagMlNodeResult,
@@ -56,61 +57,14 @@ export const loadDagMlDataWasm = loadDagMlDataWasmRaw as () => Promise<DagMlData
 export const loadDatasetsWasm = loadDatasetsWasmRaw as () => Promise<DatasetsMod>
 export const loadDataIoWasm = loadDataIoWasmRaw as () => Promise<{ formats: FormatsMod; io: IoMod }>
 
-export type CoreRuntimeSurface = 'python' | 'javascript_wasm' | 'rust' | 'matlab_octave'
-export type CoreProfileOperation = 'compile' | 'fit' | 'predict' | 'import' | 'export'
-export interface CoreProfileEntrypoint {
-  symbol: string
-  source: string
-}
-export type CoreProfileOperationEntry =
-  | { status: 'supported'; entrypoints: CoreProfileEntrypoint[] }
-  | { status: 'unsupported'; reason: string }
-export interface CoreExecutionProfileDefinition {
-  id: 'native-workflow' | 'native-conformal'
-  version: 1
-  title: string
-  surfaces: CoreRuntimeSurface[]
-  dependencies: string[]
-  runtime_requirements: Record<CoreRuntimeSurface, string[]>
-  content_types: { schema: string; owner: string; carried_in: string }[]
-  content_routes: {
-    operation: CoreProfileOperation
-    surface: CoreRuntimeSurface
-    route: 'public_return' | 'cli_response' | 'archive_transfer'
-    entrypoint: string
-    carries: 'host_object' | 'wrapper_json' | 'native_archive_v2'
-    schema?: string
-    fields?: string[]
-    cli_command?: string
-    mechanism?: string
-    archive_schema_version?: 2
-    calibration_in_archive?: string
-  }[]
-  operations: Record<CoreProfileOperation, Record<CoreRuntimeSurface, CoreProfileOperationEntry>>
-  limits: string[]
-}
-export interface CoreExecutionProfileDefinitions {
-  schema: 'nirs4all-core.execution-profiles.v1'
-  version: 1
-  generated_from: string
-  runtime_surfaces: CoreRuntimeSurface[]
-  operations: CoreProfileOperation[]
-  statuses: ('supported' | 'unsupported')[]
-  limits: string[]
-  profiles: CoreExecutionProfileDefinition[]
-  external_federation: {
-    surface: string
-    repository: string
-    package: string
-    core_runtime_surface: false
-    status: 'externally-federated'
-    profiles: string[]
-    contracts: string[]
-    evidence: string[]
-    entrypoints: { profile: string; operation: CoreProfileOperation; symbol: string }[]
-    note: string
-  }[]
-}
+export type {
+  RuntimeSurface as CoreRuntimeSurface,
+  ProfileOperation as CoreProfileOperation,
+  ProfileEntrypoint as CoreProfileEntrypoint,
+  ProfileOperationEntry as CoreProfileOperationEntry,
+  ExecutionProfile as CoreExecutionProfileDefinition,
+  ExecutionProfiles as CoreExecutionProfileDefinitions,
+} from 'nirs4all'
 
 /**
  * Native execution-profile DEFINITIONS generated from the nirs4all-core owner registry.

@@ -44,8 +44,14 @@ describe('custom app host contract', () => {
       'native-methods-package@1',
       'native-n4a-canonical@1',
       'n4a-container@1',
+      'onnx-linear-regression@1',
     ])
     expect(definitions.runtime_surfaces).toContain('javascript_wasm')
+    expect(definitions.external_federation).toHaveLength(1)
+    expect(definitions.external_federation[0]).toMatchObject({
+      surface: 'r',
+      profiles: ['native-workflow', 'native-conformal', 'native-methods-package', 'native-n4a-canonical', 'n4a-container'],
+    })
 
     const dataset: MaterializedDataset = {
       X: Float64Array.from(oracle.dataset.X),

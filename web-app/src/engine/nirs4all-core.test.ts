@@ -142,6 +142,7 @@ describe('nirs4all-core aggregate loaders', () => {
       ['native-methods-package', 1],
       ['native-n4a-canonical', 1],
       ['n4a-container', 1],
+      ['onnx-linear-regression', 1],
     ])
     const [workflow, conformal] = definitions.profiles
     expect(workflow.content_types).toEqual([
@@ -203,20 +204,45 @@ describe('nirs4all-core aggregate loaders', () => {
     }
   })
 
+  it('declares the owner ONNX linear profile and its exact surface operations', () => {
+    const definitions = coreExecutionProfileDefinitions()
+    const profile = definitions.profiles.find((item) => String(item.id) === 'onnx-linear-regression')!
+    expect(profile.surfaces).toEqual(['python', 'javascript_wasm', 'rust'])
+    expect(profile.content_types.map(({ schema, owner }) => [schema, owner])).toEqual([
+      ['nirs4all.onnx-linear.v1', 'nirs4all-core'],
+    ])
+    const entrypoints = (surface: typeof definitions.runtime_surfaces[number]) =>
+      Object.entries(profile.operations).flatMap(([operation, surfaces]) => {
+        const cell = surfaces[surface]
+        return cell.status === 'supported' ? [[operation, cell.entrypoints.map(({ symbol }) => symbol)]] : []
+      })
+    expect(entrypoints('python')).toEqual([
+      ['predict', ['predict_onnx_linear']], ['inspect', ['inspect_onnx_linear']], ['write', ['write_onnx_linear']],
+    ])
+    expect(entrypoints('javascript_wasm')).toEqual([
+      ['predict', ['predictOnnxLinear']], ['inspect', ['inspectOnnxLinear']], ['write', ['writeOnnxLinear']],
+    ])
+    expect(entrypoints('rust')).toEqual([['inspect', ['inspect']], ['write', ['write']]])
+    expect(entrypoints('matlab_octave')).toEqual([])
+    expect(profile.runtime_requirements.javascript_wasm.join(' ')).toMatch(/caller-supplied onnxruntime-web.*wasm execution provider/)
+  })
+
   it('keeps the snapshot a definition only: hash-verified, R federated and outside the Core surfaces', () => {
     const embedded = CORE_EXECUTION_PROFILES_JSON
     expect(createHash('sha256').update(embedded).digest('hex')).toBe(coreExecutionProfileDefinitionsSha256)
     expect(coreExecutionProfileDefinitions()).toEqual(JSON.parse(embedded))
     const mutated = coreExecutionProfileDefinitions()
-    mutated.profiles.length = 0
-    expect(coreExecutionProfileDefinitions().profiles).toHaveLength(5)
+    expect(Reflect.set(mutated.profiles, 'length', 0)).toBe(true)
+    expect(coreExecutionProfileDefinitions().profiles).toHaveLength(6)
     const definitions = coreExecutionProfileDefinitions()
     expect(definitions.runtime_surfaces).not.toContain('r')
+    expect(definitions.external_federation).toHaveLength(1)
     const [federation] = definitions.external_federation
     expect(federation).toMatchObject({ surface: 'r', core_runtime_surface: false, status: 'externally-federated' })
     expect(federation.profiles).toEqual([
       'native-workflow', 'native-conformal', 'native-methods-package', 'native-n4a-canonical', 'n4a-container',
     ])
+    expect(federation.entrypoints.every(({ profile }) => federation.profiles.includes(profile))).toBe(true)
     // The generated file must not read as installed-runtime certification.
     const generated = readFileSync(new URL('./core-execution-profiles.generated.ts', import.meta.url), 'utf8')
     expect(generated).toContain('not\n// installed-runtime certification')
