@@ -35,14 +35,16 @@ export function assertAomBudget(
   const param = (name: string): unknown => model.params[name] ?? def.params.find((p) => p.name === name)?.default
   const nTrain = ds.partitions.reduce((a, p) => a + (p === 'train' ? 1 : 0), 0) || ds.nSamples
   const folds = Math.max(2, Math.round(Number(param('cv') ?? 5)))
-  const nComp = Math.max(1, Math.round(Number(param('max_components') ?? param('n_components') ?? 10)))
+  // The AOM ridge classifier has no components; it counts as 10.
+  const components = param('max_components') ?? param('n_components')
+  const nComp = Math.max(1, Math.round(Number(components ?? 10)))
   const kinds = param('op_kinds')
   const bank = Array.isArray(kinds) && kinds.length ? kinds.length : 1
   const outerFits = Math.max(1, Math.round(Number(dsl.cv?.folds ?? 0)) + 1) // outer CV folds + final refit
   const cost = nTrain * ds.nFeatures * folds * bank * nComp * outerFits
   if (cost <= WARN_COST) return
 
-  const human = `${nTrain}×${ds.nFeatures}, screening ${bank} operators × ${folds} inner folds × ${nComp} components, ${outerFits} outer fit${outerFits === 1 ? '' : 's'}`
+  const human = `${nTrain}×${ds.nFeatures}, screening ${bank} operators × ${folds} inner folds${components === undefined ? '' : ` × ${nComp} components`}, ${outerFits} outer fit${outerFits === 1 ? '' : 's'}`
   if (opts.mainThread && cost > MAIN_THREAD_REFUSE_COST) {
     // Refuse before libn4m starts. Surface a typed RtError (B-018) — an
     // unsupported_capability (cancellable background compute) for this environment.

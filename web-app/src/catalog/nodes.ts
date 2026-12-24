@@ -226,6 +226,17 @@ export function defaultParams(type: string): Record<string, unknown> {
   return Object.fromEntries(def.params.filter((p) => p.default !== undefined).map((p) => [p.name, p.default]))
 }
 
+/** The set params of a step that its method does not have. A pipeline saved with
+ *  an earlier version keeps every value the editor wrote then. */
+export function unknownParams(step: { type: string; params: Record<string, unknown> }): string[] {
+  const def = nodeByType(step.type)
+  if (!def?.native) return []
+  return Object.keys(step.params).filter((name) => {
+    const value = step.params[name]
+    return value !== undefined && value !== null && value !== '' && !def.params.some((p) => p.name === name)
+  })
+}
+
 /** The dag-node catalog entry for a structural container kind (+ generator mode). */
 export function dagNodeFor(container: string, mode?: string): NodeDef | undefined {
   return DAG_NODES.find((n) => n.dag?.container === container && (mode === undefined || n.dag?.mode === mode))

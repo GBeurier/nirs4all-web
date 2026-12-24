@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Use the 1.11 series: Methods 1.11, DAG-ML 0.13, DMD 0.3.3, IO 0.8, Formats 0.5.1, Core 0.11, UI 0.4 and Datasets 0.5. The node forms show the parameters and defaults of Methods 1.11.
+- AOM-PLS-DA, AOM-Ridge, PLS-DA and OPLS-DA are classification models. The classification presets that name PLS-DA or AOM-PLS-DA run them; PLS-DA presets ran a PLS regression on class columns before and AOM-PLS-DA presets were left out.
+- A saved pipeline that sets a parameter its method no longer has shows a warning and its run is refused. The value was ignored without a message.
+- The augmentations that need wavelengths in nm (moisture, temperature, particle size, edge artifacts, detector roll-off) refuse a dataset with another axis unit or none.
+- The names of the AOM operators and chains come from Methods.
+- Metadata integers beyond 2^53 keep every digit, and all warnings of the inferred dataset plan are shown.
 - The links of the presets go to `recipes.nirs4all.org`, the new address of the recipe catalogue.
 - Multimodal laboratory: tick presets to run a selected subset ("Run N selected presets"), next to "Run all".
 - Multimodal laboratory: the AOM stacking preset no longer resamples spectra before AOM-PLS; AOM works on the full spectra (scores of long-spectrum datasets change).

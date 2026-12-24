@@ -239,7 +239,7 @@ export function DatasetConfigDialog({ open, ds, analysis, onOpenChange, onApply 
               )}
               {plan.warnings && plan.warnings.length > 0 && (
                 <ul className="list-inside list-disc space-y-0.5 text-xs text-brand-amber">
-                  {plan.warnings.slice(0, 4).map((w, i) => (
+                  {plan.warnings.map((w, i) => (
                     <li key={i}>{w}</li>
                   ))}
                 </ul>

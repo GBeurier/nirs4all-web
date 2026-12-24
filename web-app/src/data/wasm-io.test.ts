@@ -267,6 +267,11 @@ describe('owner logical fields: values, masks and targets', () => {
     expect(() => mapAssembledToMaterialized(full({ train: bad }))).toThrow(/does not match its 2 rows/)
   })
 
+  it('keeps every digit of integer metadata beyond 2^53', () => {
+    const ds = mapAssembledToMaterialized(full({ train: part(2, { metadata: { n_rows: 2, columns: [{ name: 'barcode', values: [9007199254740993n, 12] }] } }) }))
+    expect(ds.metadata).toEqual([{ name: 'barcode', kind: 'categorical', values: ['9007199254740993', '12'] }])
+  })
+
   it('refuses several feature sources instead of keeping the first', () => {
     const multi = part(2, { x: [mat([1, 2, 3, 4], 2, 2), mat([9, 9, 9, 9, 9, 9], 2, 3)], feature_headers: [['1', '2'], ['a', 'b', 'c']], header_units: ['nm', 'nm'] })
     expect(() => mapAssembledToMaterialized(full({ train: multi }))).toThrow(/2 feature sources/)

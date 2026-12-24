@@ -220,7 +220,7 @@ try {
         partitions: ['train', 'train', 'train', 'train', 'train', 'train', 'train', 'train'],
       },
       pipeline: { name: 'Training-score navigation fixture', steps: [], cv: { folds: 2, seed: 73 },
-        model: { id: 'fixture-pls', type: 'n4m:models.pls.pls_regression', params: { n_components: 1, scale: true } } },
+        model: { id: 'fixture-pls', type: 'n4m:models.pls.pls_regression', params: { n_components: 1 } } },
     })
     const owner = window.__n4aLastRun.rtResult
     if (!owner || owner.schema_version !== 1 || !window.__n4aLastRun.cv) throw new Error('missing real owner CV result for training-score import')

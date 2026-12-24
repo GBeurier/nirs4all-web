@@ -12,11 +12,7 @@ export default defineConfig({
     alias: {
       '@nirs4all/io-wasm/assembled-wire': path.resolve(webAppRoot, './src/engine/wasm/io/assembled-wire.mjs'),
       '@nirs4all/io-wasm/public-dataset': path.resolve(webAppRoot, './src/engine/wasm/io/public-dataset.mjs'),
-      'dag-ml-wasm/n4m-estimator-controller': path.resolve(webAppRoot, './src/engine/wasm/dagml/n4m_estimator_controller.mjs'),
-      'dag-ml-wasm/n4m-controller': path.resolve(webAppRoot, './src/engine/wasm/dagml/n4m_controller.mjs'),
-      'dag-ml-wasm/n4m-optimizer': path.resolve(webAppRoot, './src/engine/wasm/dagml/n4m_hpo_optimizer.mjs'),
-      'dag-ml-wasm/multimodal_dataset_replay.mjs': path.resolve(webAppRoot, './src/engine/wasm/dagml/multimodal_dataset_replay.mjs'),
-      'dag-ml-wasm/multimodal_dataset_replay': path.resolve(webAppRoot, './src/engine/wasm/dagml/multimodal_dataset_replay.mjs'),
+      'dag-ml-wasm/procedure-results': path.resolve(webAppRoot, './src/engine/wasm/dagml/procedure_results.mjs'),
       'dag-ml-wasm/dag_ml_wasm_bg.wasm': path.resolve(webAppRoot, './src/engine/wasm/dagml/dag_ml_wasm_bg.wasm'),
       '@nirs4all/methods': path.resolve(webAppRoot, './src/engine/wasm/methods/index.js'),
       '@nirs4all/datasets-wasm': path.resolve(webAppRoot, './src/engine/wasm/datasets/nirs4all_datasets_wasm.js'),

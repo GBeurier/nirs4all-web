@@ -53,9 +53,11 @@ describe('native catalog generated from the n4m manifest', () => {
     expect(nodeByType('n4m:models.classification.pls_lda')).toMatchObject({ category: 'model', task: 'binary' })
     expect(nodeByType('n4m:aom_pop.aom_pls')).toMatchObject({ autonomous: true, task: 'regression' })
     expect(nodeByType('n4m:aom_pop.aom_pls')?.params.find((p) => p.name === 'op_kinds')).toMatchObject({ type: 'array', itemType: 'int' })
-    expect(nodeByType('n4m:selection.spa')?.params.find((p) => p.name === 'top_k')).toMatchObject({ required: true })
-    expect(nodeByType('n4m:selection.spa')?.params.find((p) => p.name === 'top_k')?.default).toBeUndefined()
-    expect(nodeByType('n4m:splitters.kbins_stratified')?.params.find((p) => p.name === 'strategy')?.options?.map((o) => o.value)).toEqual(['uniform', 'quantile'])
+    expect(nodeByType('n4m:selection.random_frog')?.params.find((p) => p.name === 'top_k')).toMatchObject({ required: true })
+    expect(nodeByType('n4m:selection.random_frog')?.params.find((p) => p.name === 'top_k')?.default).toBeUndefined()
+    expect(nodeByType('n4m:augmentation.environmental.moisture')?.native?.axisUnit).toBe('nm')
+    expect(nodeByType('n4m:augmentation.noise.gaussian_noise')?.native?.axisUnit).toBeUndefined()
+    expect(nodeByType('n4m:splitters.kbins_stratified')?.params.find((p) => p.name === 'strategy')?.options?.map((o) => o.value)).toEqual(['uniform', 'quantile', 'kmeans'])
   })
 
   it('leaves unset optional seeds without a default and carries the recorded flag', () => {

@@ -121,7 +121,7 @@ describe('shared N4ME fixture through the web engine', () => {
       expect(folds.map((f) => [f.train, f.test])).toEqual(p.folds)
     }
     if (p.X) {
-      const out = augmentRows(type, p.params, xTrain, yTrain, p.inputs.includes('axis') ? fixture.axis : undefined)
+      const out = augmentRows(type, p.params, xTrain, yTrain, { axis: fixture.axis, axisUnit: 'nm' })
       expectClose(out.X.data, p.X.flat(), `${methodId} X`)
       if (p.Y) expectClose(out.Y.data, p.Y, `${methodId} Y`)
     }

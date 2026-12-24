@@ -59,7 +59,10 @@ function paramDef(method: N4mManifestMethod, param: NodeDefinition['parameters']
   }
 }
 
-const METHODS = new Map((manifest as N4mManifest).methods.map((m) => [m.method_id, m]))
+/** Manifest entry with the axis unit the shared manifest type does not declare. */
+type ManifestMethod = N4mManifestMethod & { axis_unit_required?: string }
+
+const METHODS = new Map<string, ManifestMethod>((manifest as N4mManifest).methods.map((m) => [m.method_id, m]))
 
 function inputUse(method: N4mManifestMethod, input: 'y' | 'labels' | 'axis'): InputUse {
   return method.inputs[input]
@@ -79,6 +82,7 @@ function nativeNode(node: NodeDefinition): NodeDef[] {
     methodId: method.method_id,
     role: node.n4m.role,
     inputs: { y: inputUse(method, 'y'), labels: inputUse(method, 'labels'), axis: inputUse(method, 'axis') },
+    ...(method.axis_unit_required && { axisUnit: method.axis_unit_required }),
   }
   const def: NodeDef = {
     id: method.method_id,

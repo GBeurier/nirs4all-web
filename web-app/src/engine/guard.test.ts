@@ -63,13 +63,13 @@ describe('assertAomBudget', () => {
   it('honours an explicit operator bank + inner CV folds in the estimate', () => {
     const onP = vi.fn()
     // a tiny 1-operator, 2-fold screen on the same size stays under the warn bound
-    assertAomBudget(ds(1000, 1000), dsl('n4m:aom_pop.aom_pls', { op_kinds: [0], cv: 2 }), onP)
+    assertAomBudget(ds(1000, 1000), dsl('n4m:aom_pop.aom_pls', { op_kinds: [0], cv: 2, max_components: 3 }), onP)
     expect(onP).not.toHaveBeenCalled()
   })
 
   it('includes outer CV folds in the AOM estimate', () => {
     const onP = vi.fn()
-    assertAomBudget(ds(1000, 1000), dsl('n4m:aom_pop.aom_pls', { op_kinds: [0], cv: 2 }, { folds: 10, seed: 1 }), onP)
+    assertAomBudget(ds(1000, 1000), dsl('n4m:aom_pop.aom_pls', { op_kinds: [0], cv: 2, max_components: 3 }, { folds: 10, seed: 1 }), onP)
     expect(onP).toHaveBeenCalledTimes(1)
   })
 })

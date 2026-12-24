@@ -1,5 +1,5 @@
 import { loadDagMlWasm, loadDatasetsWasm, loadMethodsWasm, upstreams } from '../engine/nirs4all-core'
-import { N4mWasmSourceController } from 'dag-ml-wasm/n4m-source-controller'
+import { N4mWasmSourceController } from 'nirs4all/methods/n4m-source-controller'
 
 export { N4mWasmSourceController }
 export type LabDag = Awaited<ReturnType<typeof loadDagMlWasm>>

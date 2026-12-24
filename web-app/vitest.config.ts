@@ -46,12 +46,7 @@ export default defineConfig({
       '@nirs4all/io-wasm': path.resolve(__dirname, './src/engine/wasm/io/nirs4all_io_wasm.js'),
       'dag-ml-data-wasm': path.resolve(__dirname, './src/engine/wasm/dagml-data/dag_ml_data_wasm.js'),
       // Public DAG subpaths must precede the bare package alias.
-      'dag-ml-wasm/n4m-estimator-controller': path.resolve(__dirname, './src/engine/wasm/dagml/n4m_estimator_controller.mjs'),
-      'dag-ml-wasm/n4m-controller': path.resolve(__dirname, './src/engine/wasm/dagml/n4m_controller.mjs'),
-      'dag-ml-wasm/n4m-source-controller': path.resolve(__dirname, './src/engine/wasm/dagml/n4m_source_controller.mjs'),
-      'dag-ml-wasm/n4m-optimizer': path.resolve(__dirname, './src/engine/wasm/dagml/n4m_hpo_optimizer.mjs'),
-      'dag-ml-wasm/multimodal_dataset_replay': path.resolve(__dirname, './src/engine/wasm/dagml/multimodal_dataset_replay.mjs'),
-      'dag-ml-wasm/multimodal_dataset_replay.mjs': path.resolve(__dirname, './src/engine/wasm/dagml/multimodal_dataset_replay.mjs'),
+      'dag-ml-wasm/procedure-results': path.resolve(__dirname, './src/engine/wasm/dagml/procedure_results.mjs'),
       'dag-ml-wasm/dag_ml_wasm_bg.wasm': path.resolve(__dirname, './src/engine/wasm/dagml/dag_ml_wasm_bg.wasm'),
       'dag-ml-wasm': path.resolve(__dirname, './src/engine/wasm/dagml/dag_ml_wasm.js'),
       '@': path.resolve(__dirname, './src'),

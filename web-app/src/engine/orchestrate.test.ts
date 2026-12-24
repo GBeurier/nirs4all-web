@@ -7,7 +7,7 @@
 // preceding preprocessing" bug). These tests pin the contract with a mock backend
 // that records exactly what reaches it — no libn4m WASM needed.
 import { describe, expect, it } from 'vitest'
-import { trainAndPredict, type ModelBackend, type ModelSpec } from './orchestrate'
+import { clampNcomp, trainAndPredict, type ModelBackend, type ModelSpec } from './orchestrate'
 import type { FittedTransformer, Preprocessor } from './methods/preproc'
 import type { Mat } from './algo/linalg'
 import { mat } from './algo/linalg'
@@ -104,6 +104,10 @@ describe('trainAndPredict autonomous bypass', () => {
     expect(seen.fitX?.data[0]).toBe(d.X[trainIdx[0] * d.nFeatures]) // unmodified
     expect(seen.predX?.rows).toBe(predIdx.length)
     expect(seen.predX?.data[0]).toBe(d.X[predIdx[0] * d.nFeatures]) // unmodified
+  })
+
+  it('leaves the number of components to the method when it is 0', () => {
+    expect([0, 3, 50].map((n) => clampNcomp(n, mat(10, 6)))).toEqual([0, 3, 6])
   })
 
   it('DOES preprocess for a non-autonomous model (PLS) — the chain still runs', () => {

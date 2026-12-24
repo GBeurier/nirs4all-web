@@ -12,7 +12,7 @@ vi.mock('./methods/n4m', () => ({ splitRows: calls.split }))
 vi.mock('./dagml-engine', () => ({ DagMlEngine: class { run = calls.unrelated } }))
 vi.mock('./nirs4all-core', async original => ({ ...await original<typeof import('./nirs4all-core')>(), loadMethodsWasm: calls.loadMethods, loadDatasetsWasm: async () => ({ sha256: () => 'a'.repeat(64) }) }))
 vi.mock('./dagml-data', async importOriginal => ({ ...await importOriginal<typeof import('./dagml-data')>(), materializeViaProvider: calls.provider }))
-vi.mock('./wasm/dagml/n4m_controller.mjs', () => ({ N4mWasmRegressionController: class {
+vi.mock('nirs4all/methods/n4m-controller', () => ({ N4mWasmRegressionController: class {
   callback = vi.fn(() => { throw new Error('Contract tests must not call numerical controllers') })
   manifest() { return { controller_id: 'controller:methods.wasm.regression', controller_version: '1.1.0' } }
   close = calls.close

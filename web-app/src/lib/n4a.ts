@@ -49,6 +49,7 @@ export interface N4aBundle {
 // N4ME Uint8Array payloads that JSON.stringify would turn into {"0":…} objects.
 // Every typed array travels as its exact little-endian bytes (base64), so NaN,
 // ±Infinity, -0 and every finite bit pattern survive; Int32 keeps its integer range.
+// A bigint (an integer metadata value beyond 2^53 of a retained IO record) travels as text.
 type NumericArray = Float64Array | Float32Array | Int32Array
 interface NumericArrayCtor { new (buffer: ArrayBuffer, byteOffset: number, length: number): NumericArray; BYTES_PER_ELEMENT: number }
 const NUMERIC_TAGS: Record<string, NumericArrayCtor> = { $f64le: Float64Array, $f32le: Float32Array, $i32le: Int32Array }
@@ -88,6 +89,7 @@ function replacer(_k: string, v: unknown): unknown {
   if (v instanceof Float32Array) return { $f32le: toBase64(littleEndianBytes(v)) }
   if (v instanceof Int32Array) return { $i32le: toBase64(littleEndianBytes(v)) }
   if (v instanceof Uint8Array) return { $u8: toBase64(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)) }
+  if (typeof v === 'bigint') return { $int: v.toString() }
   return v
 }
 function reviver(_k: string, v: unknown): unknown {
@@ -99,6 +101,7 @@ function reviver(_k: string, v: unknown): unknown {
     for (const tag of Object.keys(NUMERIC_TAGS)) {
       if (tag in t && typeof t[tag] === 'string') return numericArrayFrom(tag, t[tag] as string)
     }
+    if ('$int' in t && typeof t.$int === 'string') return BigInt(t.$int)
     if ('$u8' in t && typeof t.$u8 === 'string') return fromBase64(t.$u8)
   }
   return v

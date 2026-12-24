@@ -164,7 +164,8 @@ interface IoBlock {
   y: IoTargets | null
   y_headers: string[]
   y_categorical?: Record<string, { categories?: string[] }>
-  metadata: { n_rows: number; columns: { name: string; values: (number | string | null)[] }[] } | null
+  /** integers beyond 2^53 arrive as bigint */
+  metadata: { n_rows: number; columns: { name: string; values: (number | bigint | string | null)[] }[] } | null
   weights: Float64Array | null
   weights_header: string | null
 }
@@ -236,7 +237,7 @@ export function classifyIoPartition(name: string): Partition {
 }
 
 const valuesOf = (b: IoBlock, name: string) => b.metadata?.columns.find((c) => c.name === name)?.values
-const cellId = (value: number | string | null | undefined): string | null => (value === null || value === undefined || value === '' ? null : String(value))
+const cellId = (value: number | bigint | string | null | undefined): string | null => (value === null || value === undefined || value === '' ? null : String(value))
 
 /**
  * The owner feature axis of the first source. Numeric coordinates are decoded with the owner
@@ -457,13 +458,14 @@ export function mapAssembledToMaterialized(full: AssembledFull, choice: IoProjec
   }
   const metadata = metaSchema.length
     ? metaSchema.map((nameCol) => {
-        const vals: (number | string | null)[] = []
+        const vals: (number | bigint | string | null)[] = []
         for (const p of used) {
           const col = (full.blocks[p].metadata?.columns ?? []).find((c) => c.name === nameCol)
           for (let r = 0; r < full.blocks[p].x[0].n_rows; r++) vals.push(col ? col.values[r] ?? null : null)
         }
-        const nonNull = vals.filter((v): v is number | string => v !== null)
-        const numeric = !isRelationColumn(nameCol) && nonNull.length > 0 && nonNull.every((v) => Number.isFinite(Number(v)))
+        const nonNull = vals.filter((v) => v !== null)
+        // a Number would round a bigint, so such a column keeps its digits as text
+        const numeric = !isRelationColumn(nameCol) && nonNull.length > 0 && nonNull.every((v) => typeof v !== 'bigint' && Number.isFinite(Number(v)))
         return numeric
           ? { name: nameCol, kind: 'numeric' as const, values: vals.map((v) => (v === null ? null : Number(v))) }
           : { name: nameCol, kind: 'categorical' as const, values: vals.map((v) => (v === null ? null : String(v))) }

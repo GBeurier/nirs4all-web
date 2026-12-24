@@ -1,6 +1,6 @@
 import * as Icons from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { defaultParams, MAIN_CHAIN_CATEGORIES, nodeByType } from '@/catalog/nodes'
+import { defaultParams, MAIN_CHAIN_CATEGORIES, nodeByType, unknownParams } from '@/catalog/nodes'
 import type {
   ContainerNode,
   ContainerType,
@@ -424,6 +424,13 @@ export function pipelineWarnings(dsl: PipelineDSL): string[] {
     out.push(`${nodeByType(dsl.model!.type)?.name ?? dsl.model!.type}: external preprocessing and DAG containers are ignored because the model screens preprocessing internally.`)
   }
   const containers = dsl.containers ?? []
+  // a pipeline saved with an earlier version can carry parameters its methods no longer have
+  const steps = [dsl.split, ...dsl.steps, ...(dsl.branch?.branches ?? []).flatMap((b) => b.steps),
+    ...containers.flatMap((c) => c.branches.flatMap((b) => b.steps)), dsl.model]
+  for (const step of steps) {
+    const unknown = step ? unknownParams(step) : []
+    if (step && unknown.length) out.push(`${nodeByType(step.type)?.name ?? step.type} has no parameter ${unknown.join(', ')}. The run will be refused: remove the step and add it again.`)
+  }
   for (const c of containers) {
     const label = nodeByType(c.container === 'generator' ? (c.mode === 'cartesian' ? 'GeneratorCartesian' : 'GeneratorOr') : c.container === 'concat_transform' ? 'ConcatTransform' : c.container === 'merge' ? 'Merge' : 'Branch')?.name ?? c.container
     const nonEmpty = c.branches.filter((b) => b.steps.length > 0)

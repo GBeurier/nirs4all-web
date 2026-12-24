@@ -1,28 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { formatRanking, operatorLabel, summarizeAomFit } from './aomSelection'
+import { formatRanking, summarizeAomFit } from './aomSelection'
 
 const matrix = (data: number[], rows: number, cols: number) => ({ data: Float64Array.from(data), rows, cols })
 
 // Two chains (identity; SG d1 w11 p2 › detrend d1) on the raw and SNV branches.
 const bank = {
-  chain_offsets: [0, 1, 3],
-  operator_kinds: [0, 9, 7],
-  operator_param_offsets: [0, 0, 3, 4],
-  operator_params: matrix([11, 2, 1, 1], 4, 1),
+  chain_names: ['identity', 'SG d1 w11 p2 › detrend d1'],
+  operator_names: ['identity', 'SG d1 w11 p2', 'detrend d1'],
   branches: [0, 1],
 }
-
-describe('operatorLabel', () => {
-  it('names Methods operators from their kind and parameters', () => {
-    expect(operatorLabel(0, [])).toBe('identity')
-    expect(operatorLabel(9, [11, 2, 1])).toBe('SG d1 w11 p2')
-    expect(operatorLabel(8, [21, 3])).toBe('SG smooth w21 p3')
-    expect(operatorLabel(7, [2])).toBe('detrend d2')
-    expect(operatorLabel(10, [5, 5, 1])).toBe('NW d1 s5 g5')
-    expect(operatorLabel(18, [2, 4, 2])).toBe('Gaussian σ2')
-    expect(operatorLabel(15, [1])).toBe('diff d1')
-  })
-})
 
 describe('summarizeAomFit', () => {
   it('ranks calibration (branch, chain) rows by their best internal CV RMSE', () => {
@@ -58,7 +44,7 @@ describe('summarizeAomFit', () => {
   })
 
   it('ranks AOM-PLS operators and names POP-PLS per-component choices', () => {
-    const operators = { operator_kinds: [0, 9], operator_param_offsets: [0, 0, 3], operator_params: matrix([7, 2, 1], 3, 1) }
+    const operators = { operator_names: ['identity', 'SG d1 w7 p2'] }
     const aom = summarizeAomFit('aom_pop.aom_pls', {
       ...operators, operator_scores: matrix([0.8, 0.4], 2, 1), selected_operator_index: 1, selected_n_components: 3,
     })!
@@ -67,9 +53,11 @@ describe('summarizeAomFit', () => {
     const pop = summarizeAomFit('aom_pop.pop_pls', { ...operators, selected_operator_indices: [1, 0], selected_n_components: 2 })!
     expect(pop.selected).toBe('c1: SG d1 w7 p2 · c2: identity')
     expect(pop.ranking).toEqual([])
+    const da = summarizeAomFit('aom_pop.aom_pls_da', { ...operators, selected_operator_indices: [1, 1, 1], selected_n_components: 3 })!
+    expect(da).toMatchObject({ selected: 'SG d1 w7 p2', candidates: 2, nComponents: 3 })
   })
 
-  it('returns nothing for other methods or results without chain descriptors', () => {
+  it('returns nothing for other methods or results without owner names', () => {
     expect(summarizeAomFit('models.pls.pls_regression', bank)).toBeUndefined()
     expect(summarizeAomFit('aom_pop.calibration', { selected_branch: 0, selected_chain_index: 1 })).toBeUndefined()
     expect(summarizeAomFit('aom_pop.calibration', null)).toBeUndefined()

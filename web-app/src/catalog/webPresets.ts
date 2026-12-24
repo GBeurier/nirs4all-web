@@ -32,8 +32,6 @@ const PLS = 'n4m:models.pls.pls_regression'
 const RIDGE = 'n4m:models.regularized.ridge'
 // The other classes of the presets. scikit-learn Ridge never scales X; n4m does by default.
 const CLASSES: Record<string, { type: string; defaults?: Obj; rename?: Record<string, string[]> }> = {
-  // Used while the staged Methods has no pls_da role, which is this same PLS on one-hot classes.
-  'n4m.roles.PLSDA': { type: PLS },
   'sklearn.preprocessing._data.StandardScaler': { type: 'n4m:preprocessing.scaling.standard_scale' },
   'sklearn.cross_decomposition._pls.PLSRegression': { type: PLS, rename: { scale: ['scale_x', 'scale_y'] } },
   'sklearn.linear_model._ridge.Ridge': { type: RIDGE, defaults: { scale_x: false } },
@@ -120,7 +118,8 @@ export function buildWebPresets(presetId: string, presetName: string, descriptio
       search = { id: `${id}-or`, container: 'generator', mode: 'or', branches: alts.map((steps, b) => ({ id: `${id}-alt${b}`, steps })) }
     } else if (item?.model !== undefined) {
       const step = modelStep(item, `${id}-model`)
-      if (!step || (task === 'classification' && nodeByType(step.type)?.autonomous)) continue
+      const node = nodeByType(step?.type ?? '')
+      if (!step || (task === 'classification' && node?.autonomous && node.native?.role !== 'classifier')) continue
       const sweep = sweeps(item.finetune_params, step.type)
       if (Array.isArray(item._range_) && typeof item.param === 'string') {
         const [from, to, s] = item._range_ as number[]

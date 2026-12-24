@@ -62,6 +62,7 @@ describe('host payload typed-array codec (lossless)', () => {
   it('serializes only the bytes of a subview (byteOffset/byteLength), not its whole buffer', () => {
     const base = Float64Array.from([10, 20, 30, 40, 50, 60])
     const offsetInts = new Int32Array(new Int32Array([9, 8, 7, 6, 5]).buffer, 4, 3)
+    expect(deserializeTyped(serializeTyped({ id: 9007199254740993n }))).toEqual({ id: 9007199254740993n })
     const back = deserializeTyped<{ sub: Float64Array; ints: Int32Array }>(serializeTyped({ sub: base.subarray(2, 5), ints: offsetInts }))
     expect(Array.from(back.sub)).toEqual([30, 40, 50])
     expect(back.sub.buffer.byteLength).toBe(24)

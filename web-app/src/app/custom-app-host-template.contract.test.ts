@@ -33,7 +33,7 @@ describe('standalone custom app host template', () => {
     expect(readme).toContain('metadata artifacts')
     expect(readme).toContain('not a Core capability or a required-entry contract')
     expect(readme).toContain('does not compute conformal quantiles')
-    expect(readme).toContain('../../vendor/npm/nirs4all-ui-0.3.0.tgz')
+    expect(readme).toContain('../../vendor/npm/nirs4all-ui-<version>.tgz')
     expect(readme).not.toContain('nirs4all-ui-0.1.17.tgz')
     expect(readme).not.toContain('required_registry_entries')
   })
@@ -52,14 +52,14 @@ describe('standalone custom app host template', () => {
 
     // Expected values are the owner declarations in vendor/nirs4all/src/capability-profiles.js
     // (generated from nirs4all-core compat/capabilities.toml), written out independently of the host.
-    expect(state.executionProfileCount).toBe(5)
+    expect(state.executionProfileCount).toBe(6)
     expect(state.executionProfileIds).toBe(
-      'native-workflow, native-conformal, native-methods-package, native-n4a-canonical, n4a-container',
+      'native-workflow, native-conformal, native-methods-package, native-n4a-canonical, n4a-container, onnx-linear-regression',
     )
-    expect(state.profileContentTypeCount).toBe(6)
+    expect(state.profileContentTypeCount).toBe(7)
     expect(state.profileContentTypeSchemas).toBe(
       'nirs4all.native-pipeline.v1, nirs4all.calibrated.v1, dagml.portable_predictor_package, '
-        + 'dagml.portable_refit_package, nirs4all.n4a.container.v1, nirs4all.dataset.v1',
+        + 'dagml.portable_refit_package, nirs4all.n4a.container.v1, nirs4all.dataset.v1, nirs4all.onnx-linear.v1',
     )
     expect(state.javascriptWasmPredict).toBe(
       'native-workflow: BrowserNativePipeline.predict, predictBrowserPipeline; '
@@ -67,7 +67,8 @@ describe('standalone custom app host template', () => {
         + 'native-methods-package: replayMethodsArchiveV2; '
         + 'native-n4a-canonical: predictN4aNative; '
         + 'n4a-container: unsupported (stored host or foreign models are opaque bytes and are never executed '
-        + 'or deserialized by Core; closed native-produced models are predicted by native-n4a-canonical)',
+        + 'or deserialized by Core; closed native-produced models are predicted by native-n4a-canonical); '
+        + 'onnx-linear-regression: predictOnnxLinear',
     )
   })
 

@@ -20,7 +20,7 @@
 // and checks the input's.
 import { summarizeAomFit, type AomSelection } from '../aomSelection'
 import { identifyNativeFitRefusal } from '../fit-refusal'
-import { nodeByType } from '@/catalog/nodes'
+import { nodeByType, unknownParams } from '@/catalog/nodes'
 import type { NativeMethodRef, NodeDef } from '@/catalog/types'
 import type { Mat } from '../algo/linalg'
 import { methodsWasm } from '../nirs4all-core'
@@ -59,6 +59,12 @@ export interface NativeModelState extends N4meCheckpoint {
   aomSelection?: AomSelection
 }
 
+/** The spectral axis of a dataset and its unit. */
+export interface SpectralAxis {
+  axis: number[]
+  axisUnit: string
+}
+
 /** Fit-time context: the (train) targets and the dataset's spectral axis. */
 export interface FitContext {
   Y?: Mat
@@ -72,7 +78,9 @@ export function nativeNode(type: string): NodeDef & { native: NativeMethodRef } 
   return def as NodeDef & { native: NativeMethodRef }
 }
 
-/** The node's DSL params as native values; unset params keep the native default. */
+/** The node's DSL params as native values; unset params keep the native default.
+ *  Params the method does not have are left out: only a replay may meet them
+ *  (the fitted state holds what it was fitted with), `create` refuses them. */
 function nativeParams(def: NodeDef, params: Record<string, unknown>): Record<string, ParamValue> {
   const out: Record<string, ParamValue> = {}
   for (const p of def.params) {
@@ -86,6 +94,10 @@ function nativeParams(def: NodeDef, params: Record<string, unknown>): Record<str
 }
 
 function create<T>(def: NodeDef & { native: NativeMethodRef }, params: Record<string, unknown>): NativeMethod & T {
+  const unknown = unknownParams({ type: def.type, params })
+  if (unknown.length) {
+    throw new Error(`${def.name} has no parameter ${unknown.join(', ')}. Remove the step and add it again.`)
+  }
   const method = new (methodsWasm().methodClass(def.native.methodId))()
   method.params = nativeParams(def, params)
   return method as NativeMethod & T
@@ -239,8 +251,12 @@ export function filterRows(type: string, params: Record<string, unknown>, X: Mat
 }
 
 /** Train-only row operator: the augmented copy of X (and of Y for target-mixing augmenters). */
-export function augmentRows(type: string, params: Record<string, unknown>, X: Mat, Y: Mat, axis: number[] | undefined): { X: Mat; Y: Mat } {
+export function augmentRows(type: string, params: Record<string, unknown>, X: Mat, Y: Mat, { axis, axisUnit }: SpectralAxis): { X: Mat; Y: Mat } {
   const def = nativeNode(type)
+  const unit = def.native.axisUnit
+  if (unit && axisUnit !== unit) {
+    throw new Error(`${def.name} needs a spectral axis in ${unit}; the axis of this dataset is ${axisUnit === 'index' || axisUnit === 'unspecified' ? 'not declared in a unit' : `in ${axisUnit}`}.`)
+  }
   const proc = create<Augmenter & TargetMixingAugmenter>(def, params)
   const inputs = fitInputs(def.native, X, axis)
   if (def.native.inputs.y !== 'none') return (proc as TargetMixingAugmenter).augment(matrix(X), matrix(Y), inputs.axis)

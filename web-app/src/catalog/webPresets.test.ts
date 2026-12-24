@@ -8,8 +8,10 @@ import { buildWebPresets, operatorStep, WEB_PRESETS } from './webPresets'
 import { expandGeneratorVariants } from '@/engine/dagml'
 
 const PLS = 'n4m:models.pls.pls_regression'
+const PLS_DA = 'n4m:models.classification.pls_da'
 const RIDGE = 'n4m:models.regularized.ridge'
 const AOM = 'n4m:aom_pop.aom_pls'
+const AOM_DA = 'n4m:aom_pop.aom_pls_da'
 const CENTER = ['n4m:preprocessing.scaling.standard_scale', { with_std: false }]
 const osc = (n_components: number) => ['n4m:preprocessing.orthogonalization.osc', { n_components }]
 
@@ -21,23 +23,27 @@ it('gives every preset model the values written in the recipe', () => {
     return [id, model, pipeline.model!.type, pipeline.model!.params, fixed.map((step) => [step.type, step.params]), pipeline.cv]
   })).toEqual([
     ['simple_pls-regression-0', 'PLS-Sweep', PLS, {}, [], { folds: 5, seed: 42 }],
-    ['simple_pls-classification-0', 'PLSDA-Sweep', PLS, { n_components: 5 }, [], { folds: 5, seed: 42 }],
+    ['simple_pls-classification-0', 'PLSDA-Sweep', PLS_DA, { n_components: 5 }, [], { folds: 5, seed: 42 }],
+    ['fast_result-classification-0', 'AOM-PLS', AOM_DA, { n_components: 12 }, [], { folds: 3, seed: 42 }],
     ['complex_pls-regression-0', 'PLS-12', PLS, { n_components: 12, scale_x: false, scale_y: false }, [CENTER], { folds: 3, seed: 42 }],
     ['complex_pls-regression-1', 'PLS-Finetuned', PLS, { scale_x: false, scale_y: false }, [CENTER], { folds: 3, seed: 42 }],
     ['complex_pls-regression-2', 'Ridge-Finetuned', RIDGE, { scale_x: false }, [CENTER], { folds: 3, seed: 42 }],
     ['complex_pls-regression-3', 'AOM-PLS', AOM, { max_components: 12, center_x: true }, [], { folds: 3, seed: 42 }],
-    ['complex_pls-classification-0', 'PLSDA-12', PLS, { n_components: 12 }, [CENTER], { folds: 3, seed: 42 }],
-    ['complex_pls-classification-1', 'PLSDA-Finetuned', PLS, { n_components: 5 }, [CENTER], { folds: 3, seed: 42 }],
+    ['complex_pls-classification-0', 'PLSDA-12', PLS_DA, { n_components: 12 }, [CENTER], { folds: 3, seed: 42 }],
+    ['complex_pls-classification-1', 'PLSDA-Finetuned', PLS_DA, { n_components: 5 }, [CENTER], { folds: 3, seed: 42 }],
     ['complex_pls-classification-2', 'RidgeClassifier-Finetuned', RIDGE, { scale_x: false }, [CENTER], { folds: 3, seed: 42 }],
+    ['complex_pls-classification-3', 'AOM-PLS', AOM_DA, { n_components: 12 }, [], { folds: 3, seed: 42 }],
     ['ultra_pls-regression-0', 'PLS-15', PLS, { n_components: 15, scale_x: false, scale_y: false }, [CENTER], { folds: 3, seed: 42 }],
     ['ultra_pls-regression-1', 'IKPLS', PLS, { n_components: 15 }, [CENTER], { folds: 3, seed: 42 }],
     ['ultra_pls-regression-2', 'Ridge-Finetuned', RIDGE, { scale_x: false }, [CENTER], { folds: 3, seed: 42 }],
     ['ultra_pls-regression-3', 'OPLS', PLS, { n_components: 15 }, [CENTER, osc(2)], { folds: 3, seed: 42 }],
-    ['ultra_pls-classification-0', 'PLSDA-15', PLS, { n_components: 15 }, [CENTER], { folds: 3, seed: 42 }],
-    ['ultra_pls-classification-1', 'RidgeClassifier-Finetuned', RIDGE, { scale_x: false }, [CENTER], { folds: 3, seed: 42 }],
-    ['ultra_pls-classification-2', 'OPLSDA', PLS, { n_components: 15 }, [CENTER, osc(1)], { folds: 3, seed: 42 }],
-    ['ultra_slow-classification-0', 'PLSDA-Finetuned', PLS, { n_components: 5 }, [CENTER], { folds: 3, seed: 42 }],
+    ['ultra_pls-classification-0', 'PLSDA-15', PLS_DA, { n_components: 15 }, [CENTER], { folds: 3, seed: 42 }],
+    ['ultra_pls-classification-1', 'AOM-PLS', AOM_DA, { n_components: 15 }, [], { folds: 3, seed: 42 }],
+    ['ultra_pls-classification-2', 'RidgeClassifier-Finetuned', RIDGE, { scale_x: false }, [CENTER], { folds: 3, seed: 42 }],
+    ['ultra_pls-classification-3', 'OPLSDA', PLS_DA, { n_components: 15 }, [CENTER, osc(1)], { folds: 3, seed: 42 }],
+    ['ultra_slow-classification-0', 'PLSDA-Finetuned', PLS_DA, { n_components: 5 }, [CENTER], { folds: 3, seed: 42 }],
     ['ultra_slow-classification-1', 'RidgeClassifier-Finetuned', RIDGE, { scale_x: false }, [CENTER], { folds: 3, seed: 42 }],
+    ['ultra_slow-classification-2', 'AOM-PLS-Finetuned', AOM_DA, {}, [], { folds: 3, seed: 42 }],
   ])
 })
 
@@ -64,6 +70,13 @@ it('resolves an n4m.roles class only to the method its binding registers', () =>
     resolved++
   }
   expect(resolved).toBeGreaterThan(50)
+})
+
+it('keeps the AOM classifiers and drops the AOM regressors for classification', () => {
+  const models = buildWebPresets('test', 'AOM', '', 'classification', [
+    { model: 'n4m.roles.AOMPLS' }, { model: 'n4m.roles.AOMPLSDA' }, { model: 'n4m.roles.AOMRidgeClassifier' },
+  ]).map((preset) => preset.pipeline.model!.type)
+  expect(models).toEqual(['n4m:aom_pop.aom_pls_da', 'n4m:aom_pop.aom_ridge_classifier'])
 })
 
 it('refuses classes, parameters and folds the browser does not have', () => {

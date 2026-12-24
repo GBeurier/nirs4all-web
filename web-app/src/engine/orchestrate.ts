@@ -5,6 +5,7 @@ import { identifyNativeFitRefusal, isFitRefusal } from './fit-refusal'
 // own backend. CV, refit and scoring run in dag-ml (dagml-engine.ts), not here.
 import { nodeByType } from '@/catalog/nodes'
 import { type Mat, mat, selectRows } from './algo/linalg'
+import type { SpectralAxis } from './methods/n4m'
 import { type FittedTransformer, isRowOperator, type Preprocessor, type StepState } from './methods/preproc'
 import { classificationMetrics, regressionMetrics } from './metrics'
 import { checkInputColumns } from './feature-identity'
@@ -147,8 +148,10 @@ export function decodeRows(ds: MaterializedDataset, classNames: string[], classI
   return rows
 }
 
-/** Components clamped to the matrix dims (libn4m does not clamp internally). */
+/** Components clamped to the matrix dims (libn4m does not clamp internally).
+ *  0 asks the method to choose the number itself (AOM-PLS-DA) and stays 0. */
 export function clampNcomp(ncomp: number, X: Mat): number {
+  if (ncomp === 0) return 0
   return Math.max(1, Math.min(ncomp, X.cols, X.rows - 1))
 }
 
@@ -182,7 +185,7 @@ export function trainAndPredict(
   // Main preprocessing chain, fit on the train rows only. Sample filters and
   // augmentation reshape these training rows (and their targets) on the way.
   const Ytrain = buildYMatrix(ds, classNames, classIdx, trainIdx)
-  const { transformers, descriptors, Xout, Yout } = fitChain(dsl.steps, selectRows(Xfull, trainIdx), Ytrain, backend.preproc, ds.axis)
+  const { transformers, descriptors, Xout, Yout } = fitChain(dsl.steps, selectRows(Xfull, trainIdx), Ytrain, backend.preproc, ds)
   // Optional feature-union: fit each branch sub-chain on the (train) main-chain
   // output, then concat columns. Leakage-safe — every fit sees only train rows.
   const branches = activeBranches(dsl)
@@ -193,7 +196,7 @@ export function trainAndPredict(
     if (branches) {
       const parts: Mat[] = []
       for (const b of branches) {
-        const fb = fitChain(b.steps, Xout, Yout, backend.preproc, ds.axis)
+        const fb = fitChain(b.steps, Xout, Yout, backend.preproc, ds)
         branchTransformers.push(fb.transformers)
         branchDescriptors.push(fb.descriptors)
         parts.push(fb.Xout)
@@ -232,7 +235,7 @@ function fitChain(
   Xin: Mat,
   Yin: Mat,
   preproc: Preprocessor,
-  axis: number[],
+  spectral: SpectralAxis,
 ): { transformers: FittedTransformer[]; descriptors: FittedStep[]; Xout: Mat; Yout: Mat } {
   let cur = Xin
   let Y = Yin
@@ -242,11 +245,11 @@ function fitChain(
     for (const s of steps) {
       if (isRowOperator(s.type)) {
         // train-only: reshapes the training rows, never replayed on predict rows
-        ;({ X: cur, Y } = preproc.resample(s.type, s.params, cur, Y, axis))
+        ;({ X: cur, Y } = preproc.resample(s.type, s.params, cur, Y, spectral))
         descriptors.push({ type: s.type, params: s.params, state: null, containsTrainingRows: false })
         continue
       }
-      const t = preproc.fit(s.type, s.params, cur, { Y, axis }) // fit-on-train, in libn4m
+      const t = preproc.fit(s.type, s.params, cur, { Y, axis: spectral.axis }) // fit-on-train, in libn4m
       transformers.push(t)
       try {
         cur = t.apply(cur)

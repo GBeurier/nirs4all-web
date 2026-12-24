@@ -32,6 +32,8 @@ export interface NativeMethodRef {
   role: 'transformer' | 'selector' | 'regressor' | 'classifier' | 'sample_filter' | 'splitter' | 'augmenter'
   /** fit inputs the method reads beyond X (`y`, class `labels`, the spectral `axis`) */
   inputs: { y: InputUse; labels: InputUse; axis: InputUse }
+  /** the only unit the method accepts for the spectral axis */
+  axisUnit?: string
 }
 export type InputUse = 'none' | 'optional' | 'required'
 

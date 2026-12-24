@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import path from 'node:path'
 import packageJson from './package.json'
+import packageLock from './package-lock.json'
 import publicPackages from './scripts/public-packages.v1.json'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
@@ -39,7 +40,7 @@ export default defineConfig(({ mode }) => {
             source: `${JSON.stringify({
               version: packageJson.version,
               upstreams: Object.fromEntries(Object.entries(publicPackages).map(([key, pin]) => [key, pin.version])),
-              ui: '0.3.0',
+              ui: packageLock.packages['node_modules/nirs4all-ui'].version,
             }, null, 2)}\n`,
           })
           this.emitFile({
@@ -69,12 +70,7 @@ export default defineConfig(({ mode }) => {
         '@nirs4all/io-wasm': path.resolve(__dirname, './src/engine/wasm/io/nirs4all_io_wasm.js'),
         'dag-ml-data-wasm': path.resolve(__dirname, './src/engine/wasm/dagml-data/dag_ml_data_wasm.js'),
         // Public DAG subpaths must precede the bare package alias.
-        'dag-ml-wasm/n4m-estimator-controller': path.resolve(__dirname, './src/engine/wasm/dagml/n4m_estimator_controller.mjs'),
-        'dag-ml-wasm/n4m-controller': path.resolve(__dirname, './src/engine/wasm/dagml/n4m_controller.mjs'),
-        'dag-ml-wasm/n4m-source-controller': path.resolve(__dirname, './src/engine/wasm/dagml/n4m_source_controller.mjs'),
-        'dag-ml-wasm/n4m-optimizer': path.resolve(__dirname, './src/engine/wasm/dagml/n4m_hpo_optimizer.mjs'),
-        'dag-ml-wasm/multimodal_dataset_replay': path.resolve(__dirname, './src/engine/wasm/dagml/multimodal_dataset_replay.mjs'),
-        'dag-ml-wasm/multimodal_dataset_replay.mjs': path.resolve(__dirname, './src/engine/wasm/dagml/multimodal_dataset_replay.mjs'),
+        'dag-ml-wasm/procedure-results': path.resolve(__dirname, './src/engine/wasm/dagml/procedure_results.mjs'),
         'dag-ml-wasm/dag_ml_wasm_bg.wasm': path.resolve(__dirname, './src/engine/wasm/dagml/dag_ml_wasm_bg.wasm'),
         'dag-ml-wasm': path.resolve(__dirname, './src/engine/wasm/dagml/dag_ml_wasm.js'),
         '@nirs4all/datasets-wasm': path.resolve(

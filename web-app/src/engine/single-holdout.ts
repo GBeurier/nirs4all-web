@@ -8,7 +8,7 @@ import { loadDatasetsWasm, loadMethodsWasm } from './nirs4all-core'
 import { decodeRows } from './orchestrate'
 import { physicalIdentity, type PhysicalIdentity } from './relations'
 import { makeRtError, RtErrorException } from './rt'
-import { N4mWasmRegressionController, type MethodsRecipeStep } from './wasm/dagml/n4m_controller.mjs'
+import { N4mWasmRegressionController, type MethodsRecipeStep } from 'nirs4all/methods/n4m-controller'
 import type { FittedPipeline, MaterializedDataset, Metrics, PipelineDSL, PipelineStep, PredictResult, RunOptions, RunResult } from './types'
 
 const BACKEND = 'dag-ml-single-holdout-wasm'

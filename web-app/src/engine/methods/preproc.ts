@@ -8,7 +8,7 @@
 // never replayed at predict time.
 import { type Mat, selectRows } from '../algo/linalg'
 import { nodeByType } from '@/catalog/nodes'
-import { augmentRows, checkpoint, exportN4me, type FitContext, filterRows, fitEstimator, loadEstimator, transform } from './n4m'
+import { augmentRows, checkpoint, exportN4me, type FitContext, filterRows, fitEstimator, loadEstimator, type SpectralAxis, transform } from './n4m'
 import type { NativeEstimator } from '../wasm/methods/index.js'
 
 /** Serialized fitted state of one step: N4ME bytes (libn4m) or the JS
@@ -31,7 +31,7 @@ export interface Preprocessor {
   /** recreate a fitted operator from a saved descriptor (predict-later) */
   restore(type: string, params: Record<string, unknown>, state: StepState): { apply(X: Mat): Mat; free(): void }
   /** apply a train-only row operator (sample filter / augmentation) to the training rows */
-  resample(type: string, params: Record<string, unknown>, X: Mat, Y: Mat, axis: number[] | undefined): { X: Mat; Y: Mat }
+  resample(type: string, params: Record<string, unknown>, X: Mat, Y: Mat, spectral: SpectralAxis): { X: Mat; Y: Mat }
   /** the shareable copy of a fitted state; refuses one embedding training rows unless allowed */
   share(state: StepState, allowTrainingRows: boolean): StepState
 }
@@ -70,7 +70,7 @@ export const libn4mPreprocessor: Preprocessor = {
     const est = loadEstimator(state as Uint8Array)
     return { apply: (X: Mat): Mat => transform(est, X), free: () => est.dispose() }
   },
-  resample(type, params, X, Y, axis) {
+  resample(type, params, X, Y, spectral) {
     if (nodeByType(type)?.category === 'filter') {
       const mask = filterRows(type, params, X, Y)
       const keep = mask.flatMap((k, r) => (k ? [r] : []))
@@ -78,7 +78,7 @@ export const libn4mPreprocessor: Preprocessor = {
       return { X: selectRows(X, keep), Y: selectRows(Y, keep) }
     }
     // Augmentation adds the augmented copy of the training rows to the originals.
-    const augmented = augmentRows(type, params, X, Y, axis)
+    const augmented = augmentRows(type, params, X, Y, spectral)
     return { X: stack(X, augmented.X), Y: stack(Y, augmented.Y) }
   },
   share(state, allowTrainingRows) {

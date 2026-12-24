@@ -172,6 +172,11 @@ describe('pipelineWarnings (light validation pass)', () => {
     expect(pipelineWarnings(base({ steps: [{ id: 's1', type: 'n4m:preprocessing.scatter.snv', params: {} }, { id: 's2', type: 'n4m:preprocessing.derivatives.savitzky_golay', params: {} }] }))).toEqual([])
   })
 
+  it('names the parameters a saved step no longer has', () => {
+    const w = pipelineWarnings(base({ steps: [{ id: 's1', type: 'n4m:preprocessing.scatter.vsn', params: { eps: 1e-6 } }] }))
+    expect(w).toEqual([expect.stringMatching(/has no parameter eps\. .*remove the step and add it again/)])
+  })
+
   it('flags external preprocessing around an autonomous model', () => {
     const w = pipelineWarnings(base({ model: { id: 'm', type: 'n4m:aom_pop.aom_pls', params: {} }, steps: [{ id: 's1', type: 'n4m:preprocessing.scatter.snv', params: {} }] }))
     expect(w.some((m) => /screens preprocessing internally/i.test(m))).toBe(true)
