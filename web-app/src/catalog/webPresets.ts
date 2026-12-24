@@ -32,7 +32,6 @@ const PLS = 'n4m:models.pls.pls_regression'
 const RIDGE = 'n4m:models.regularized.ridge'
 // The other classes of the presets. scikit-learn Ridge never scales X; n4m does by default.
 const CLASSES: Record<string, { type: string; defaults?: Obj; rename?: Record<string, string[]> }> = {
-  'n4m.model_selection.aom_search.AOMPLSRegressor': { type: 'n4m:aom_pop.aom_pls' },
   // Used while the staged Methods has no pls_da role, which is this same PLS on one-hot classes.
   'n4m.roles.PLSDA': { type: PLS },
   'sklearn.preprocessing._data.StandardScaler': { type: 'n4m:preprocessing.scaling.standard_scale' },

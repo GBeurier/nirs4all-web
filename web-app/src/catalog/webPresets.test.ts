@@ -25,7 +25,7 @@ it('gives every preset model the values written in the recipe', () => {
     ['complex_pls-regression-0', 'PLS-12', PLS, { n_components: 12, scale_x: false, scale_y: false }, [CENTER], { folds: 3, seed: 42 }],
     ['complex_pls-regression-1', 'PLS-Finetuned', PLS, { scale_x: false, scale_y: false }, [CENTER], { folds: 3, seed: 42 }],
     ['complex_pls-regression-2', 'Ridge-Finetuned', RIDGE, { scale_x: false }, [CENTER], { folds: 3, seed: 42 }],
-    ['complex_pls-regression-3', 'AOM-PLS', AOM, { max_components: 12, center_x: true, scale_x: false }, [], { folds: 3, seed: 42 }],
+    ['complex_pls-regression-3', 'AOM-PLS', AOM, { max_components: 12, center_x: true }, [], { folds: 3, seed: 42 }],
     ['complex_pls-classification-0', 'PLSDA-12', PLS, { n_components: 12 }, [CENTER], { folds: 3, seed: 42 }],
     ['complex_pls-classification-1', 'PLSDA-Finetuned', PLS, { n_components: 5 }, [CENTER], { folds: 3, seed: 42 }],
     ['complex_pls-classification-2', 'RidgeClassifier-Finetuned', RIDGE, { scale_x: false }, [CENTER], { folds: 3, seed: 42 }],
