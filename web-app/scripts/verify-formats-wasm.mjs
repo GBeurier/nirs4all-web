@@ -12,8 +12,9 @@ const readers = module.readerCatalog()
 if (
   module.version() !== EXPECTED.version ||
   features?.hdf5 !== true || features?.matlab !== true || features?.parquet !== true ||
-  !Array.isArray(readers) || readers.length !== pin.runtime_catalog.count ||
+  !Array.isArray(readers) ||
   module.recommended_chunk_size_mb() !== 4
 ) throw new Error('nirs4all-formats WASM runtime witness failed')
-if (createHash('sha256').update(JSON.stringify(readers)).digest('hex') !== pin.runtime_catalog.json_sha256) throw new Error('Formats reader catalog differs')
+const catalog = { count: readers.length, json_sha256: createHash('sha256').update(JSON.stringify(readers)).digest('hex') }
+if (catalog.count !== pin.runtime_catalog.count || catalog.json_sha256 !== pin.runtime_catalog.json_sha256) throw new Error(`Formats reader catalog differs: ${JSON.stringify(catalog)}`)
 console.log(`Formats ${pin.version} runtime verified`)

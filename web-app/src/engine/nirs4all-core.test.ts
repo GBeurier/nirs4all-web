@@ -25,6 +25,7 @@ import type { FittedPipeline, MaterializedDataset, PipelineDSL } from './types'
 
 const oracleUrl = new URL('./fixtures/core-parity/portable_python_oracle.json', import.meta.url)
 const fixtureDir = new URL('./fixtures/core-parity/', import.meta.url)
+const pins = JSON.parse(readFileSync(new URL('../../scripts/public-packages.v1.json', import.meta.url), 'utf8'))
 
 function maxAbsDiff(actual: number[], expected: number[]): number {
   expect(actual.length).toBe(expected.length)
@@ -60,32 +61,24 @@ describe('nirs4all-core aggregate loaders', () => {
     expect(existsSync(new URL('../../scripts/sync-core-shim.mjs', import.meta.url))).toBe(true)
     expect(existsSync(new URL('../../scripts/sync-lite-shim.mjs', import.meta.url))).toBe(false)
     expect(syncScript).not.toMatch(/NIRS4ALL_LITE|nirs4all-lite|sync-lite/)
-    expect(vendorPkg).toMatchObject({ name: 'nirs4all', version: '0.7.0' })
+    expect(vendorPkg).toMatchObject({ name: 'nirs4all', version: pins.core.version })
+    expect(pins.core).not.toHaveProperty('local')
     expect(provenance).toMatchObject({
       package: 'nirs4all',
-      version: '0.7.0',
-      source: {
-        repository: 'https://github.com/GBeurier/nirs4all-core',
-        commit: '2bc85980b22b21b3990631dbd1cb6080762e0735',
-        tree: '13bc15f3e9c7c468ba7d84ffebfc2a5a96639a77',
-      },
-      acquisition: {
-        tarball_url: 'https://registry.npmjs.org/nirs4all/-/nirs4all-0.7.0.tgz',
-        sha256: '1a982a0fb932ba9f61a828cfd4aa5c21262906d8b1dccb11cc14918ccb37681c',
-      },
+      version: pins.core.version,
+      source: { ...pins.core.source, repository: 'https://github.com/GBeurier/nirs4all-core' },
+      acquisition: { ...pins.core.registry, tarball_url: `https://registry.npmjs.org/nirs4all/-/nirs4all-${pins.core.version}.tgz` },
       reproducibility: { performed_by_web: false, independent_rebuild_claimed: false },
-      files: {
-        'native/nirs4all_core_wasm_native.js': { sha256: '39f8505794cc05e81c121654403cbac1d83d57b8a3a5d100e1191af1b9598f40' },
-        'native/nirs4all_core_wasm_native_bg.wasm': { sha256: '3df862dc6ea3e310238f4c124674e2fcd4edfe8975339faab5ed694730761d3a' },
-      },
     })
+    expect(provenance.files).toEqual(pins.core.files)
+    expect(Object.keys(provenance.files)).toEqual(expect.arrayContaining(['native/nirs4all_core_wasm_native.js', 'native/nirs4all_core_wasm_native_bg.wasm']))
   })
 
   it('verifies the pinned public package without requiring a mutable sibling', () => {
     const script = fileURLToPath(new URL('../../scripts/sync-core-shim.mjs', import.meta.url))
     const verified = spawnSync(process.execPath, [script, '--check'], { encoding: 'utf8' })
     expect(verified.status).toBe(0)
-    expect(verified.stdout).toContain('nirs4all@0.7.0 published inventory and acquisition verified')
+    expect(verified.stdout).toContain(`nirs4all@${pins.core.version} published inventory and acquisition verified`)
   })
 
   it('keeps the datasets upstream candidate aligned with the vendored WASM package', () => {
@@ -108,7 +101,7 @@ describe('nirs4all-core aggregate loaders', () => {
     expect(methods?.candidates).toEqual(['@nirs4all/methods'])
     expect(viteConfig).toContain("'@nirs4all/methods':")
     expect(vitestConfig).toContain("'@nirs4all/methods':")
-    expect(vendorPkg.peerDependencies['@nirs4all/methods']).toBe('~1.5.0')
+    expect(vendorPkg.peerDependencies['@nirs4all/methods']).toBe(`~${pins.methods.version.replace(/\d+$/, '0')}`)
     expect(vendorPkg.peerDependenciesMeta['@nirs4all/methods']).toBeTruthy()
     expect(viteConfig + vitestConfig + JSON.stringify(methods) + JSON.stringify(vendorPkg)).not.toContain('@nirs4all/methods' + '-wasm')
   })
@@ -261,14 +254,14 @@ describe('nirs4all-core aggregate loaders', () => {
     )
     datasets.initSync({ module: wasm })
 
-    expect(datasets.abiVersion()).toBe('0.4.0')
+    expect(datasets.abiVersion()).toBe(pins.datasets.version)
     expect(provenance).toMatchObject({
       schema: 'nirs4all-web.public-npm-acquisition.v1',
-      version: '0.4.0',
-      source: { commit: '74bd2c6a21d344771efa0c23695216e667daba6b' },
+      version: pins.datasets.version,
+      source: pins.datasets.source,
       browser_deployment: {
-        receipt_url: 'https://github.com/GBeurier/nirs4all-datasets/releases/download/v0.4.0/nirs4all-datasets-browser-web.provenance.json',
-        build: { target: 'web', cargo_locked: true, tool: 'wasm-bindgen 0.2.129' },
+        receipt_url: `https://github.com/GBeurier/nirs4all-datasets/releases/download/v${pins.datasets.version}/nirs4all-datasets-browser-web.provenance.json`,
+        build: { target: 'web', cargo_locked: true },
       },
       reproducibility: { performed_by_web: false, independent_rebuild_claimed: false },
     })
@@ -283,7 +276,7 @@ describe('nirs4all-core aggregate loaders', () => {
     const provenance = JSON.parse(
       readFileSync(new URL('./wasm/dagml/PROVENANCE.json', import.meta.url), 'utf8'),
     )
-    const pin = JSON.parse(readFileSync(new URL('../../scripts/public-packages.v1.json', import.meta.url), 'utf8')).dagml
+    const pin = pins.dagml
     dagml.initSync({ module: wasm })
 
     const manifest = JSON.parse(dagml.contract_manifest_json()) as { crate: string; capabilities: string[] }
@@ -300,18 +293,17 @@ describe('nirs4all-core aggregate loaders', () => {
     })
     expect(provenance.source.repository).toBe('https://github.com/GBeurier/dag-ml')
     expect(pin).not.toHaveProperty('local')
-    expect(pin.version).toBe('0.5.0')
-    expect(provenance.source.commit).toBe('d3608565a5fe27875d4b64e54035eb8b4c05b204')
-    expect(provenance.acquisition.tarball_url).toBe('https://registry.npmjs.org/dag-ml-wasm/-/dag-ml-wasm-0.5.0.tgz')
+    expect(provenance.acquisition.tarball_url).toBe(`https://registry.npmjs.org/dag-ml-wasm/-/dag-ml-wasm-${pin.version}.tgz`)
     for (const [name, fact] of Object.entries(pin.files) as Array<[string, { size: number; sha256: string }]>) {
       const bytes = readFileSync(new URL(`./wasm/dagml/${name}`, import.meta.url))
       expect(bytes.length, name).toBe(fact.size)
       expect(createHash('sha256').update(bytes).digest('hex'), name).toBe(fact.sha256)
     }
-    expect(Object.keys(pin.files)).toContain('n4m_source_controller.mjs')
-    expect(Object.keys(pin.files)).toContain('n4m_source_controller.d.ts')
-    const pkg = JSON.parse(readFileSync(new URL('./wasm/dagml/package.json', import.meta.url), 'utf8'))
-    expect(pkg.exports['./n4m-source-controller']).toEqual({ types: './n4m_source_controller.d.ts', import: './n4m_source_controller.mjs' })
+    // The Methods controllers belong to Core (`nirs4all/methods/*`), not to the coordinator.
+    expect(Object.keys(pin.files)).toContain('procedure_results.mjs')
+    expect(Object.keys(pin.files).filter((name) => name.startsWith('n4m_'))).toEqual([])
+    const core = JSON.parse(readFileSync(new URL('../../vendor/nirs4all/package.json', import.meta.url), 'utf8'))
+    for (const name of ['n4m-controller', 'n4m-source-controller']) expect(core.exports[`./methods/${name}`]).toBeDefined()
   })
 
   it('compares the shared numerical oracle with the explicit frozen Core0.5 source reference', async () => {

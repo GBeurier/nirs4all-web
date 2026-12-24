@@ -21,7 +21,7 @@ npm run build
 ```
 
 The package uses file dependencies against `../../vendor/nirs4all` and the pinned public
-`../../vendor/npm/nirs4all-ui-0.3.0.tgz` archive, so it is tested against the same UI package as the Web app.
+`../../vendor/npm/nirs4all-ui-<version>.tgz` archive, so it is tested against the same UI package as the Web app.
 
 ## Host Boundary
 

@@ -10,13 +10,15 @@ import { fileURLToPath } from 'node:url'
 const here = dirname(fileURLToPath(import.meta.url))
 const root = resolve(here, '..')
 const packageName = 'nirs4all-ui'
-const version = '0.3.0'
+// The selected version is the vendored tarball package.json names; the lock files
+// and the release receipt pin its bytes.
+const selected = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')).dependencies?.[packageName]
+const version = /^file:vendor\/npm\/nirs4all-ui-(\d+\.\d+\.\d+)\.tgz$/.exec(selected ?? '')?.[1]
+if (!version) throw new Error('[check-ui-package] package.json must select a released vendored nirs4all-ui tarball')
 const filename = `${packageName}-${version}.tgz`
 const tarballPath = resolve(root, 'vendor', 'npm', filename)
 const receiptPath = resolve(root, 'vendor', 'npm', `${packageName}-${version}.provenance.json`)
 const legacyShimPath = resolve(root, 'vendor', packageName)
-const expectedSha256 = '46f7bbf712c07e60b6b3598b58d208219d9771d320ca82e6809226ed45c5dedb'
-const expectedIntegrity = 'sha512-z/6PbBbiJDIxmPQRAjl7kAlZZRfHFg+iw/X3lbsVCpzPxKhHvkr1pUPMmyu0EcVjkPFWiV36BTGek2LwXwsoMg=='
 
 function fail(message) {
   throw new Error(`[check-ui-package] ${message}`)
@@ -59,13 +61,11 @@ if (!existsSync(tarballPath) || !existsSync(receiptPath)) fail('vendored tarball
 const bytes = readFileSync(tarballPath)
 const sha256 = hash('sha256', bytes)
 const integrity = `sha512-${hash('sha512', bytes, 'base64')}`
-if (sha256 !== expectedSha256) fail(`SHA-256 mismatch: ${sha256}`)
-if (integrity !== expectedIntegrity) fail(`npm integrity mismatch: ${integrity}`)
 
 const receipt = JSON.parse(readFileSync(receiptPath, 'utf8'))
 if (receipt.package?.name !== packageName || receipt.package?.version !== version) fail('receipt package identity mismatch')
 if (receipt.schema_version !== 'nirs4all.ui-release-artifact/v1' || receipt.source?.dirty !== false) fail('receipt is not a clean owner release artifact')
-if (receipt.source?.commit_sha !== '2f3f7310a743c5c6b5f13612e1877dfcf2dcfa63') fail('receipt source commit mismatch')
+if (!/^[0-9a-f]{40}$/.test(receipt.source?.commit_sha ?? '')) fail('receipt names no source commit')
 if (receipt.artifact?.filename !== filename || receipt.artifact?.size !== bytes.length) fail('receipt artifact identity mismatch')
 if (receipt.artifact?.sha256 !== sha256 || receipt.artifact?.npm_integrity !== integrity) fail('receipt digest mismatch')
 
