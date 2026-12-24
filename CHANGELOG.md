@@ -9,7 +9,7 @@
 - The forms do not offer the `preset` parameter of Methods, because they cannot show the values a preset sets. A pipeline that sets one is refused with a message.
 - A saved model that Methods 1.11 refuses asks to train the pipeline again and shows the text of Methods.
 - Two regression presets are removed: "Fast Result" (AOM-PLS) and "Ultra Slow" (PLS, Ridge, AOM-PLS). Their recipes use SPXY folds, which the browser does not have; they ran with random folds before. Their classification versions stay.
-- A run with a Kennard-Stone split and no cross-validation uses the defaults of Methods for the values a pipeline leaves unset, as the form shows them. It used its own (Savitzky-Golay 11/3/interp, PLS SIMPLS). It still runs PLS with the SIMPLS solver only and refuses another one, the default NIPALS included.
+- A run with a Kennard-Stone split and no cross-validation uses the defaults of Methods for the values a pipeline leaves unset, as the form shows them. It used its own (Savitzky-Golay 11/3/interp, PLS SIMPLS). It runs PLS with every solver of Methods; it refused all of them except SIMPLS, the default NIPALS included.
 - The augmentations that need wavelengths in nm (moisture, temperature, particle size, edge artifacts, detector roll-off) refuse a dataset with another axis unit or none.
 - The names of the AOM operators and chains come from Methods.
 - Metadata integers beyond 2^53 keep every digit, and all warnings of the inferred dataset plan are shown.

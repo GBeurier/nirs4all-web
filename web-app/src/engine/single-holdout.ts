@@ -81,7 +81,7 @@ function eligible(ds: MaterializedDataset, dsl: PipelineDSL): boolean {
 }
 
 /** The only values this profile runs. */
-const PROFILE_VALUES = { with_mean: true, with_std: true, ddof: 0, delta: 1, center_x: true, scale_x: true, center_y: true, scale_y: true, solver: 'simpls' }
+const PROFILE_VALUES = { with_mean: true, with_std: true, ddof: 0, delta: 1, center_x: true, scale_x: true, center_y: true, scale_y: true }
 
 /** The step as the form shows it: an unset parameter has its Methods default. */
 function lowerStep(step: PipelineStep): MethodsRecipeStep {

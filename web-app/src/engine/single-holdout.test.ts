@@ -65,15 +65,14 @@ beforeEach(() => {
 })
 
 describe('restricted owner single-holdout adapter', () => {
-  it.each(['no-split', 'retained-test', 'count', 'zero-count', 'false-count', 'conflict', 'default-solver', 'unknown', 'delta'] as const)('refuses %s before any split, preprocessing or fit', async kind => {
+  it.each(['no-split', 'retained-test', 'count', 'zero-count', 'false-count', 'conflict', 'unknown', 'delta'] as const)('refuses %s before any split, preprocessing or fit', async kind => {
     const ds = dataset(), dsl = declaration()
     if (kind === 'no-split') delete dsl.split
     if (kind === 'retained-test') ds.partitions[5] = 'test'
     if (kind === 'count') dsl.split!.params.n_train = 4
     if (kind === 'zero-count') dsl.split!.params.n_train = 0
     if (kind === 'false-count') dsl.split!.params.n_train = false
-    if (kind === 'conflict') dsl.model!.params.solver = 'nipals'
-    if (kind === 'default-solver') delete dsl.model!.params.solver // the form shows nipals
+    if (kind === 'conflict') dsl.model!.params.scale_x = false
     if (kind === 'unknown') dsl.model!.params.unrecognized = true
     if (kind === 'delta') dsl.steps[1].params.delta = 2
     await expect(tryRunSingleHoldout(ds, dsl)).rejects.toMatchObject({ rtError: { cause: 'unsupported_capability' } })
@@ -96,6 +95,7 @@ describe('restricted owner single-holdout adapter', () => {
     const ds = dataset(), dsl = declaration()
     dsl.split!.params.test_size = testSize
     dsl.split!.params.n_train = testSize
+    delete dsl.model!.params.solver
     dsl.model!.sweeps!.n_components.to = 4 // non-divisible end: declare [1,3], never append4
     const original = structuredClone(dsl)
     const run = (await tryRunSingleHoldout(ds, dsl))!
@@ -107,7 +107,7 @@ describe('restricted owner single-holdout adapter', () => {
     expect(recipe).toEqual([
       { methodId: 'preprocessing.scatter.snv', params: defaultParams('n4m:preprocessing.scatter.snv') },
       { methodId: 'preprocessing.derivatives.savitzky_golay', params: { window_length: 5, polyorder: 2, deriv: 0, delta: 1, mode: 'mirror', cval: 0 } },
-      { methodId: 'models.pls.pls_regression', params: { ...defaultParams('n4m:models.pls.pls_regression'), n_components: 1, solver: 'simpls' } },
+      { methodId: 'models.pls.pls_regression', params: { ...defaultParams('n4m:models.pls.pls_regression'), n_components: 1 } },
     ])
     const train = calls.provider.mock.calls[1]
     expect(train[1].identity.handles).toEqual(['p4', 'p1', 'p0', 'p3'])
