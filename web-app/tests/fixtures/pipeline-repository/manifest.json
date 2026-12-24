@@ -11,5 +11,5 @@
   "pipeline_file": "repository-pls-snv.pipeline.json",
   "descriptor_sha256": "03bb6a573bef24079f1ef04cd5b116fdb2102e4c6b6bcb13c92545750c92c238",
   "forced_best_refit_descriptor_file": "repository-forced-best-refit.n4a.json",
-  "forced_best_refit_descriptor_sha256": "138b50f079c8cceb50f3f46a9b750555965d12856b2b42e63b87dede4e71a5d6"
+  "forced_best_refit_descriptor_sha256": "797dbcd4bd5a1c80a96232f05241d38b8a04258739f8e4f99dddc908ee6361f3"
 }

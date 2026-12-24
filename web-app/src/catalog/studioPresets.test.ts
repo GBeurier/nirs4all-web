@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { getStudioPipelinePresets, getPresetPipeline } from 'nirs4all-ui/pipelines'
 import { PRESETS } from './presets'
-import { findStudioPresetRecipe, importStudioPreset, repositoryPresetUrl } from './studioPresets'
+import { findStudioPresetRecipe, importStudioPreset, recipePresetUrl } from './studioPresets'
 import { countVariants } from '@/engine/dagml'
 import { normalizeImportedPipeline } from '@/components/pipeline/_helpers'
 
@@ -12,10 +12,10 @@ describe('Studio preset parity', () => {
     expect(PRESETS.every((preset) => preset.available_variants?.length === 2)).toBe(true)
   })
 
-  it('links and recognizes each original Repository variant without accepting changed recipes', () => {
+  it('links and recognizes each original Recipes variant without accepting changed recipes', () => {
     for (const preset of PRESETS) {
       for (const variant of preset.available_variants ?? []) {
-        expect(repositoryPresetUrl(preset, variant)).toBe(`https://repository.nirs4all.org/pipeline/studio_${preset.id}_${variant}.html`)
+        expect(recipePresetUrl(preset, variant)).toBe(`https://recipes.nirs4all.org/pipeline/studio_${preset.id}_${variant}.html`)
         expect(findStudioPresetRecipe({ pipeline: getPresetPipeline(preset, variant) })).toEqual({ preset, variant })
       }
     }

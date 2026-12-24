@@ -1,6 +1,6 @@
 {
-  "schema_version": "n4a.repository.forced_best_refit.v1",
-  "source_repo": "GBeurier/nirs4all-repository",
+  "schema_version": "n4a.recipes.forced_best_refit.v1",
+  "source_repo": "GBeurier/nirs4all-recipes",
   "fixture_mode": "repository-contract-fixture",
   "repository_id": "n4a-web-smoke-repository",
   "pipeline_id": "n4a-web-repository-pls-snv-v1",

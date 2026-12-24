@@ -1,4 +1,4 @@
 import { getStudioPipelinePresets } from 'nirs4all-ui/pipelines'
 
-// Studio's authored recipes are shared unchanged by Studio, Web, and Repository.
+// Studio's authored recipes are shared unchanged by Studio, Web, and Recipes.
 export const PRESETS = getStudioPipelinePresets()

@@ -205,10 +205,10 @@ function assertRepositoryPipelineShape(value) {
 
 function assertForcedBestRefitDescriptor(value, manifest, descriptorHash, pipelineHash) {
   if (!value || typeof value !== 'object') throw new Error('forced best-refit descriptor is not an object')
-  if (value.schema_version !== 'n4a.repository.forced_best_refit.v1') {
+  if (value.schema_version !== 'n4a.recipes.forced_best_refit.v1') {
     throw new Error(`forced best-refit schema mismatch: ${value.schema_version}`)
   }
-  if (value.source_repo !== 'GBeurier/nirs4all-repository') {
+  if (value.source_repo !== 'GBeurier/nirs4all-recipes') {
     throw new Error(`forced best-refit source_repo mismatch: ${value.source_repo}`)
   }
   if (value.force_best_refit !== true) throw new Error('forced best-refit descriptor does not declare force_best_refit=true')

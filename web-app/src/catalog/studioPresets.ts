@@ -7,11 +7,11 @@ type PresetImport = { kind: 'ready'; pipeline: PipelineDSL } | { kind: 'unavaila
 const record = (value: unknown): Record<string, unknown> | null =>
   value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null
 
-export function repositoryPresetUrl(preset: PipelinePreset, task: PipelinePresetVariantId): string {
-  return `https://repository.nirs4all.org/pipeline/studio_${preset.id}_${task}.html`
+export function recipePresetUrl(preset: PipelinePreset, task: PipelinePresetVariantId): string {
+  return `https://recipes.nirs4all.org/pipeline/studio_${preset.id}_${task}.html`
 }
 
-// Repository publishes the original Studio recipe as { pipeline: [...] }. Match
+// Recipes publishes the original Studio recipe as { pipeline: [...] }. Match
 // the full recipe, not a filename or a partial operator list, before adapting it.
 function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`
