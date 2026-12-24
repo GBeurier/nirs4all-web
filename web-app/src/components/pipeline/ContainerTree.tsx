@@ -173,7 +173,7 @@ export function ContainerTree({
       : CONTAINER_LABEL[container.container]
   const caption =
     isGenerator
-      ? `${container.branches.length} ${noun}${container.branches.length === 1 ? '' : 's'} → ${variants} variant${variants === 1 ? '' : 's'} (dag-ml selects)`
+      ? `${container.branches.length} ${container.branches.length === 1 ? noun : noun === 'axis' ? 'axes' : `${noun}s`} → ${variants} variant${variants === 1 ? '' : 's'} (dag-ml selects)`
       : `${container.branches.length} branches concatenated column-wise → model`
 
   return (

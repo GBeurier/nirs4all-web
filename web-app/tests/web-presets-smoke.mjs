@@ -5,6 +5,8 @@ const base = process.env.SMOKE_URL ?? 'http://127.0.0.1:4345/'
 const only = process.env.WEB_PRESETS ? new RegExp(process.env.WEB_PRESETS) : null
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] })
 let failed = 0
+// OSC takes one target; the meat sample has three classes.
+const EXPECTED_REFUSAL = { 'ultra_pls-classification-3': /OSC needs a univariate y/ }
 try {
   for (const [sample, task] of [['Corn protein', 'regression'], ['Meat species', 'classification']]) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
@@ -27,10 +29,11 @@ try {
       await page.getByRole('button', { name: /Run pipeline/i }).click()
       const outcome = await Promise.race([
         page.waitForSelector('text=/CV Scores/', { timeout: 600000 }).then(() => 'ok'),
-        page.waitForSelector('text=/Run refused|failed|Error:/', { timeout: 600000 }).then(async (el) => `error: ${(await el.innerText()).slice(0, 200)}`),
+        page.waitForSelector('text=/Run refused|failed|Error:|n4m error/', { timeout: 600000 }).then(async (el) => `error: ${(await el.innerText()).slice(0, 200)}`),
       ]).catch((e) => `timeout: ${e.message}`)
       const seconds = ((Date.now() - started) / 1000).toFixed(1)
       if (outcome === 'ok') console.log(`✓ ${task} ${id} ran in ${seconds}s`)
+      else if (EXPECTED_REFUSAL[id]?.test(outcome)) console.log(`✓ ${task} ${id} refused as expected: ${outcome}`)
       else { console.log(`✗ ${task} ${id} ${outcome} (${seconds}s)`); failed++ }
       await page.locator('[data-step="pipeline"]').click()
     }

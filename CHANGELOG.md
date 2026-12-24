@@ -10,6 +10,7 @@
 - A saved model that Methods 1.11 refuses asks to train the pipeline again and shows the text of Methods.
 - Two regression presets are removed: "Fast Result" (AOM-PLS) and "Ultra Slow" (PLS, Ridge, AOM-PLS). Their recipes use SPXY folds, which the browser does not have; they ran with random folds before. Their classification versions stay.
 - The preset gallery lists the Studio presets that cannot run in the browser, with the reason. Its classification cards show the right number of models; they showed 0.
+- The editor announces the number of combinations a Cartesian search runs. It counted the axes (6 variants announced, 240 run).
 - The warning about long AOM runs, and the refusal in the offline single file, start later for AOM-PLS and AOM-PLS-DA, which Methods 1.11 fits faster.
 - A run with a Kennard-Stone split and no cross-validation uses the defaults of Methods for the values a pipeline leaves unset, as the form shows them. It used its own (Savitzky-Golay 11/3/interp, PLS SIMPLS). It runs PLS with every solver of Methods; it refused all of them except SIMPLS, the default NIPALS included.
 - The augmentations that need wavelengths in nm (moisture, temperature, particle size, edge artifacts, detector roll-off) refuse a dataset with another axis unit or none.

@@ -25,7 +25,7 @@ const report = []
 const EXPECTED_REFUSALS = {
   // The O2PLS defaults (two predictive components, one orthogonal) need at least four targets.
   corn: new Set(['PLS Cox', 'O2PLS']),
-  meat: new Set(['PLS Cox', 'O2PLS', 'Calibration', 'Operator PLS Stack', 'Robust HPO', 'Robust PLS', 'GPR PLS']),
+  meat: new Set(['PLS Cox', 'O2PLS', 'Calibration', 'Operator PLS Stack', 'Robust HPO', 'Robust PLS', 'GPR PLS', 'Componentwise Boosting']),
 }
 
 // Minutes per fit in WASM with the default grids: run only when MODEL_NAMES asks for them,

@@ -346,13 +346,14 @@ function stepDimensions(step: PipelineStep): number[] {
   return dims
 }
 
-/** Number of variants ONE generator container contributes. OR/Cartesian both
- *  enumerate one variant per branch (each branch is an alternative sub-pipeline);
- *  dag-ml is authoritative for the real cartesian product across stages. Fusion
- *  containers (branch/concat/merge) contribute no variants (one fused matrix). */
+/** Number of variants ONE generator container contributes: OR gives one per branch,
+ *  Cartesian the product of its axes, up to `count` samples. Fusion containers
+ *  (branch/concat/merge) contribute no variants (one fused matrix). */
 export function containerVariants(c: ContainerNode): number {
   if (c.container !== 'generator') return 1
-  return Math.max(1, c.branches.length)
+  if (c.mode !== 'cartesian') return Math.max(1, c.branches.length)
+  const product = c.branches.reduce((n, axis) => n * (axis.steps.length + (axis.optional ? 1 : 0)), 1)
+  return Math.max(1, Math.min(product, c.count ?? product))
 }
 
 export function countVariants(dsl: PipelineDSL): number {

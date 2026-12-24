@@ -202,6 +202,15 @@ describe('generator container variant expansion / guards', () => {
   it('countVariants counts an OR generator (one variant per alternative)', () => {
     expect(countVariants(basePipeline({ containers: [orGen] }))).toBe(3)
   })
+  it('countVariants counts the combinations a Cartesian generator runs', () => {
+    const axis = (id: string, optional?: boolean) => ({ id, optional, steps: ['snv', 'msc'].map((m) => ({ id: `${id}${m}`, type: `n4m:preprocessing.scatter.${m}`, params: {} })) })
+    const cart: ContainerNode = { id: 'g', container: 'generator', mode: 'cartesian', branches: [axis('a', true), axis('b')] }
+    for (const [count, expected] of [[undefined, 6], [4, 4]] as const) {
+      const pipeline = basePipeline({ containers: [{ ...cart, count }] })
+      expect(countVariants(pipeline)).toBe(expected)
+      expect(expandGeneratorVariants(pipeline)).toHaveLength(expected)
+    }
+  })
   it('activeOrGenerator finds exactly one runnable OR generator', () => {
     expect(activeOrGenerator(basePipeline({ containers: [orGen] }))?.id).toBe('g')
   })
