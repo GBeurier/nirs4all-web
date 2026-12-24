@@ -159,7 +159,15 @@ export function browserPreset(preset: PipelinePreset, task: PipelinePresetVarian
     const item = obj(value)
     return item?.model === undefined || modelStep(item, '') !== null
   })
-  return { ...preset, available_variants: [task], variants: { [task]: { ...preset.variants?.[task], pipeline } } } as PipelinePreset
+  return { ...preset, default_variant: task, available_variants: [task], variants: { [task]: { ...preset.variants?.[task], pipeline } } } as PipelinePreset
+}
+
+/** Why a preset has no browser entry for this task. */
+export function unavailableReason(preset: PipelinePreset, task: PipelinePresetVariantId): string {
+  const models = getPresetPipeline(preset, task).map(obj).filter((item): item is Obj => item?.model !== undefined)
+  return models.some((item, m) => modelStep(item, `${m}`))
+    ? 'it uses SPXY folds, which the browser does not have'
+    : `its models do not run in the browser (${models.map((item) => item.name).join(', ')})`
 }
 
 export const WEB_PRESETS: WebPreset[] = PRESETS.flatMap((preset) =>

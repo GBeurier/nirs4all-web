@@ -1,10 +1,10 @@
 import * as methods from '@/engine/wasm/methods/index.js'
-import { getPresetPipeline } from 'nirs4all-ui/pipelines'
+import { buildPresetCardModel, getPresetPipeline } from 'nirs4all-ui/pipelines'
 import { expect, it } from 'vitest'
 import { n4mToken } from './native'
 import { nodeByType } from './nodes'
 import { PRESETS } from './presets'
-import { buildWebPresets, operatorStep, WEB_PRESETS } from './webPresets'
+import { browserPreset, buildWebPresets, operatorStep, unavailableReason, WEB_PRESETS } from './webPresets'
 import { expandGeneratorVariants } from '@/engine/dagml'
 
 const PLS = 'n4m:models.pls.pls_regression'
@@ -115,4 +115,22 @@ it('executes a sampled Cartesian subchain even when count selects one alternativ
   const [variant] = expandGeneratorVariants(presets[0].pipeline)
   expect(variant.dsl.steps).toHaveLength(2)
   expect(variant.dsl.containers).toBeUndefined()
+})
+
+it('names the presets the browser cannot run and says why', () => {
+  const reasons = (task: 'regression' | 'classification') => Object.fromEntries(PRESETS
+    .filter((preset) => !WEB_PRESETS.some((entry) => entry.presetId === preset.id && entry.task === task))
+    .map((preset) => [preset.id, unavailableReason(preset, task)]))
+  const spxy = 'it uses SPXY folds, which the browser does not have'
+  expect(reasons('regression')).toMatchObject({ fast_result: spxy, ultra_slow: spxy })
+  expect(reasons('regression').simple_trees_boosting).toMatch(/^its models do not run in the browser \(LightGBM-Sweep, /)
+  expect(Object.keys(reasons('classification'))).toEqual(['simple_trees_boosting', 'complex_trees', 'nonlinear_exploration', 'ultra_trees', 'deep_nonlinear_exploration'])
+})
+
+it('counts the models of the shown task on the gallery card', () => {
+  for (const { presetId, task } of WEB_PRESETS) {
+    const preset = PRESETS.find((candidate) => candidate.id === presetId)!
+    expect(buildPresetCardModel(browserPreset(preset, task)).stats.models, `${presetId} ${task}`)
+      .toBe(WEB_PRESETS.filter((entry) => entry.presetId === presetId && entry.task === task).length)
+  }
 })

@@ -19,6 +19,8 @@ describe('assertAomBudget', () => {
   it('stays silent for a small AOM screen', () => {
     const onP = vi.fn()
     assertAomBudget(ds(100, 200), dsl('n4m:aom_pop.aom_pls'), onP)
+    // the corn sample with the defaults runs in 3 s
+    assertAomBudget(ds(60, 700), dsl('n4m:aom_pop.aom_pls', {}, { folds: 5, seed: 42 }), onP, { mainThread: true })
     expect(onP).not.toHaveBeenCalled()
   })
 
@@ -43,7 +45,7 @@ describe('assertAomBudget', () => {
 
   it('also warns for POP-PLS', () => {
     const onP = vi.fn()
-    expect(() => assertAomBudget(ds(10000, 4000), dsl('n4m:aom_pop.pop_pls'), onP, { mainThread: false })).not.toThrow()
+    expect(() => assertAomBudget(ds(60, 700), dsl('n4m:aom_pop.pop_pls'), onP, { mainThread: false })).not.toThrow()
     expect(onP).toHaveBeenCalledTimes(1)
   })
 
@@ -69,7 +71,7 @@ describe('assertAomBudget', () => {
 
   it('includes outer CV folds in the AOM estimate', () => {
     const onP = vi.fn()
-    assertAomBudget(ds(1000, 1000), dsl('n4m:aom_pop.aom_pls', { op_kinds: [0], cv: 2, max_components: 3 }, { folds: 10, seed: 1 }), onP)
+    assertAomBudget(ds(1000, 1000), dsl('n4m:aom_pop.aom_pls', { op_kinds: [0], cv: 2, max_components: 3 }, { folds: 40, seed: 1 }), onP)
     expect(onP).toHaveBeenCalledTimes(1)
   })
 })

@@ -4,7 +4,7 @@ import { PipelinePresetCard } from 'nirs4all-ui/components'
 import { getPresetComplexityMeta, type PipelinePresetVariantId } from 'nirs4all-ui/pipelines'
 import 'nirs4all-ui/assets/pipeline-presets.css'
 import { PRESETS } from '@/catalog/presets'
-import { browserPreset, webPresetsFor } from '@/catalog/webPresets'
+import { browserPreset, unavailableReason, webPresetsFor } from '@/catalog/webPresets'
 import type { PipelineDSL, TaskType } from '@/engine/types'
 import { Button } from '@/app/components/ui/button'
 import { Input } from '@/app/components/ui/input'
@@ -22,6 +22,7 @@ export function StudioPresetGallery({ taskType, onSelect }: { taskType: TaskType
   const entries = webPresetsFor(taskType)
   const presets = PRESETS.filter((preset) => entries.some((entry) => entry.presetId === preset.id))
     .filter((preset) => `${preset.name} ${preset.description}`.toLowerCase().includes(search.toLowerCase()))
+  const unavailable = PRESETS.filter((preset) => preset.available_variants?.includes(task) && !entries.some((entry) => entry.presetId === preset.id))
   return <Dialog open={open} onOpenChange={setOpen}>
     <DialogTrigger asChild>
       <Button variant="outline" size="sm" className="gap-1.5"><Sparkles className="size-4 text-brand-teal" /> Presets</Button>
@@ -53,6 +54,10 @@ export function StudioPresetGallery({ taskType, onSelect }: { taskType: TaskType
           })}
         </div>
         {presets.length === 0 && <p className="p-6 text-center text-muted-foreground">No presets match your search.</p>}
+        {!search && unavailable.length > 0 && <div className="mt-4 text-sm text-muted-foreground" data-unavailable-presets>
+          <p>Studio presets that cannot run in the browser:</p>
+          <ul className="list-disc pl-5">{unavailable.map((preset) => <li key={preset.id}>{preset.name}: {unavailableReason(preset, task)}.</li>)}</ul>
+        </div>}
       </div>
     </DialogContent>
   </Dialog>

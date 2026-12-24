@@ -13,7 +13,10 @@ import type { MaterializedDataset, PipelineDSL, RunProgress } from './types'
 // demo dataset runs unremarked, a large one warns + runs when worker-backed, and
 // the main-thread fallback refuses before the tab becomes unresponsive.
 const WARN_COST = 2e7
-const MAIN_THREAD_REFUSE_COST = WARN_COST
+// Methods 1.11 fits the components of these two once per fold: 1e8 units take about one
+// second in WASM. The others are 10 to 200 times slower (POP-PLS, superblocks).
+const FAST_WARN_COST = 2e8
+const FAST = new Set(['aom_pop.aom_pls', 'aom_pop.aom_pls_da'])
 
 interface AomBudgetOptions {
   /** true for dist-single/file://, where compute runs on the UI thread. */
@@ -42,10 +45,10 @@ export function assertAomBudget(
   const bank = Array.isArray(kinds) && kinds.length ? kinds.length : 1
   const outerFits = Math.max(1, Math.round(Number(dsl.cv?.folds ?? 0)) + 1) // outer CV folds + final refit
   const cost = nTrain * ds.nFeatures * folds * bank * nComp * outerFits
-  if (cost <= WARN_COST) return
+  if (cost <= (FAST.has(def.native?.methodId ?? '') ? FAST_WARN_COST : WARN_COST)) return
 
   const human = `${nTrain}×${ds.nFeatures}, screening ${bank} operators × ${folds} inner folds${components === undefined ? '' : ` × ${nComp} components`}, ${outerFits} outer fit${outerFits === 1 ? '' : 's'}`
-  if (opts.mainThread && cost > MAIN_THREAD_REFUSE_COST) {
+  if (opts.mainThread) {
     // Refuse before libn4m starts. Surface a typed RtError (B-018) — an
     // unsupported_capability (cancellable background compute) for this environment.
     const mitigation = 'Use the served build for worker-backed execution, or reduce rows, features, the inner CV folds, the operator bank, or components.'
