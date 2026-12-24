@@ -11,7 +11,7 @@ const EXE = process.env.CHROME || '/usr/bin/google-chrome'
 const PROFILE = process.env.SMOKE_WEB_PROFILE || ''
 // Core's UnsupportedFormat display, propagated verbatim by parseN4aFile and
 // formatRuntimeErrorForUi into DatasetUpload's visible error span.
-const REFUSAL = 'n4a unsupported format: only nirs4all.n4a.container.v1 / zip-stored.v1 reader 1 is supported'
+const REFUSAL = 'n4a unsupported format: only nirs4all.n4a.container.v1 / zip-stored.v1 reader 1 is supported, no later'
 const CASES = [
   {
     archive: new URL('../src/engine/fixtures/archive-v2/multitarget-pls.n4a', import.meta.url).pathname,

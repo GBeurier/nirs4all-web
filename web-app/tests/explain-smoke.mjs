@@ -118,12 +118,12 @@ try {
   await page.getByLabel('Explain baseline').selectOption('mean')
   const estimate = await page.locator('[data-explain-estimate]').textContent()
   const fullStart = Date.now()
-  const fullDownload = page.waitForEvent('download')
   await page.getByRole('button', { name: /Run explanation/ }).click()
   await page.locator('[data-testid="explain-setup-summary"]').waitFor()
   await page.getByRole('button', { name: /Run again/ }).waitFor({ timeout: 600000 })
   await page.getByRole('button', { name: /Download explanation/ }).waitFor({ timeout: 600000 })
   const fullSeconds = (Date.now() - fullStart) / 1000
+  const fullDownload = page.waitForEvent('download')
   await page.getByRole('button', { name: /Download explanation/ }).click()
   const full = JSON.parse(await readFile(await (await fullDownload).path(), 'utf8'))
   assert.equal(full.groups.length, envelope.feature_names?.length ?? full.groups.length)

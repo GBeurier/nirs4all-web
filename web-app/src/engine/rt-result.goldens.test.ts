@@ -154,7 +154,7 @@ function unsupportedShapeRtError() {
     new Error("engine='dag-ml' does not support this pipeline shape: branch duplication merge predictions is not covered"),
     {
       cause: 'unsupported_shape',
-      mitigation: "run this shape on engine='legacy', or rewrite it into a dag-ml-covered shape (see the dag-ml coverage matrix).",
+      mitigation: 'Rewrite the pipeline using supported DAG-ML operators and check the coverage matrix.',
       detail: 'Python unsupported-shape golden fixture parity.',
     },
   )

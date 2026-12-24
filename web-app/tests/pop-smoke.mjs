@@ -61,6 +61,10 @@ try {
   await bank.fill(defaultBank) // restore the consistent manifest bank before running
   await page.waitForTimeout(150)
 
+  // the default search (15 components, 5 folds) takes several minutes in WASM
+  await page.locator('#param-max_components').fill('3')
+  await page.locator('#param-cv').fill('3')
+
   // run the pipeline (no preprocessing — POP screens it internally)
   await page.getByRole('button', { name: /Run pipeline/i }).click()
   await page.waitForSelector('text=/CV Scores/', { timeout: 180000 })

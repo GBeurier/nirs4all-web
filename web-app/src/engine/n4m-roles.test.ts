@@ -60,6 +60,8 @@ const argmax = (m: Mat): number[] =>
     for (let k = 1; k < m.cols; k++) if (m.data[r * m.cols + k] > m.data[r * m.cols + best]) best = k
     return best
   })
+// The AOM-PLS state was fitted when the defaults were 3 components and 3 folds; Methods 1.11 has 15 and 5.
+const REFIT_PARAMS: Record<string, Record<string, unknown>> = { 'aom_pop.aom_pls': { max_components: 3, cv: 3 } }
 const bytes = (b64: string) => Uint8Array.from(Buffer.from(b64, 'base64'))
 // Fixture outputs come from Linux x86-64; the n4m replays compare at 1e-9.
 const expectClose = (actual: ArrayLike<number>, expected: number[], label: string) => {
@@ -94,7 +96,7 @@ describe('shared N4ME fixture through the web engine', () => {
     if (c.predict) {
       expectClose(backend.predict({ n4me: payload }, xTest).data, c.predict, `${methodId} predict`)
       const nComp = typeof c.params.n_components === 'number' ? c.params.n_components : 2
-      const model = backend.fit({ type, params: c.params }, xTrain, yTrain, nComp)
+      const model = backend.fit({ type, params: { ...c.params, ...REFIT_PARAMS[methodId] } }, xTrain, yTrain, nComp)
       expectClose(backend.predict(model, xTest).data, c.predict, `${methodId} web fit`)
     }
     if (c.predict_labels) {

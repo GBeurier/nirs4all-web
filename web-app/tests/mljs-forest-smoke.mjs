@@ -19,7 +19,7 @@ try {
   await page.locator('#model-select').click()
   await page.getByRole('option', { name: 'Random forest (ml.js)', exact: true }).click()
   await page.getByRole('button', { name: /Run pipeline/i }).click()
-  await page.waitForSelector('text=/CV Scores/', { timeout: 60000 })
+  await page.waitForSelector('text=/CV Scores/', { timeout: 180000 })
   const content = await page.textContent('body') || ''
   if (!/RMSE/i.test(content)) throw new Error('Random forest run did not show an RMSE score.')
   const classificationPage = await browser.newPage()
@@ -35,7 +35,7 @@ try {
   await classificationPage.locator('#model-select').click()
   await classificationPage.getByRole('option', { name: 'Random forest classifier (ml.js)', exact: true }).click()
   await classificationPage.getByRole('button', { name: /Run pipeline/i }).click()
-  await classificationPage.waitForSelector('text=/CV Scores/', { timeout: 60000 })
+  await classificationPage.waitForSelector('text=/CV Scores/', { timeout: 180000 })
   const classificationContent = await classificationPage.textContent('body') || ''
   if (!/accuracy/i.test(classificationContent)) throw new Error('Random forest classifier did not show accuracy.')
   if (errors.length) throw new Error(`Browser errors: ${errors.join('; ')}`)

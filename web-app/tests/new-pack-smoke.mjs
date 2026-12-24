@@ -49,7 +49,10 @@ const create = (methodId, params = {}) => {
 const model = (methodId, params) => create(methodId, params).fit(X, Y)
 
 ok(corr(model('models.specialized.ecr', { n_components: 6, alpha: 0.5 }).predict(X).data) > 0.8, 'ECR fits + predicts (correlated)')
-ok(corr(model('models.multiblock.o2pls', { n_predictive: 2, n_x_orthogonal: 1, n_y_orthogonal: 1 }).predict(X).data) > 0.5, 'O2PLS fits + predicts (correlated)')
+// two predictive and one orthogonal O2PLS components need four targets: Y and three spectral columns
+const Y4 = { data: Float64Array.from({ length: n * 4 }, (_, k) => (k % 4 ? Xd[Math.floor(k / 4) * p + (k % 4)] : Yd[k / 4])), rows: n, cols: 4 }
+const o2pls = create('models.multiblock.o2pls', { n_predictive: 2, n_x_orthogonal: 1, n_y_orthogonal: 1 }).fit(X, Y4).predict(X)
+ok(corr(o2pls.data.filter((_, k) => k % 4 === 0)) > 0.5, 'O2PLS fits + predicts (correlated)')
 const ridge = model('aom_pop.ridge_blender', { cv: 4 }).predict(X).data
 ok(finite(ridge) && corr(ridge) > 0.7, 'AOM-Ridge blender fits + predicts (correlated)')
 const stack = model('aom_pop.operator_pls_stack', { cv: 4, components: [2, 4, 8] }).predict(X).data

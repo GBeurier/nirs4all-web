@@ -16,7 +16,7 @@ describe('historical physical Archive V2 transports', () => {
     expect(createHash('sha256').update(bytes).digest('hex')).toBe(
       '994252030ff80129d0431995bae53eb473082f05825b65714379262b72af13fa',
     )
-    await expect(importArchiveV2Model(bytes)).rejects.toThrow(/^n4a unsupported format: only nirs4all\.n4a\.container\.v1 \/ zip-stored\.v1 reader 1 is supported; legacy physical archives are refused; re-export from the producing run with the current native Core container writer$/)
+    await expect(importArchiveV2Model(bytes)).rejects.toThrow(/^n4a unsupported format: only nirs4all\.n4a\.container\.v1 \/ zip-stored\.v1 reader 1 is supported, no later; legacy physical archives are refused; re-export from the producing run with the current native Core container writer$/)
   })
 
   it.each([

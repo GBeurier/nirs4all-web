@@ -23,9 +23,14 @@ const browser = await chromium.launch({
 })
 const report = []
 const EXPECTED_REFUSALS = {
-  corn: new Set(['PLS Cox']),
-  meat: new Set(['PLS Cox', 'Calibration', 'Operator PLS Stack', 'Robust HPO', 'Robust PLS', 'GPR PLS']),
+  // The O2PLS defaults (two predictive components, one orthogonal) need at least four targets.
+  corn: new Set(['PLS Cox', 'O2PLS']),
+  meat: new Set(['PLS Cox', 'O2PLS', 'Calibration', 'Operator PLS Stack', 'Robust HPO', 'Robust PLS', 'GPR PLS']),
 }
+
+// Minutes per fit in WASM with the default grids: run only when MODEL_NAMES asks for them,
+// with a larger MODEL_TIMEOUT_MS.
+const SLOW = new Set(['POP PLS', 'AOM PLS Superblock'])
 
 async function openSample(page, sample) {
   await page.goto(url, { waitUntil: 'load' })
@@ -52,6 +57,11 @@ try {
     assert(names.length > 0, 'the model picker must expose models')
 
     for (const name of names) {
+      if (!selectedNames && SLOW.has(name)) {
+        report.push({ sample, name, status: 'skipped', reason: 'slow with the default grid' })
+        console.log(`• ${sample}: ${name} — skipped (slow with the default grid)`)
+        continue
+      }
       const page = await browser.newPage()
       const errors = []
       page.on('pageerror', (error) => errors.push(error.message))

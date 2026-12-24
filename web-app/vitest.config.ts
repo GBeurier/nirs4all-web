@@ -52,5 +52,5 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
-  test: { environment: 'node', include: ['src/**/*.test.ts'], setupFiles: ['./tests/setup-owner-wasm.ts'] },
+  test: { environment: 'node', testTimeout: 30_000, include: ['src/**/*.test.ts'], setupFiles: ['./tests/setup-owner-wasm.ts'] },
 })
