@@ -1,7 +1,7 @@
 import { cartesianCombinations } from '@/engine/dagml'
 import { getPresetPipeline, type PipelinePreset, type PipelinePresetVariantId } from 'nirs4all-ui/pipelines'
 import { PRESETS } from './presets'
-import { nodeByType } from './nodes'
+import { ALL_NODES, nodeByType } from './nodes'
 import type { ContainerNode, ParamSweep, PipelineDSL, PipelineStep, TaskType } from '@/engine/types'
 
 // The Studio presets as ready-to-run browser pipelines: the same preprocessing
@@ -23,42 +23,43 @@ export interface WebPreset {
 type Obj = Record<string, unknown>
 const obj = (v: unknown): Obj | null => (v !== null && typeof v === 'object' && !Array.isArray(v) ? v as Obj : null)
 
-const TRANSFORMS: Record<string, string> = {
-  'nirs4all.operators.transforms.scalers.StandardNormalVariate': 'n4m:preprocessing.scatter.snv',
-  'nirs4all.operators.transforms.nirs.MultiplicativeScatterCorrection': 'n4m:preprocessing.scatter.msc',
-  'nirs4all.operators.transforms.nirs.ExtendedMultiplicativeScatterCorrection': 'n4m:preprocessing.scatter.emsc',
-  'nirs4all.operators.transforms.nirs.SavitzkyGolay': 'n4m:preprocessing.derivatives.savitzky_golay',
-  'nirs4all.operators.transforms.signal.Gaussian': 'n4m:preprocessing.smoothing.gaussian',
-  'nirs4all.operators.transforms.signal.Detrend': 'n4m:preprocessing.baselines.detrend',
-  'nirs4all.operators.transforms.nirs.ASLSBaseline': 'n4m:preprocessing.baselines.asls',
-  'nirs4all.operators.transforms.orthogonalization.OSC': 'n4m:preprocessing.orthogonalization.osc',
-  'nirs4all.operators.transforms.wavelet_denoise.WaveletDenoise': 'n4m:preprocessing.wavelets.wavelet_denoise',
-  'nirs4all.operators.transforms.feature_selection.FlexiblePCA': 'n4m:preprocessing.feature_selection.flexible_pca',
-  'sklearn.preprocessing._data.StandardScaler': 'n4m:preprocessing.scaling.standard_scale',
-}
-// Python defaults that differ from n4m's (scipy SG edges, window and order).
-const DEFAULTS: Record<string, Obj> = {
-  'n4m:preprocessing.derivatives.savitzky_golay': { window_length: 11, polyorder: 3, deriv: 0, delta: 1, mode: 'interp' },
+// `n4m.roles` names each class after its catalog method (SavitzkyGolay runs
+// preprocessing.derivatives.savitzky_golay), so the native nodes resolve them.
+const ROLES = new Map(ALL_NODES.filter((node) => node.native)
+  .map((node) => [`n4m.roles.${node.id.split('.').pop()!.replaceAll('_', '')}`.toLowerCase(), node]))
+
+const PLS = 'n4m:models.pls.pls_regression'
+const RIDGE = 'n4m:models.regularized.ridge'
+// The other classes of the presets. scikit-learn Ridge never scales X; n4m does by default.
+const CLASSES: Record<string, { type: string; defaults?: Obj; rename?: Record<string, string[]> }> = {
+  'n4m.model_selection.aom_search.AOMPLSRegressor': { type: 'n4m:aom_pop.aom_pls' },
+  // Used while the staged Methods has no pls_da role, which is this same PLS on one-hot classes.
+  'n4m.roles.PLSDA': { type: PLS },
+  'sklearn.preprocessing._data.StandardScaler': { type: 'n4m:preprocessing.scaling.standard_scale' },
+  'sklearn.cross_decomposition._pls.PLSRegression': { type: PLS, rename: { scale: ['scale_x', 'scale_y'] } },
+  'sklearn.linear_model._ridge.Ridge': { type: RIDGE, defaults: { scale_x: false } },
+  'sklearn.linear_model._ridge.RidgeClassifier': { type: RIDGE, defaults: { scale_x: false } },
 }
 
-// Browser-compatible models. Classification reuses native regressors on one-hot
-// classes (PLS-DA = PLS on one-hot targets).
-const MODELS: Record<string, { type: string; params: (p: Obj) => Obj }> = {
-  'sklearn.cross_decomposition._pls.PLSRegression': { type: 'n4m:models.pls.pls_regression', params: (p) => pick(p, ['n_components']) },
-  'nirs4all.operators.models.sklearn.ikpls.IKPLS': { type: 'n4m:models.pls.pls_regression', params: (p) => ({ ...pick(p, ['n_components']), solver: 'kernel_algorithm' }) },
-  'nirs4all.operators.models.sklearn.plsda.PLSDA': { type: 'n4m:models.pls.pls_regression', params: (p) => pick(p, ['n_components']) },
-  'sklearn.linear_model._ridge.Ridge': { type: 'n4m:models.regularized.ridge', params: (p) => pick(p, ['alpha']) },
-  'sklearn.linear_model._ridge.RidgeClassifier': { type: 'n4m:models.regularized.ridge', params: (p) => pick(p, ['alpha']) },
-  'nirs4all.operators.models.sklearn.aom_pls.AOMPLSRegressor': { type: 'n4m:aom_pop.aom_pls', params: (p) => (p.n_components === undefined ? {} : { max_components: p.n_components }) },
+/** The browser step of a recipe class; null when the class or one of its parameters has no browser equivalent. */
+export function operatorStep(value: unknown, id: string, category: 'preprocessing' | 'model'): PipelineStep | null {
+  const item = typeof value === 'string' ? { class: value } : obj(value)
+  if (typeof item?.class !== 'string' || Object.keys(item).some((key) => key !== 'class' && key !== 'params')) return null
+  if (item.params !== undefined && !obj(item.params)) return null
+  const other = CLASSES[item.class]
+  const node = ROLES.get(item.class.toLowerCase()) ?? nodeByType(other?.type ?? '')
+  if (node?.category !== category) return null
+  const params: Obj = { ...other?.defaults }
+  for (const [name, param] of Object.entries(obj(item.params) ?? {})) {
+    for (const target of other?.rename?.[name] ?? [name]) params[target] = param
+  }
+  if (Object.keys(params).some((name) => !node.params.some((param) => param.name === name))) return null
+  return { id, type: node.type, params }
 }
-const pick = (p: Obj, keys: string[]): Obj => Object.fromEntries(keys.filter((k) => p[k] !== undefined).map((k) => [k, p[k]]))
 
-function transform(value: unknown, id: string): PipelineStep | null {
-  const item = obj(value)
-  const path = typeof value === 'string' ? value : item?.class
-  const type = typeof path === 'string' ? TRANSFORMS[path] : undefined
-  if (!type || !nodeByType(type)) return null
-  return { id, type, params: { ...DEFAULTS[type], ...obj(item?.params) } }
+function modelStep(item: Obj, id: string): PipelineStep | null {
+  const model = typeof item.model === 'string' ? { class: item.model } : obj(item.model)
+  return operatorStep({ ...model, params: { ...obj(model?.params), ...obj(item.params) } }, id, 'model')
 }
 
 /** One OR axis → its alternatives (null = no step). */
@@ -68,7 +69,7 @@ function alternatives(axis: unknown, id: string): PipelineStep[][] | null {
   const out: PipelineStep[][] = []
   for (const [i, choice] of or.entries()) {
     if (choice === null) { out.push([]); continue }
-    const chain = (Array.isArray(choice) ? choice : [choice]).map((value, j) => transform(value, `${id}-${i}-${j}`))
+    const chain = (Array.isArray(choice) ? choice : [choice]).map((value, j) => operatorStep(value, `${id}-${i}-${j}`, 'preprocessing'))
     if (chain.some((step) => !step)) return null
     out.push(chain as PipelineStep[])
   }
@@ -82,8 +83,7 @@ function sweeps(finetune: unknown, type: string): Record<string, ParamSweep> | u
   if (!params) return undefined
   const known = new Set(nodeByType(type)?.params.map((p) => p.name))
   const out: Record<string, ParamSweep> = {}
-  for (const [studioName, spec] of Object.entries(params)) {
-    const name = type === 'n4m:aom_pop.aom_pls' && studioName === 'n_components' ? 'max_components' : studioName
+  for (const [name, spec] of Object.entries(params)) {
     if (!Array.isArray(spec) || !known.has(name)) continue
     const [kind, lo, hi] = spec as [string, number, number]
     if (kind === 'int') out[name] = { type: 'range', from: lo, to: hi, step: Math.max(1, Math.ceil((hi - lo) / 3)) }
@@ -96,7 +96,7 @@ export function buildWebPresets(presetId: string, presetName: string, descriptio
   let search: ContainerNode | null = null
   const trailing: PipelineStep[] = []
   let cv: PipelineDSL['cv']
-  const models: { name: string; step: PipelineStep }[] = []
+  const models: { name: string; step: PipelineStep; before: PipelineStep[] }[] = []
   for (const [index, value] of recipe.entries()) {
     const item = obj(value)
     const id = `${presetId}-${task}-${index}`
@@ -120,52 +120,47 @@ export function buildWebPresets(presetId: string, presetName: string, descriptio
       if (!alts) return []
       search = { id: `${id}-or`, container: 'generator', mode: 'or', branches: alts.map((steps, b) => ({ id: `${id}-alt${b}`, steps })) }
     } else if (item?.model !== undefined) {
-      const model = obj(item.model)
-      const path = typeof item.model === 'string' ? item.model : model?.class
-      const spec = typeof path === 'string' ? MODELS[path] : undefined
-      if (!spec || !nodeByType(spec.type)?.task || (task === 'classification' && nodeByType(spec.type)?.autonomous)) continue
-      const step: PipelineStep = { id: `${id}-model`, type: spec.type, params: spec.params({ ...obj(model?.params), ...obj(item.params) }) }
-      const sweep = sweeps(item.finetune_params, spec.type)
+      const step = modelStep(item, `${id}-model`)
+      if (!step || (task === 'classification' && nodeByType(step.type)?.autonomous)) continue
+      const sweep = sweeps(item.finetune_params, step.type)
       if (Array.isArray(item._range_) && typeof item.param === 'string') {
         const [from, to, s] = item._range_ as number[]
         step.sweeps = { [item.param]: { type: 'range', from, to, step: s ?? 1 } }
       } else if (sweep) step.sweeps = sweep
-      models.push({ name: typeof item.name === 'string' ? item.name : path as string, step })
-    } else if (typeof item?.class === 'string' && /model_selection|splitters/.test(item.class)) {
+      // Steps written after a model apply only to the models that follow them.
+      models.push({ name: typeof item.name === 'string' ? item.name : step.type, step, before: [...trailing] })
+    } else if (typeof item?.class === 'string' && item.class.startsWith('sklearn.model_selection.')) {
       const params = obj(item.params) ?? {}
       cv = { folds: Number(params.n_splits ?? 5), seed: Number(params.random_state ?? 42) }
     } else {
-      const step = transform(value, id)
+      // Includes n4m.roles.SPXYFold: the browser CV has no SPXY folds, and random folds are another protocol.
+      const step = operatorStep(value, id, 'preprocessing')
       if (!step) return []
       trailing.push(step)
     }
   }
-  return models.map(({ name, step }, m) => {
+  return models.map(({ name, step, before }, m) => {
     const autonomous = !!nodeByType(step.type)?.autonomous
     const pipeline: PipelineDSL = { name: `${presetName} · ${name}`, steps: [], model: step, cv }
     if (!autonomous) {
-      if (!search) pipeline.steps = trailing
+      if (!search) pipeline.steps = before
       else if (search.mode === 'cartesian') {
         // Studio runs the trailing steps (e.g. centering) after the search: one fixed axis each.
-        pipeline.containers = [{ ...search, branches: [...search.branches, ...trailing.map((s) => ({ id: `${s.id}-axis`, steps: [s] }))] }]
+        pipeline.containers = [{ ...search, branches: [...search.branches, ...before.map((s) => ({ id: `${s.id}-axis`, steps: [s] }))] }]
       } else {
-        pipeline.containers = [{ ...search, branches: search.branches.map((b) => ({ ...b, steps: [...b.steps, ...trailing] })) }]
+        pipeline.containers = [{ ...search, branches: search.branches.map((b) => ({ ...b, steps: [...b.steps, ...before] })) }]
       }
     }
     return { id: `${presetId}-${task}-${m}`, presetId, model: name, name: pipeline.name, description, task, pipeline }
   })
 }
 
-/** A browser-compatible model entry of a Studio recipe. */
-function browserModel(item: Obj | null): boolean {
-  if (item?.model === undefined) return true
-  const path = typeof item.model === 'string' ? item.model : obj(item.model)?.class
-  return typeof path === 'string' && !!MODELS[path]
-}
-
 /** The Studio preset as shown in the browser gallery: one task, impossible models removed. */
 export function browserPreset(preset: PipelinePreset, task: PipelinePresetVariantId): PipelinePreset {
-  const pipeline = getPresetPipeline(preset, task).filter((item) => browserModel(obj(item)))
+  const pipeline = getPresetPipeline(preset, task).filter((value) => {
+    const item = obj(value)
+    return item?.model === undefined || modelStep(item, '') !== null
+  })
   return { ...preset, available_variants: [task], variants: { [task]: { ...preset.variants?.[task], pipeline } } } as PipelinePreset
 }
 

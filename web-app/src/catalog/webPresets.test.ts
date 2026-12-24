@@ -1,11 +1,83 @@
+import * as methods from '@/engine/wasm/methods/index.js'
+import { getPresetPipeline } from 'nirs4all-ui/pipelines'
 import { expect, it } from 'vitest'
-import { buildWebPresets } from './webPresets'
+import { n4mToken } from './native'
+import { nodeByType } from './nodes'
+import { PRESETS } from './presets'
+import { buildWebPresets, operatorStep, WEB_PRESETS } from './webPresets'
 import { expandGeneratorVariants } from '@/engine/dagml'
 
+const PLS = 'n4m:models.pls.pls_regression'
+const RIDGE = 'n4m:models.regularized.ridge'
+const AOM = 'n4m:aom_pop.aom_pls'
+const CENTER = ['n4m:preprocessing.scaling.standard_scale', { with_std: false }]
+const osc = (n_components: number) => ['n4m:preprocessing.orthogonalization.osc', { n_components }]
+
+it('gives every preset model the values written in the recipe', () => {
+  // [entry, model, model type, model params, fixed steps after the search, folds]
+  expect(WEB_PRESETS.map(({ id, model, pipeline }) => {
+    const search = pipeline.containers?.[0]
+    const fixed = search?.mode === 'cartesian' ? search.branches.filter((branch) => branch.id.endsWith('-axis')).flatMap((branch) => branch.steps) : []
+    return [id, model, pipeline.model!.type, pipeline.model!.params, fixed.map((step) => [step.type, step.params]), pipeline.cv]
+  })).toEqual([
+    ['simple_pls-regression-0', 'PLS-Sweep', PLS, {}, [], { folds: 5, seed: 42 }],
+    ['simple_pls-classification-0', 'PLSDA-Sweep', PLS, { n_components: 5 }, [], { folds: 5, seed: 42 }],
+    ['complex_pls-regression-0', 'PLS-12', PLS, { n_components: 12, scale_x: false, scale_y: false }, [CENTER], { folds: 3, seed: 42 }],
+    ['complex_pls-regression-1', 'PLS-Finetuned', PLS, { scale_x: false, scale_y: false }, [CENTER], { folds: 3, seed: 42 }],
+    ['complex_pls-regression-2', 'Ridge-Finetuned', RIDGE, { scale_x: false }, [CENTER], { folds: 3, seed: 42 }],
+    ['complex_pls-regression-3', 'AOM-PLS', AOM, { max_components: 12, center_x: true, scale_x: false }, [], { folds: 3, seed: 42 }],
+    ['complex_pls-classification-0', 'PLSDA-12', PLS, { n_components: 12 }, [CENTER], { folds: 3, seed: 42 }],
+    ['complex_pls-classification-1', 'PLSDA-Finetuned', PLS, { n_components: 5 }, [CENTER], { folds: 3, seed: 42 }],
+    ['complex_pls-classification-2', 'RidgeClassifier-Finetuned', RIDGE, { scale_x: false }, [CENTER], { folds: 3, seed: 42 }],
+    ['ultra_pls-regression-0', 'PLS-15', PLS, { n_components: 15, scale_x: false, scale_y: false }, [CENTER], { folds: 3, seed: 42 }],
+    ['ultra_pls-regression-1', 'IKPLS', PLS, { n_components: 15 }, [CENTER], { folds: 3, seed: 42 }],
+    ['ultra_pls-regression-2', 'Ridge-Finetuned', RIDGE, { scale_x: false }, [CENTER], { folds: 3, seed: 42 }],
+    ['ultra_pls-regression-3', 'OPLS', PLS, { n_components: 15 }, [CENTER, osc(2)], { folds: 3, seed: 42 }],
+    ['ultra_pls-classification-0', 'PLSDA-15', PLS, { n_components: 15 }, [CENTER], { folds: 3, seed: 42 }],
+    ['ultra_pls-classification-1', 'RidgeClassifier-Finetuned', RIDGE, { scale_x: false }, [CENTER], { folds: 3, seed: 42 }],
+    ['ultra_pls-classification-2', 'OPLSDA', PLS, { n_components: 15 }, [CENTER, osc(1)], { folds: 3, seed: 42 }],
+    ['ultra_slow-classification-0', 'PLSDA-Finetuned', PLS, { n_components: 5 }, [CENTER], { folds: 3, seed: 42 }],
+    ['ultra_slow-classification-1', 'RidgeClassifier-Finetuned', RIDGE, { scale_x: false }, [CENTER], { folds: 3, seed: 42 }],
+  ])
+})
+
+it('keeps the written parameters of every preprocessing alternative', () => {
+  for (const { presetId, task, pipeline } of WEB_PRESETS) {
+    if (nodeByType(pipeline.model!.type)!.autonomous) continue
+    const recipe = getPresetPipeline(PRESETS.find((preset) => preset.id === presetId)!, task) as { _or_?: unknown[]; _cartesian_?: { _or_: unknown[] }[] }[]
+    const written = recipe.flatMap((item) => item._cartesian_?.flatMap((axis) => axis._or_) ?? item._or_ ?? []).filter((choice) => choice !== null)
+      .map((choice) => typeof choice === 'string' ? { class: choice } : choice as { class: string; params?: unknown })
+    const steps = pipeline.containers![0].branches.filter((branch) => !branch.id.endsWith('-axis')).flatMap((branch) => branch.steps)
+    expect(steps.map((step) => step.params)).toEqual(written.map((choice) => choice.params ?? {}))
+    expect(steps.map((step) => step.type.split('.').pop()!.replaceAll('_', ''))).toEqual(written.map((choice) => choice.class.split('.').pop()!.toLowerCase()))
+  }
+})
+
+it('resolves an n4m.roles class only to the method its binding registers', () => {
+  let resolved = 0
+  for (const [name, Role] of Object.entries(methods)) {
+    if (typeof Role !== 'function' || !(Role.prototype instanceof methods.NativeMethod)) continue
+    const { methodId } = new (Role as new () => { methodId?: string })()
+    const step = methodId && (operatorStep(`n4m.roles.${name}`, 'x', 'preprocessing') ?? operatorStep(`n4m.roles.${name}`, 'x', 'model'))
+    if (!step) continue
+    expect(step.type).toBe(n4mToken(methodId))
+    resolved++
+  }
+  expect(resolved).toBeGreaterThan(50)
+})
+
+it('refuses classes, parameters and folds the browser does not have', () => {
+  for (const name of ['lightgbm.LGBMRegressor', 'tabpfn.TabPFNRegressor', 'sklearn.ensemble._forest.RandomForestRegressor']) expect(operatorStep(name, 'x', 'model')).toBeNull()
+  expect(operatorStep({ class: 'n4m.roles.SNV', params: { unknown: 1 } }, 'x', 'preprocessing')).toBeNull()
+  expect(buildWebPresets('test', 'SPXY', '', 'regression', [
+    { class: 'n4m.roles.SPXYFold', params: { n_splits: 3 } }, { model: 'n4m.roles.PLSRegression' },
+  ])).toEqual([])
+})
+
 it('preserves Cartesian multi-step alternatives as complete subchains', () => {
-  const snv = 'nirs4all.operators.transforms.scalers.StandardNormalVariate'
-  const msc = 'nirs4all.operators.transforms.nirs.MultiplicativeScatterCorrection'
-  const sg = 'nirs4all.operators.transforms.nirs.SavitzkyGolay'
+  const snv = 'n4m.roles.SNV'
+  const msc = 'n4m.roles.MSC'
+  const sg = 'n4m.roles.SavitzkyGolay'
   const presets = buildWebPresets('test', 'Subchains', '', 'regression', [
     { _cartesian_: [{ _or_: [[snv, sg], msc] }, { _or_: [null, snv] }] },
     { model: 'sklearn.cross_decomposition._pls.PLSRegression' },
@@ -21,8 +93,8 @@ it('preserves Cartesian multi-step alternatives as complete subchains', () => {
 
 
 it('executes a sampled Cartesian subchain even when count selects one alternative', () => {
-  const snv = 'nirs4all.operators.transforms.scalers.StandardNormalVariate'
-  const msc = 'nirs4all.operators.transforms.nirs.MultiplicativeScatterCorrection'
+  const snv = 'n4m.roles.SNV'
+  const msc = 'n4m.roles.MSC'
   const presets = buildWebPresets('one', 'One subchain', '', 'regression', [
     { _cartesian_: [{ _or_: [[snv, msc], [msc, snv]] }], count: 1 },
     { model: 'sklearn.cross_decomposition._pls.PLSRegression' },

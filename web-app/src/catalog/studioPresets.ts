@@ -1,5 +1,5 @@
 import { getPresetPipeline, type PipelinePreset, type PipelinePresetVariantId } from 'nirs4all-ui/pipelines'
-import { nodeByType } from './nodes'
+import { operatorStep } from './webPresets'
 import type { ContainerNode, PipelineDSL, PipelineStep } from '@/engine/types'
 import { PRESETS } from './presets'
 
@@ -32,27 +32,6 @@ export function findStudioPresetRecipe(value: unknown): { preset: PipelinePreset
   return null
 }
 
-// Only existing native equivalents are adapted. Other recipes stay canonical.
-const TRANSFORMS: Record<string, string> = {
-  'nirs4all.operators.transforms.scalers.StandardNormalVariate': 'n4m:preprocessing.scatter.snv',
-  'nirs4all.operators.transforms.nirs.MultiplicativeScatterCorrection': 'n4m:preprocessing.scatter.msc',
-  'nirs4all.operators.transforms.nirs.SavitzkyGolay': 'n4m:preprocessing.derivatives.savitzky_golay',
-}
-
-function transform(value: unknown, id: string): PipelineStep | null {
-  const item = record(value)
-  const path = typeof value === 'string' ? value : item?.class
-  if (typeof path !== 'string' || !TRANSFORMS[path] || !nodeByType(TRANSFORMS[path])) return null
-  if (item && Object.keys(item).some((key) => !['class', 'params'].includes(key))) return null
-  if (item?.params !== undefined && !record(item.params)) return null
-  // Studio's Python wrapper uses scipy's interpolated SG edges; n4m defaults
-  // to mirrored edges and has different window/polynomial defaults.
-  const defaults = path === 'nirs4all.operators.transforms.nirs.SavitzkyGolay'
-    ? { window_length: 11, polyorder: 3, deriv: 0, delta: 1, mode: 'interp' }
-    : {}
-  return { id, type: TRANSFORMS[path], params: { ...defaults, ...record(item?.params) } }
-}
-
 /** Adapt only complete, faithfully representable recipes to the current Web editor. */
 export function importStudioPreset(preset: PipelinePreset, task: PipelinePresetVariantId): PresetImport {
   const recipe = getPresetPipeline(preset, task)
@@ -64,11 +43,11 @@ export function importStudioPreset(preset: PipelinePreset, task: PipelinePresetV
   for (const [index, value] of recipe.entries()) {
     const id = `studio-${preset.id}-${task}-${index}`
     const item = record(value)
-    const plain = transform(value, id)
+    const plain = operatorStep(value, id, 'preprocessing')
     if (plain && !model && !cv && containers.length === 0) {
       steps.push(plain)
     } else if (item && Array.isArray(item._or_) && Object.keys(item).length === 1 && !model && !cv) {
-      const alternatives = item._or_.map((choice, i) => transform(choice, `${id}-${i}`))
+      const alternatives = item._or_.map((choice, i) => operatorStep(choice, `${id}-${i}`, 'preprocessing'))
       if (!alternatives.every((step): step is PipelineStep => step !== null)) {
         return unavailable('This preset includes operator alternatives that are not available in the browser runtime.')
       }
@@ -83,12 +62,10 @@ export function importStudioPreset(preset: PipelinePreset, task: PipelinePresetV
       }
       cv = { folds: Number(params.n_splits ?? 5), seed: params.random_state, strategy: 'sample' }
     } else if (item?.model === 'sklearn.cross_decomposition._pls.PLSRegression' && !model && task === 'regression') {
-      const type = 'n4m:models.pls.pls_regression'
-      if (!nodeByType(type) || Object.keys(item).some((key) => !['model', 'name', 'params', '_range_', 'param'].includes(key))) {
+      model = operatorStep({ class: item.model, params: item.params }, id, 'model') ?? undefined
+      if (!model || Object.keys(item).some((key) => !['model', 'name', 'params', '_range_', 'param'].includes(key))) {
         return unavailable('The browser cannot preserve this preset’s model settings.')
       }
-      if (item.params !== undefined && !record(item.params)) return unavailable('The preset contains unsupported model parameters.')
-      model = { id, type, params: { ...record(item.params) } }
       if (item._range_ !== undefined) {
         if (!Array.isArray(item._range_) || item._range_.length < 2 || item._range_.length > 3 ||
             !item._range_.every((number) => typeof number === 'number' && Number.isFinite(number)) ||
