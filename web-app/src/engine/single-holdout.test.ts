@@ -1,5 +1,6 @@
 // Contract stubs only: these DTOs are deliberately not numerical parity evidence.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { defaultParams } from '@/catalog/nodes'
 import { MainEngine } from './main-engine'
 import { runResultToRtResultEnvelope } from './rt-result'
 import { physicalIdentity } from './relations'
@@ -32,7 +33,7 @@ const dataset = (): MaterializedDataset => ({ X: Float64Array.from({ length: 42 
 })
 const declaration = (): PipelineDSL => ({ name: 'declared', steps: [{ id: 'snv', type: 'n4m:preprocessing.scatter.snv', params: {} }, { id: 'sg', type: 'n4m:preprocessing.derivatives.savitzky_golay', params: {} }],
   split: { id: 'ks', type: 'n4m:splitters.kennard_stone', params: {} },
-  model: { id: 'pls', type: 'n4m:models.pls.pls_regression', params: { n_components: 1 }, sweeps: { n_components: { type: 'range', from: 1, to: 3, step: 2 } } },
+  model: { id: 'pls', type: 'n4m:models.pls.pls_regression', params: { n_components: 1, solver: 'simpls' }, sweeps: { n_components: { type: 'range', from: 1, to: 3, step: 2 } } },
 })
 const selected = { ordinal: 'ord:00000', variant_id: 'variant:owner', params: { n_components: 1 }, recipe: [] as unknown[] }
 const validation = { sample_ids: ['p5', 'p2'], values: [[65], [9]], target_names: ['glucose'] }
@@ -64,7 +65,7 @@ beforeEach(() => {
 })
 
 describe('restricted owner single-holdout adapter', () => {
-  it.each(['no-split', 'retained-test', 'count', 'zero-count', 'false-count', 'conflict', 'unknown', 'delta'] as const)('refuses %s before any split, preprocessing or fit', async kind => {
+  it.each(['no-split', 'retained-test', 'count', 'zero-count', 'false-count', 'conflict', 'default-solver', 'unknown', 'delta'] as const)('refuses %s before any split, preprocessing or fit', async kind => {
     const ds = dataset(), dsl = declaration()
     if (kind === 'no-split') delete dsl.split
     if (kind === 'retained-test') ds.partitions[5] = 'test'
@@ -72,6 +73,7 @@ describe('restricted owner single-holdout adapter', () => {
     if (kind === 'zero-count') dsl.split!.params.n_train = 0
     if (kind === 'false-count') dsl.split!.params.n_train = false
     if (kind === 'conflict') dsl.model!.params.solver = 'nipals'
+    if (kind === 'default-solver') delete dsl.model!.params.solver // the form shows nipals
     if (kind === 'unknown') dsl.model!.params.unrecognized = true
     if (kind === 'delta') dsl.steps[1].params.delta = 2
     await expect(tryRunSingleHoldout(ds, dsl)).rejects.toMatchObject({ rtError: { cause: 'unsupported_capability' } })
@@ -90,7 +92,7 @@ describe('restricted owner single-holdout adapter', () => {
     expect(calls.bank).not.toHaveBeenCalled()
   })
 
-  it.each([undefined, null, ''])('forwards fractional default for unset test_size=%s and retains full owner evidence', async testSize => {
+  it.each([undefined, null, ''])('leaves an unset test_size=%s to Methods, takes the manifest defaults and retains full owner evidence', async testSize => {
     const ds = dataset(), dsl = declaration()
     dsl.split!.params.test_size = testSize
     dsl.split!.params.n_train = testSize
@@ -98,14 +100,14 @@ describe('restricted owner single-holdout adapter', () => {
     const original = structuredClone(dsl)
     const run = (await tryRunSingleHoldout(ds, dsl))!
     expect(calls.split).toHaveBeenCalledTimes(1)
-    expect(calls.split).toHaveBeenCalledWith('n4m:splitters.kennard_stone', { test_size: .25 }, { data: ds.X, rows: 6, cols: 7 }, ds.y)
+    expect(calls.split).toHaveBeenCalledWith('n4m:splitters.kennard_stone', { test_size: testSize, n_train: testSize }, { data: ds.X, rows: 6, cols: 7 }, ds.y)
     const bankPlan = JSON.parse(calls.bank.mock.calls[0][0])
     expect(bankPlan.campaign.generation.dimensions.map((axis: { name: string }) => axis.name)).toEqual(['chain', 'components'])
     expect(bankPlan.campaign.generation.dimensions[1].choices.map((c: { param_overrides: { params: { n_components: number } }[] }) => c.param_overrides[0].params.n_components)).toEqual([1, 3])
     expect(recipe).toEqual([
-      { methodId: 'preprocessing.scatter.snv', params: { with_mean: true, with_std: true, ddof: 0 } },
-      { methodId: 'preprocessing.derivatives.savitzky_golay', params: { window_length: 11, polyorder: 3, deriv: 0, delta: 1, mode: 'interp', cval: 0 } },
-      { methodId: 'models.pls.pls_regression', params: { n_components: 1, solver: 'simpls', center_x: true, scale_x: true, center_y: true, scale_y: true } },
+      { methodId: 'preprocessing.scatter.snv', params: defaultParams('n4m:preprocessing.scatter.snv') },
+      { methodId: 'preprocessing.derivatives.savitzky_golay', params: { window_length: 5, polyorder: 2, deriv: 0, delta: 1, mode: 'mirror', cval: 0 } },
+      { methodId: 'models.pls.pls_regression', params: { ...defaultParams('n4m:models.pls.pls_regression'), n_components: 1, solver: 'simpls' } },
     ])
     const train = calls.provider.mock.calls[1]
     expect(train[1].identity.handles).toEqual(['p4', 'p1', 'p0', 'p3'])
@@ -162,6 +164,13 @@ describe('restricted owner single-holdout adapter', () => {
     expect(recipe[1].params).toEqual(dsl.steps[1].params)
     calls.replay.mockReturnValue(JSON.stringify({ node_results: [{ predictions: [{ sample_ids: ['predict:s0', 'predict:s1'], values: [[65], [10]], target_names: ['glucose'] }] }] }))
     await expect(tryRunSingleHoldout(dataset(), dsl)).rejects.toThrow(/differ from the selected FIT_CV/)
+  })
+
+  it('runs a step as the form writes it, with every default of the manifest', async () => {
+    const dsl = declaration()
+    for (const step of [...dsl.steps, dsl.split!, dsl.model!]) step.params = { ...defaultParams(step.type), ...step.params }
+    await tryRunSingleHoldout(dataset(), dsl)
+    expect(recipe.map((step) => step.params)).toEqual([...dsl.steps, dsl.model!].map((step) => step.params))
   })
 
   it('propagates an owner error without using the unrelated DAG route', async () => {

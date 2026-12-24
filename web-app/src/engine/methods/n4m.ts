@@ -20,7 +20,7 @@
 // and checks the input's.
 import { summarizeAomFit, type AomSelection } from '../aomSelection'
 import { identifyNativeFitRefusal } from '../fit-refusal'
-import { nodeByType, unknownParams } from '@/catalog/nodes'
+import { nodeByType, staleStep } from '@/catalog/nodes'
 import type { NativeMethodRef, NodeDef } from '@/catalog/types'
 import type { Mat } from '../algo/linalg'
 import { methodsWasm } from '../nirs4all-core'
@@ -28,6 +28,7 @@ import type {
   Augmenter,
   Classifier,
   FitInputs,
+  N4mError,
   NativeEstimator,
   NativeMethod,
   ParamValue,
@@ -94,10 +95,8 @@ function nativeParams(def: NodeDef, params: Record<string, unknown>): Record<str
 }
 
 function create<T>(def: NodeDef & { native: NativeMethodRef }, params: Record<string, unknown>): NativeMethod & T {
-  const unknown = unknownParams({ type: def.type, params })
-  if (unknown.length) {
-    throw new Error(`${def.name} has no parameter ${unknown.join(', ')}. Remove the step and add it again.`)
-  }
+  const stale = staleStep({ type: def.type, params })
+  if (stale) throw new Error(stale)
   const method = new (methodsWasm().methodClass(def.native.methodId))()
   method.params = nativeParams(def, params)
   return method as NativeMethod & T
@@ -140,9 +139,21 @@ export function fitEstimator(type: string, params: Record<string, unknown>, X: M
   }
 }
 
+/** Import fitted states; a state this Methods release does not accept asks for a new training. */
+function importStates<T>(load: () => T): T {
+  try {
+    return load()
+  } catch (error) {
+    const { status, message } = error as N4mError
+    // 14 corrupt buffer, 15 version incompatible (n4m_status_t)
+    if (status !== 14 && status !== 15 && !/the state was fitted by '/.test(message)) throw error
+    throw new Error(`This model was saved with an earlier version of the numerical library. Train the pipeline again. Details: ${message}`)
+  }
+}
+
 /** Reload a fitted estimator from its N4ME bytes. */
 export function loadEstimator(n4me: Uint8Array): NativeEstimator {
-  return methodsWasm().NativeEstimator.fromN4me(n4me)
+  return importStates(() => methodsWasm().NativeEstimator.fromN4me(n4me))
 }
 
 /** The in-session checkpoint of a fitted estimator. Not an export: the bytes
@@ -231,7 +242,7 @@ export function rebuildRolePipeline(
     const def = nativeNode(s.type)
     return { methodId: def.native.methodId, params: nativeParams(def, s.params) }
   })
-  return methodsWasm().RolePipeline.fromStates(recipe, [...steps.map((s) => s.n4me), model.state.n4me], featureNames ? { featureNames } : undefined)
+  return importStates(() => methodsWasm().RolePipeline.fromStates(recipe, [...steps.map((s) => s.n4me), model.state.n4me], featureNames ? { featureNames } : undefined))
 }
 
 export function isNativeModelState(model: unknown): model is NativeModelState {

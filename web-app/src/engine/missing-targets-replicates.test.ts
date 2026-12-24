@@ -38,7 +38,7 @@ function csv(prefix: string, rows: number[], y: (i: number) => string, ids?: (i:
 const range = (from: number, to: number) => Array.from({ length: to - from }, (_, k) => from + k)
 const ridge: PipelineDSL = { name: 'ridge', steps: [], model: { id: 'm', type: 'n4m:models.regularized.ridge', params: { alpha: 0.1 } }, cv: { folds: 4, seed: 7 } }
 const MISSING = new Set([3, 11, 33])
-const withMissing = () => buildDataset([...csv('cal', range(0, 30), (i) => (MISSING.has(i) ? 'NA' : target(i))), ...csv('val', range(30, 40), (i) => (MISSING.has(i) ? 'NA' : target(i)))])
+const withMissing = () => buildDataset([...csv('cal', range(0, 30), (i) => (MISSING.has(i) ? '' : target(i))), ...csv('val', range(30, 40), (i) => (MISSING.has(i) ? '' : target(i)))])
 const labeledOnly = () => buildDataset([...csv('cal', range(0, 30).filter((i) => !MISSING.has(i)), target), ...csv('val', range(30, 40).filter((i) => !MISSING.has(i)), target)])
 const ids = (run: RunResult, scope: 'cv' | 'refit') => (scope === 'cv' ? run.cv! : run.refit).predictions.map((r) => r.sampleId)
 
@@ -70,7 +70,7 @@ describe('missing targets never become 0 and never enter FIT or scoring', () => 
   })
 
   it('does not turn a missing class label into a class', async () => {
-    const labels = (i: number) => (i === 4 || i === 31 ? 'NA' : i % 2 ? 'pear' : 'apple')
+    const labels = (i: number) => (i === 4 || i === 31 ? '' : i % 2 ? 'pear' : 'apple')
     const files = [...csv('cal', range(0, 30), labels), ...csv('val', range(30, 40), labels)]
     // the class file has a header the numeric heuristic cannot see; drop it
     for (const f of files) if (f.name.startsWith('Y')) f.text = f.text.split('\n').slice(1).join('\n')

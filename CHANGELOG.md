@@ -5,6 +5,11 @@
 - Use the 1.11 series: Methods 1.11, DAG-ML 0.13, DMD 0.3.3, IO 0.8, Formats 0.5.1, Core 0.11, UI 0.4 and Datasets 0.5. The node forms show the parameters and defaults of Methods 1.11.
 - AOM-PLS-DA, AOM-Ridge, PLS-DA and OPLS-DA are classification models. The classification presets that name PLS-DA or AOM-PLS-DA run them; PLS-DA presets ran a PLS regression on class columns before and AOM-PLS-DA presets were left out.
 - A saved pipeline that sets a parameter its method no longer has shows a warning and its run is refused. The value was ignored without a message.
+- VSN is another algorithm in Methods 1.11. A saved pipeline with the former one is refused, and the message names its replacement, `preprocessing.scatter.correlation_weighted_snv`.
+- The forms do not offer the `preset` parameter of Methods, because they cannot show the values a preset sets. A pipeline that sets one is refused with a message.
+- A saved model that Methods 1.11 refuses asks to train the pipeline again and shows the text of Methods.
+- Two regression presets are removed: "Fast Result" (AOM-PLS) and "Ultra Slow" (PLS, Ridge, AOM-PLS). Their recipes use SPXY folds, which the browser does not have; they ran with random folds before. Their classification versions stay.
+- A run with a Kennard-Stone split and no cross-validation uses the defaults of Methods for the values a pipeline leaves unset, as the form shows them. It used its own (Savitzky-Golay 11/3/interp, PLS SIMPLS). It still runs PLS with the SIMPLS solver only and refuses another one, the default NIPALS included.
 - The augmentations that need wavelengths in nm (moisture, temperature, particle size, edge artifacts, detector roll-off) refuse a dataset with another axis unit or none.
 - The names of the AOM operators and chains come from Methods.
 - Metadata integers beyond 2^53 keep every digit, and all warnings of the inferred dataset plan are shown.

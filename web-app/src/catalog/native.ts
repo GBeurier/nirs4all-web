@@ -92,7 +92,9 @@ function nativeNode(node: NodeDefinition): NodeDef[] {
     subcategory: node.category,
     description: node.description,
     icon: ICON[category],
-    params: node.parameters.map((param) => paramDef(method, param)),
+    // The form writes every default, and Methods reads a value equal to the default as unset under a
+    // `preset`: the run would differ from the form. No node offers it, so the default `none` is used.
+    params: node.parameters.filter((param) => param.name !== 'preset').map((param) => paramDef(method, param)),
     native,
   }
   if (category === 'model') {

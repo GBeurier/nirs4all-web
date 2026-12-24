@@ -173,8 +173,16 @@ describe('pipelineWarnings (light validation pass)', () => {
   })
 
   it('names the parameters a saved step no longer has', () => {
-    const w = pipelineWarnings(base({ steps: [{ id: 's1', type: 'n4m:preprocessing.scatter.vsn', params: { eps: 1e-6 } }] }))
-    expect(w).toEqual([expect.stringMatching(/has no parameter eps\. .*remove the step and add it again/)])
+    const snv = { id: 's1', type: 'n4m:preprocessing.scatter.snv', params: {} }
+    const old = { type: snv.type, params: { eps: 1e-6 } }
+    const warning = expect.stringMatching(/The run will be refused\. .*has no parameter eps\. Remove the step and add it again/)
+    expect(pipelineWarnings(base({ steps: [{ ...snv, ...old }] }))).toEqual([warning])
+    expect(pipelineWarnings(base({ steps: [{ ...snv, variants: [{ label: 'a', ...old }] }] }))).toEqual([warning])
+  })
+
+  it('names the method that replaces the former VSN', () => {
+    const w = pipelineWarnings(base({ steps: [{ id: 's1', type: 'n4m:preprocessing.scatter.vsn', params: { eps: 1e-12 } }] }))
+    expect(w).toEqual([expect.stringMatching(/another algorithm.*preprocessing\.scatter\.correlation_weighted_snv/)])
   })
 
   it('flags external preprocessing around an autonomous model', () => {

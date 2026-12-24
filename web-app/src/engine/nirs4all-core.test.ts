@@ -437,7 +437,7 @@ describe('nirs4all-core aggregate loaders', () => {
       model: {
         id: 'pls',
         type: 'n4m:models.pls.pls_regression',
-        params: { n_components: 2 },
+        params: { n_components: 2, solver: 'simpls' },
         sweeps: { n_components: { type: 'range', from: 1.5, to: 3, step: 1 } },
       },
     })).rejects.toThrow(/range start must be a positive safe integer/)

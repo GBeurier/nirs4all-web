@@ -70,12 +70,12 @@ describe('buildDataset', () => {
     for (const name of ['interval', 'xcal', 'mcal', 'x_train', 'evaluated', 'xvalue']) expect(isTestName(name)).toBe(false)
   })
 
-  it('keeps NA and empty targets missing instead of a value or a class', () => {
-    const ds = buildDataset([{ name: 'X_train.csv', text: xTrain }, { name: 'y_train.csv', text: 'protein\n11.2\nNA\n14.1\nnan' }])
+  it('keeps empty targets missing instead of a value or a class', () => {
+    const ds = buildDataset([{ name: 'X_train.csv', text: xTrain }, { name: 'y_train.csv', text: 'protein\n11.2\n\n14.1\n10' }])
     expect(ds.taskType).toBe('regression')
-    expect(Array.from(ds.y).map(Number.isNaN)).toEqual([false, true, false, true])
-    expect(inferTaskType([NaN, NaN, NaN], ['A', 'NA', 'B'])).toBe('binary')
-    const { y, classes } = encodeTarget(Float64Array.from([NaN, NaN, NaN, 1, NaN]), ['A', '', 'B', '1', 'NA'], 'multiclass')
+    expect(Array.from(ds.y).map(Number.isNaN)).toEqual([false, true, false, false])
+    expect(inferTaskType([NaN, NaN, NaN], ['A', '', 'B'])).toBe('binary')
+    const { y, classes } = encodeTarget(Float64Array.from([NaN, NaN, NaN, 1, NaN]), ['A', '', 'B', '1', ''], 'multiclass')
     expect(classes).toEqual(['A', '', 'B', '1', ''])
     expect(Array.from(y)).toEqual([1, NaN, 2, 0, NaN])
   })
@@ -87,26 +87,11 @@ describe('buildDataset', () => {
   })
 })
 
-const missingTokens = ['NA', 'N/A', 'NaN', 'null', 'None', '-', '?', '#N/A', 'na', 'NULL']
 const x5 = '1000;1010;1020\n0.10;0.12;0.15\n0.11;0.13;0.16\n0.09;0.11;0.14\n0.12;0.14;0.17\n0.13;0.15;0.18'
 
 describe('missing values in the target', () => {
-  it.each(missingTokens)('keeps a regression target with %j regression and NaN', (token) => {
-    const ds = buildDataset([{ name: 'X.csv', text: x5 }, { name: 'y.csv', text: `y\n10\n${token}\n30\n40\n50` }])
-    expect(ds.taskType).toBe('regression')
-    expect(ds.classes).toBeUndefined()
-    expect(Array.from(ds.y)).toEqual([10, NaN, 30, 40, 50])
-    expect(summarize(ds).yStats).toMatchObject({ min: 10, max: 50, mean: 32.5 })
-  })
-
-  it('keeps a headerless regression target with a leading missing value regression', () => {
-    const ds = buildDataset([{ name: 'X.csv', text: x5 }, { name: 'y.csv', text: 'NA\n11.5\n12.5\n13.5\n14.5' }])
-    expect(ds.taskType).toBe('regression')
-    expect(Array.from(ds.y)).toEqual([NaN, 11.5, 12.5, 13.5, 14.5])
-  })
-
-  it.each(missingTokens)('does not make %j a class of a multiclass target', (token) => {
-    const ds = buildDataset([{ name: 'X.csv', text: x5 }, { name: 'y.csv', text: `A\n${token}\nB\nA\nC` }])
+  it('does not make a blank label a class of a multiclass target', () => {
+    const ds = buildDataset([{ name: 'X.csv', text: x5 }, { name: 'y.csv', text: 'A\n\nB\nA\nC' }])
     expect(ds.taskType).toBe('multiclass')
     expect(ds.classes).toEqual(['A', '', 'B', 'A', 'C'])
     expect(Array.from(ds.y)).toEqual([0, NaN, 1, 0, 2])
@@ -114,14 +99,14 @@ describe('missing values in the target', () => {
   })
 
   it('does not count a missing label toward the number of classes', () => {
-    const ds = buildDataset([{ name: 'X.csv', text: x5 }, { name: 'y.csv', text: 'A\nNA\nB\nA\nB' }])
+    const ds = buildDataset([{ name: 'X.csv', text: x5 }, { name: 'y.csv', text: 'A\n\nB\nA\nB' }])
     expect(ds.taskType).toBe('binary')
     expect(Array.from(ds.y)).toEqual([0, NaN, 1, 0, 1])
   })
 
   it('keeps a missing integer class label missing instead of mapping it to a class', () => {
     const x = Array.from({ length: 12 }, (_, i) => `0.${i + 10};0.${i + 20};0.${i + 30}`).join('\n')
-    const y = '1\n2\nNA\n1\n2\n1\n2\n1\n2\n2\n1\n1'
+    const y = '1\n2\n\n1\n2\n1\n2\n1\n2\n2\n1\n1'
     const ds = buildDataset([{ name: 'X.csv', text: `1000;1010;1020\n${x}` }, { name: 'y.csv', text: y }])
     expect(ds.taskType).toBe('binary')
     expect(ds.classes).toEqual(['1', '2', '', '1', '2', '1', '2', '1', '2', '2', '1', '1'])
@@ -130,30 +115,29 @@ describe('missing values in the target', () => {
   })
 
   it('leaves a missing label out of the class vocabulary and index of the engine', () => {
-    const ds = buildDataset([{ name: 'X.csv', text: x5 }, { name: 'y.csv', text: 'A\nNA\nB\nA\nC' }])
+    const ds = buildDataset([{ name: 'X.csv', text: x5 }, { name: 'y.csv', text: 'A\n\nB\nA\nC' }])
     const { classNames, classIdx } = classInfo(ds)
     expect(classNames).toEqual(['A', 'B', 'C'])
     expect(Array.from(classIdx)).toEqual([0, -1, 1, 0, 2])
   })
 
   it('keeps a missing label missing when the task type is overridden', () => {
-    const ds = buildDataset([{ name: 'X.csv', text: x5 }, { name: 'y.csv', text: 'y\n10\nNA\n30\n40\n50' }])
+    const ds = buildDataset([{ name: 'X.csv', text: x5 }, { name: 'y.csv', text: 'y\n10\n\n30\n40\n50' }])
     const enc = reencodeTarget(ds, 'multiclass')
     expect(enc.classes).toEqual(['10', '', '30', '40', '50'])
     expect(Array.from(enc.y)).toEqual([0, NaN, 1, 2, 3])
     expect(Array.from(reencodeTarget({ ...ds, taskType: 'multiclass', ...enc }, 'regression').y)).toEqual([10, NaN, 30, 40, 50])
   })
 
-  it('treats a non-finite numeric label as missing', () => {
-    const { y, classes } = encodeTarget(Float64Array.from([0, NaN, 1]), ['0', 'NaN', '1'], 'binary')
-    expect(classes).toEqual(['0', '', '1'])
-    expect(Array.from(y)).toEqual([0, NaN, 1])
+  it('keeps a missing value missing when the dataset has no raw labels', () => {
+    const ds = buildDataset([{ name: 'X.csv', text: x5 }, { name: 'y.csv', text: 'y\n10\n\n30\n40\n50' }])
+    expect(reencodeTarget({ ...ds, labelsRaw: undefined }, 'multiclass').classes).toEqual(['10', '', '30', '40', '50'])
   })
 
   it('ignores missing labels when inferring the task type', () => {
-    expect(inferTaskType([10, NaN, 30, 40, 50], ['10', 'NA', '30', '40', '50'])).toBe('regression')
-    expect(inferTaskType([NaN, NaN], ['NA', ''])).toBe('regression')
-    expect(inferTaskType([], ['A', 'NA', 'B', 'None'])).toBe('binary')
+    expect(inferTaskType([10, NaN, 30, 40, 50], ['10', '', '30', '40', '50'])).toBe('regression')
+    expect(inferTaskType([NaN, NaN], ['', ''])).toBe('regression')
+    expect(inferTaskType([], ['A', '', 'B', ''])).toBe('binary')
   })
 })
 
@@ -182,8 +166,8 @@ describe('blank lines in a single-column target', () => {
 })
 
 describe('missing values in the spectra', () => {
-  it.each(missingTokens)('reads %j in a spectrum as NaN without shifting the sample', (token) => {
-    const x = `1000;1010;1020\n0.10;${token};0.15\n${token};0.13;0.16\n0.09;0.11;0.14`
+  it('reads a text cell in a spectrum as NaN without shifting the sample', () => {
+    const x = '1000;1010;1020\n0.10;NA;0.15\nNA;0.13;0.16\n0.09;0.11;0.14'
     const ds = buildDataset([{ name: 'X.csv', text: x }, { name: 'y.csv', text: 'y\n1.5\n2.5\n3.5' }])
     expect(ds.nSamples).toBe(3)
     expect(ds.axis).toEqual([1000, 1010, 1020])
@@ -197,7 +181,7 @@ describe('missing values in the spectra', () => {
   })
 
   it('does not take a headerless first spectrum that starts with a missing value for a header', () => {
-    const ds = buildDataset([{ name: 'X.csv', text: 'NA;0.12;0.15\n0.11;0.13;0.16\n0.09;0.11;0.14' }])
+    const ds = buildDataset([{ name: 'X.csv', text: ';0.12;0.15\n0.11;0.13;0.16\n0.09;0.11;0.14' }])
     expect(ds.nSamples).toBe(3)
     expect(Array.from(ds.X.slice(0, 3))).toEqual([NaN, 0.12, 0.15])
   })

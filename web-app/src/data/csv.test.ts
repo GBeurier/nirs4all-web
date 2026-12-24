@@ -1,57 +1,39 @@
 import { describe, expect, it } from 'vitest'
-import { isMissingToken, parseCsv } from './csv'
-
-const MISSING = ['', 'NA', 'N/A', 'NaN', 'null', 'None', '-', '?', '#N/A']
-
-describe('isMissingToken', () => {
-  it.each(MISSING)('recognises %j', (token) => {
-    expect(isMissingToken(token)).toBe(true)
-  })
-
-  it.each(['na', 'n/a', 'nan', 'NULL', 'none', 'Na', '#n/a', '  NA  '])('matches %j case-insensitively', (token) => {
-    expect(isMissingToken(token)).toBe(true)
-  })
-
-  it.each(['0', '1.5', '-1', 'A', 'Nap', 'nano', '--', '??'])('keeps %j as data', (token) => {
-    expect(isMissingToken(token)).toBe(false)
-  })
-})
+import { parseCsv } from './csv'
 
 describe('parseCsv missing values', () => {
-  it.each(MISSING.filter((t) => t !== ''))('reads %j in a spectra row as NaN', (token) => {
-    const parsed = parseCsv(`1000;1010;1020\n0.1;${token};0.3\n0.4;0.5;0.6`)
+  it('reads text and blank cells in a spectra row as NaN', () => {
+    const parsed = parseCsv('1000;1010;1020\n0.1;NA;\n0.4;0.5;0.6')
     expect(parsed.hasHeader).toBe(false)
-    expect(parsed.rows).toHaveLength(3)
-    expect(parsed.rows[1]).toEqual([0.1, NaN, 0.3])
-    expect(parsed.raw[1][1]).toBe(token)
+    expect(parsed.rows[1]).toEqual([0.1, NaN, NaN])
+    expect(parsed.raw[1]).toEqual(['0.1', 'NA', ''])
   })
 
-  it.each(MISSING)('does not take a first data row starting with %j for a header', (token) => {
-    const parsed = parseCsv(`${token};0.2;0.3\n0.4;0.5;0.6`)
+  it('does not take a first data row starting with a blank cell for a header', () => {
+    const parsed = parseCsv(';0.2;0.3\n0.4;0.5;0.6')
     expect(parsed.hasHeader).toBe(false)
     expect(parsed.rows).toEqual([[NaN, 0.2, 0.3], [0.4, 0.5, 0.6]])
   })
 
   it('still finds a text header above rows that start with a missing value', () => {
-    const parsed = parseCsv('a;b;c\nNA;0.2;0.3\n0.4;0.5;0.6')
+    const parsed = parseCsv('a;b;c\n;0.2;0.3\n0.4;0.5;0.6')
     expect(parsed.hasHeader).toBe(true)
     expect(parsed.header).toEqual(['a', 'b', 'c'])
     expect(parsed.rows).toEqual([[NaN, 0.2, 0.3], [0.4, 0.5, 0.6]])
   })
 
   it('finds a header above a single-column file whose first value is missing', () => {
-    expect(parseCsv('y\nNA\n3\n4')).toMatchObject({ hasHeader: true, header: ['y'], rows: [[NaN], [3], [4]] })
     expect(parseCsv('y\n\n3\n4')).toMatchObject({ hasHeader: true, header: ['y'], rows: [[NaN], [3], [4]] })
   })
 
   it('keeps a headerless single-column file with a missing first value as data', () => {
-    expect(parseCsv('NA\n10\n20')).toMatchObject({ hasHeader: false, rows: [[NaN], [10], [20]] })
+    expect(parseCsv('\n10\n20')).toMatchObject({ hasHeader: false, rows: [[NaN], [10], [20]] })
   })
 
   it('does not read a text label file with a missing label as having a header', () => {
-    const parsed = parseCsv('A\nNA\nB\nA')
+    const parsed = parseCsv('A\n\nB\nA')
     expect(parsed.hasHeader).toBe(false)
-    expect(parsed.raw).toEqual([['A'], ['NA'], ['B'], ['A']])
+    expect(parsed.raw).toEqual([['A'], [''], ['B'], ['A']])
   })
 })
 

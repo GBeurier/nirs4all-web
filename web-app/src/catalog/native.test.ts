@@ -60,6 +60,11 @@ describe('native catalog generated from the n4m manifest', () => {
     expect(nodeByType('n4m:splitters.kbins_stratified')?.params.find((p) => p.name === 'strategy')?.options?.map((o) => o.value)).toEqual(['uniform', 'quantile', 'kmeans'])
   })
 
+  it('offers no preset: the form cannot show the values a preset sets', () => {
+    expect(manifest.methods.some((m) => m.params.some((p) => p.name === 'preset'))).toBe(true)
+    expect(NATIVE.filter((node) => node.params.some((p) => p.name === 'preset'))).toEqual([])
+  })
+
   it('leaves unset optional seeds without a default and carries the recorded flag', () => {
     for (const token of ['n4m:augmentation.noise.gaussian_noise', 'n4m:splitters.kmeans', 'n4m:filters.x_outlier']) {
       const seed = nodeByType(token)?.params.find((p) => p.name === 'seed')

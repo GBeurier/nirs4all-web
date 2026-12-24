@@ -226,15 +226,20 @@ export function defaultParams(type: string): Record<string, unknown> {
   return Object.fromEntries(def.params.filter((p) => p.default !== undefined).map((p) => [p.name, p.default]))
 }
 
-/** The set params of a step that its method does not have. A pipeline saved with
- *  an earlier version keeps every value the editor wrote then. */
-export function unknownParams(step: { type: string; params: Record<string, unknown> }): string[] {
+/** Why a step saved with an earlier version cannot run as it is (it sets a
+ *  parameter its node does not have), or null. */
+export function staleStep(step: { type: string; params: Record<string, unknown> }): string | null {
   const def = nodeByType(step.type)
-  if (!def?.native) return []
-  return Object.keys(step.params).filter((name) => {
+  if (!def?.native) return null
+  const unknown = Object.keys(step.params).filter((name) => {
     const value = step.params[name]
-    return value !== undefined && value !== null && value !== '' && !def.params.some((p) => p.name === name)
+    return value !== undefined && value !== null && value !== '' && !(name === 'preset' && value === 'none') && !def.params.some((p) => p.name === name)
   })
+  if (!unknown.length) return null
+  if (def.id === 'preprocessing.scatter.vsn' && unknown.includes('eps')) {
+    return `${def.name} is now another algorithm. To keep the former one, replace the step with ${nodeByType('n4m:preprocessing.scatter.correlation_weighted_snv')!.name} (preprocessing.scatter.correlation_weighted_snv).`
+  }
+  return `${def.name} has no parameter ${unknown.join(', ')}. Remove the step and add it again.`
 }
 
 /** The dag-node catalog entry for a structural container kind (+ generator mode). */

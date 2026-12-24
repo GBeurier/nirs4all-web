@@ -150,7 +150,7 @@ describe('declared browser relation identities', () => {
     // and is declared target-missing; the observed samples keep their real groups.
     const ds = buildDataset([
       { name: 'X_train.csv', text: 'a;b\n1;2\n3;4\n5;6\n7;8\n9;10' },
-      { name: 'y_train.csv', text: 'y\n1.2\n1.2\n2.4\n3.6\nNA' },
+      { name: 'y_train.csv', text: 'n;y\n1;1.2\n2;1.2\n3;2.4\n4;3.6\n5;' },
       { name: 'metadata_train.csv', text: 'sample_id;subject\nr1;1\nr2;1\nr3;2\nr4;3\nr5;' },
     ])
     ds.repetition = 'subject'

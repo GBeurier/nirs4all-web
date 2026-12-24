@@ -14,18 +14,6 @@ export interface ParsedCsv {
 
 const CANDIDATES = [';', ',', '\t', /\s+/] as const
 
-// Cells that mean "no value", matched case-insensitively. This is the NA set of
-// nirs4all-io's CSV loader (pandas defaults), plus the "-" and "?" placeholders.
-const MISSING_TOKENS = new Set([
-  '', 'na', 'n/a', 'nan', 'null', 'none', '-', '?', '#n/a', '#n/a n/a', '#na', '<na>',
-  '-nan', '1.#ind', '-1.#ind', '1.#qnan', '-1.#qnan',
-])
-
-/** True when a raw cell is a missing-value token (empty, NA, N/A, NaN, null, None, -, ?, #N/A, ...). */
-export function isMissingToken(cell: string): boolean {
-  return MISSING_TOKENS.has(cell.trim().toLowerCase())
-}
-
 export function detectDelimiter(text: string): string {
   const line = text.split(/\r?\n/).find((l) => l.trim().length > 0) ?? ''
   let best = ','
@@ -68,9 +56,9 @@ export function parseCsv(text: string, opts: { delimiter?: string } = {}): Parse
 
   const first = splitLine(lines[0], delimiter)
   // header if the first row has any non-numeric cell while a later row is numeric;
-  // missing-value cells (NA, blank, ...) are data, so they neither make a header nor hide one
-  const firstNumeric = first.every((c) => isMissingToken(c) || !Number.isNaN(toNum(c, commaDecimal)))
-  const next = lines.slice(1).find((l) => splitLine(l, delimiter).some((c) => !isMissingToken(c)))
+  // blank cells are data, so they neither make a header nor hide one
+  const firstNumeric = first.every((c) => c === '' || !Number.isNaN(toNum(c, commaDecimal)))
+  const next = lines.slice(1).find((l) => splitLine(l, delimiter).some((c) => c !== ''))
   const secondNumeric = next !== undefined && splitLine(next, delimiter).some((c) => !Number.isNaN(toNum(c, commaDecimal)))
   const hasHeader = !firstNumeric && secondNumeric
 

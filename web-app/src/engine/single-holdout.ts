@@ -1,5 +1,6 @@
 // Restricted Web lowering only: Methods splits/fits/predicts; DAG owns the bank,
 // reports, SELECT, detached package and hydration. No owner-failure fallback.
+import { defaultParams, staleStep } from '@/catalog/nodes'
 import { loadDagMl } from './dagml'
 import { materializeViaProvider, providerCohort, type DataProviderResult, type ProviderBinding } from './dagml-data'
 import { datasetFeatureIdentity, checkInputColumns } from './feature-identity'
@@ -60,22 +61,10 @@ function only(params: Record<string, unknown>, allowed: string[]): void {
   const key = Object.keys(params).find(key => !allowed.includes(key))
   if (key) refuse('parameter', `Unsupported single-holdout parameter '${key}'.`)
 }
-function number(value: unknown, fallback: number, label: string): number {
-  const parsed = unset(value) ? fallback : typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : NaN
-  if (!Number.isFinite(parsed)) refuse('parameter', `${label} must be finite numeric data.`)
-  return parsed
-}
-function integer(value: unknown, fallback: number, label: string): number {
-  const parsed = number(value, fallback, label)
-  if (!Number.isSafeInteger(parsed) || parsed < 1) refuse('parameter', `${label} must be a positive safe integer.`)
-  return parsed
-}
-function component(value: unknown, fallback: number, label: string): number {
-  if (value === '') refuse('parameter', `${label} must be a positive safe integer.`)
-  return integer(value, fallback, label)
-}
-function fixed(params: Record<string, unknown>, key: string, value: unknown): void {
-  if (!unset(params[key]) && params[key] !== value) refuse('parameter_conflict', `Single-holdout requires ${key}=${String(value)}; the supplied value is not discarded.`)
+function component(value: unknown, label: string): number {
+  const count = typeof value === 'string' && value !== '' ? Number(value) : value
+  if (!Number.isSafeInteger(count) || (count as number) < 1) refuse('parameter', `${label} must be a positive safe integer.`)
+  return count as number
 }
 
 /** Exactly the structural surface previously reached by toPortableSource. */
@@ -91,32 +80,20 @@ function eligible(ds: MaterializedDataset, dsl: PipelineDSL): boolean {
   return !sweep || (sweep.type === 'range' && sweep.from !== undefined && sweep.to !== undefined)
 }
 
+/** The only values this profile runs. */
+const PROFILE_VALUES = { with_mean: true, with_std: true, ddof: 0, delta: 1, center_x: true, scale_x: true, center_y: true, scale_y: true, solver: 'simpls' }
+
+/** The step as the form shows it: an unset parameter has its Methods default. */
 function lowerStep(step: PipelineStep): MethodsRecipeStep {
-  const params = step.params
-  if (step.type === SNV) {
-    only(params, ['with_mean', 'with_std', 'ddof'])
-    fixed(params, 'with_mean', true); fixed(params, 'with_std', true); fixed(params, 'ddof', 0)
-    return { methodId: SNV.slice(4), params: { with_mean: true, with_std: true, ddof: 0 } }
+  if (![SNV, SG, PLS].includes(step.type)) refuse('recipe', 'Only the qualified SNV/SG/PLS recipe is supported by this adapter.')
+  const stale = staleStep(step)
+  if (stale) refuse('parameter', stale)
+  const params = { ...defaultParams(step.type), ...Object.fromEntries(Object.entries(step.params).filter(([, value]) => !unset(value))) }
+  if (step.type === PLS) params.n_components = component(params.n_components, 'n_components')
+  for (const [key, value] of Object.entries(PROFILE_VALUES)) {
+    if (key in params && params[key] !== value) refuse('parameter_conflict', `Single-holdout requires ${key}=${String(value)}; this step has ${String(params[key])}.`)
   }
-  if (step.type === SG) {
-    only(params, ['window_length', 'window', 'polyorder', 'deriv', 'delta', 'mode', 'cval'])
-    if (!unset(params.window) && !unset(params.window_length) && params.window !== params.window_length) refuse('parameter_conflict', 'Conflicting SG window and window_length.')
-    const delta = number(params.delta, 1, 'SG delta')
-    if (delta !== 1) refuse('parameter_conflict', 'The matched single-holdout SG profile requires delta=1.')
-    const mode = unset(params.mode) ? 'interp' : typeof params.mode === 'string' ? params.mode.toLowerCase() : params.mode
-    if (!['mirror', 'constant', 'nearest', 'wrap', 'interp', 0, 1, 2, 3, 4].includes(mode as string | number)) refuse('parameter', 'Unsupported SG mode.')
-    const polyorder = number(params.polyorder, 3, 'SG polyorder'), deriv = number(params.deriv, 0, 'SG deriv')
-    if (!Number.isInteger(polyorder) || polyorder < 0 || !Number.isInteger(deriv) || deriv < 0) refuse('parameter', 'SG polyorder and deriv must be nonnegative integers.')
-    return { methodId: SG.slice(4), params: {
-      window_length: integer(params.window_length ?? params.window, 11, 'SG window_length'), polyorder, deriv,
-      delta, mode, cval: number(params.cval, 0, 'SG cval'),
-    } }
-  }
-  if (step.type !== PLS) refuse('recipe', 'Only the qualified SNV/SG/PLS recipe is supported by this adapter.')
-  only(params, ['n_components', 'solver', 'center_x', 'scale_x', 'center_y', 'scale_y'])
-  for (const key of ['center_x', 'scale_x', 'center_y', 'scale_y']) fixed(params, key, true)
-  fixed(params, 'solver', 'simpls')
-  return { methodId: PLS.slice(4), params: { n_components: component(params.n_components, 2, 'n_components'), solver: 'simpls', center_x: true, scale_x: true, center_y: true, scale_y: true } }
+  return { methodId: step.type.slice(4), params }
 }
 
 /** Ordered projection only. Source masks remain represented by finite/absent values;
@@ -177,8 +154,7 @@ function checkedPackage(dag: Dag, state: SingleHoldoutState): PackageView {
     if (!step.methodId || (i === steps.length - 1 ? step.methodId !== PLS.slice(4) : ![SNV.slice(4), SG.slice(4)].includes(step.methodId))) refuse('state', 'Detached package is outside the non-retaining SNV/SG/PLS profile.')
     // Check the actual package recipe, not a backend label or external copy.
     const effective: Record<string, unknown> = { ...step.params, ...(i === steps.length - 1 ? { n_components: params.n_components } : {}) }
-    const expected = lowerStep({ id: String(i), type: `n4m:${step.methodId}`, params: effective })
-    if (Object.entries(expected.params!).some(([key, value]) => effective[key] !== value)) refuse('state', 'Detached package must declare the complete qualified effective parameters.')
+    lowerStep({ id: String(i), type: `n4m:${step.methodId}`, params: effective })
   })
   if (params.n_components > Math.min(state.featureNames.length, pkg.training_sample_ids.length - 1)) refuse('component_bound', 'Detached package components exceed its qualified training bound.')
   return pkg
@@ -197,17 +173,14 @@ export async function tryRunSingleHoldout(ds: MaterializedDataset, dsl: Pipeline
   if (!eligible(ds, dsl)) return null
   if (!dsl.split) refuse('resubstitution', 'Training-only resubstitution and its sweeps are not supported by the single-holdout profile.')
   if (ds.partitions.includes('test')) refuse('retained_test', 'Explicit KennardStone plus retained test rows is refused before splitting: retained test data cannot enter selection.')
-  only(dsl.split.params, ['test_size', 'n_train'])
   if (!unset(dsl.split.params.n_train)) refuse('training_count', "The Web single-holdout profile does not qualify 'n_train'; native Methods count support is separate.")
-  const testSize = number(dsl.split.params.test_size, .25, 'test_size')
-  if (testSize <= 0 || testSize >= 1) refuse('parameter', 'test_size must be strictly between zero and one.')
   const recipe = [...dsl.steps.map(lowerStep), lowerStep(dsl.model!)]
-  const base = component(dsl.model!.params.n_components, 2, 'n_components')
+  const base = recipe.at(-1)!.params!.n_components as number
   const sweep = dsl.model!.sweeps?.n_components
   if (sweep) only(sweep as unknown as Record<string, unknown>, ['type', 'from', 'to', 'step'])
-  const start = sweep ? component(sweep.from, base, 'range start') : base
-  const stop = sweep ? component(sweep.to, base, 'range stop') : base
-  const stride = sweep ? component(sweep.step, 1, 'range step') : 1
+  const start = sweep ? component(sweep.from, 'range start') : base
+  const stop = sweep ? component(sweep.to, 'range stop') : base
+  const stride = sweep ? component(sweep.step ?? 1, 'range step') : 1
   if (start > stop) refuse('parameter', 'Component range start must not exceed stop.')
   // Axis declarations only; DAG enumerates and executes the Cartesian bank.
   const components = Array.from({ length: Math.floor((stop - start) / stride) + 1 }, (_, i) => start + i * stride)
@@ -220,7 +193,7 @@ export async function tryRunSingleHoldout(ds: MaterializedDataset, dsl: Pipeline
   if (identity.repeated || ds.X.length !== ds.nSamples * ds.nFeatures || ds.y.length !== ds.nSamples || !ds.X.every(Number.isFinite) || !ds.y.every(Number.isFinite)) refuse('dense_data', 'This holdout profile requires complete finite independent rows; masked or repeated data are not projected away.')
   if (opts.signal?.aborted) throw new DOMException('Run cancelled', 'AbortError')
   const methods = await loadMethodsWasm()
-  const [fold] = splitRows('n4m:splitters.kennard_stone', { test_size: testSize }, { data: ds.X, rows: ds.nSamples, cols: ds.nFeatures }, ds.y)
+  const [fold] = splitRows(dsl.split.type, dsl.split.params, { data: ds.X, rows: ds.nSamples, cols: ds.nFeatures }, ds.y)
   if (!fold) refuse('split', 'Native KennardStone returned no holdout.')
   const train = singleHoldoutCohort(ds, identity, fold.train)
   singleHoldoutCohort(ds, identity, fold.test)

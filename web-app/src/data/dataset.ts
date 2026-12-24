@@ -7,7 +7,7 @@ import { isRelationColumn, metadataRelations } from '@/engine/relations'
 // (+ metadata). `encodeTarget`/`inferTaskType`/`summarize` remain shared with wasm-io.ts.
 import type { MaterializedDataset, Partition, TaskType } from '@/engine/types'
 import { columnMismatch, columnName } from '@/engine/feature-identity'
-import { isMissingToken, parseCsv } from './csv'
+import { parseCsv } from './csv'
 
 export interface RawFile {
   name: string
@@ -50,8 +50,8 @@ export function datasetInputName(files: { name: string }[]): string {
   return spectraFile(trainFiles.length ? trainFiles : files)?.name ?? 'Uploaded dataset'
 }
 
-/** Empty and conventional NA cells mark a missing target — never a value or a class. */
-export const isMissingLabel = (label: string): boolean => isMissingToken(label)
+/** A blank label is a missing target — never a value or a class. nirs4all-io decides which cells of a file are missing. */
+const isMissingLabel = (label: string): boolean => label.trim() === ''
 
 export function inferTaskType(yNum: number[], labels: string[] | undefined): TaskType {
   if (labels && labels.some((l) => !isMissingLabel(l) && Number.isNaN(Number(l)))) {
@@ -272,7 +272,7 @@ export function encodeTarget(yRaw: Float64Array, labelsRaw: string[], task: Task
 /** Re-encode a dataset's target when the user overrides the task type. */
 export function reencodeTarget(ds: MaterializedDataset, task: TaskType): { y: Float64Array; classes?: string[] } {
   const yRaw = ds.yRaw ?? ds.y
-  const labelsRaw = ds.labelsRaw ?? Array.from(ds.y, (v) => String(v))
+  const labelsRaw = ds.labelsRaw ?? Array.from(ds.y, (v) => (Number.isFinite(v) ? String(v) : ''))
   return encodeTarget(yRaw, labelsRaw, task)
 }
 
