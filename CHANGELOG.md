@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A choice between alternative pipelines needs cross-validation. Without it, the pipeline was chosen by its score on the test rows, and this same score was shown as the test score. The run is refused now. Scores of earlier runs made that way are too good: train them again with cross-validation.
 - Multimodal laboratory: tick presets to run a selected subset ("Run N selected presets"), next to "Run all".
 - Multimodal laboratory: the AOM stacking preset no longer resamples spectra before AOM-PLS; AOM works on the full spectra (scores of long-spectrum datasets change).
 - Pause public dataset import in Web while browser support for original-source recipes is qualified.
