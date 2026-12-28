@@ -135,3 +135,28 @@ it('records resolved parameters for outer generator variants with a single-choic
   }
   expect(result.model.dsl.model!.params.n_components).toBe(2)
 })
+
+describe('a choice between alternatives', () => {
+  const alternatives = (names: string[], cv?: { folds: number; seed: number }) => ({
+    name: 'choice', steps: [],
+    containers: [{ id: 'g', container: 'generator' as const, mode: 'or' as const, branches: names.map((name) => ({
+      id: name, steps: name === 'raw' ? [] : [{ id: name, type: `n4m:preprocessing.scatter.${name}`, params: {} }] })) }],
+    model: { id: 'm', type: 'n4m:models.pls.pls_regression', params: { n_components: 4 } }, cv,
+  })
+  const run = async (dsl: ReturnType<typeof alternatives>, y = (values: Float64Array, _test: boolean[]) => values) => {
+    const ds = await loadSampleDataset('corn')
+    return new DagMlEngine({ profile: 'strict-wasm' }).run({ ...ds, y: y(ds.y, ds.partitions.map((part) => part === 'test')) }, dsl)
+  }
+
+  it('is refused without cross-validation, which would leave only the test rows to choose', async () => {
+    await expect(run(alternatives(['raw', 'snv']))).rejects.toThrow(/needs cross-validation/)
+    expect((await run(alternatives(['snv']))).model.dsl.steps.map((step) => step.type)).toEqual(['n4m:preprocessing.scatter.snv'])
+  })
+
+  it('does not change with the targets of the test rows', async () => {
+    const dsl = alternatives(['raw', 'snv', 'msc'], { folds: 3, seed: 42 })
+    const [first, second] = [await run(dsl), await run(dsl, (values, test) => values.map((value, i) => test[i] ? -5 * value : value))]
+    expect(second.refit.metrics.rmse).not.toBeCloseTo(first.refit.metrics.rmse!, 3)
+    expect(second.variants!.map(({ selected, metrics }) => [selected, metrics])).toEqual(first.variants!.map(({ selected, metrics }) => [selected, metrics]))
+  })
+})

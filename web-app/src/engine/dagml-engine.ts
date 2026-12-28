@@ -211,6 +211,7 @@ export class DagMlEngine implements Omit<Engine, 'explain' | 'explainBatch' | 'i
     // existing per-variant FIT_CV + select_candidates_json machinery).
     const gen = activeOrGenerator(dsl)
     if (gen) {
+      if (!dsl.cv && expandGeneratorVariants(dsl).length > 1) throw new Error('Choosing between alternatives needs cross-validation: without it, the choice would read the test rows. Turn cross-validation on, or keep one alternative.')
       const dagml = await loadDagMl()
       const minimize = ds.taskType === 'regression'
       const metric: RunResult['scoreMetric'] = minimize ? 'rmse' : 'accuracy'
@@ -660,11 +661,10 @@ export class DagMlEngine implements Omit<Engine, 'explain' | 'explainBatch' | 'i
       const candidates = evaluated
         .filter((e) => Number.isFinite(e.metric))
         .map((e) => ({ candidate_id: e.variant.variant_id, metrics: { [scoreMetric]: e.metric } }))
-      if (candidates.length > 0) {
-        const decision = JSON.parse(dagml.select_candidates_json(JSON.stringify(policy), JSON.stringify(candidates), undefined)) as { selected_candidate_id: string }
-        const idx = evaluated.findIndex((e) => e.variant.variant_id === decision.selected_candidate_id)
-        if (idx >= 0) winnerIdx = idx
-      }
+      if (candidates.length === 0) throw new Error(`No variant has a validation ${scoreMetric}, so none can be chosen.`)
+      const decision = JSON.parse(dagml.select_candidates_json(JSON.stringify(policy), JSON.stringify(candidates), undefined)) as { selected_candidate_id: string }
+      const idx = evaluated.findIndex((e) => e.variant.variant_id === decision.selected_candidate_id)
+      if (idx >= 0) winnerIdx = idx
     }
     const winner = evaluated[winnerIdx]
     const cvNode = winner.cvNode
@@ -907,11 +907,10 @@ export class DagMlEngine implements Omit<Engine, 'explain' | 'explainBatch' | 'i
       const candidates = evaluated
         .filter((e) => Number.isFinite(e.cv.metrics[scoreMetric]))
         .map((e) => ({ candidate_id: e.variant.variant_id, metrics: { [scoreMetric]: e.cv.metrics[scoreMetric] } }))
-      if (candidates.length > 0) {
-        const decision = JSON.parse(dagml.select_candidates_json(JSON.stringify({ id: 'sel:n4a-physical', metric: { name: scoreMetric, objective: 'minimize' } }), JSON.stringify(candidates), undefined)) as { selected_candidate_id: string }
-        const idx = evaluated.findIndex((e) => e.variant.variant_id === decision.selected_candidate_id)
-        if (idx >= 0) winnerIdx = idx
-      }
+      if (candidates.length === 0) throw new Error(`No variant has a validation ${scoreMetric}, so none can be chosen.`)
+      const decision = JSON.parse(dagml.select_candidates_json(JSON.stringify({ id: 'sel:n4a-physical', metric: { name: scoreMetric, objective: 'minimize' } }), JSON.stringify(candidates), undefined)) as { selected_candidate_id: string }
+      const idx = evaluated.findIndex((e) => e.variant.variant_id === decision.selected_candidate_id)
+      if (idx >= 0) winnerIdx = idx
     }
     const winner = evaluated[winnerIdx]
     const cvNode = nodeOf('cv', 'CV Scores', 'cv', winner.cv, physicalRows(winner.blocks), scans(winner.raw))

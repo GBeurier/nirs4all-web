@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A choice between alternative pipelines needs cross-validation. Without it, the pipeline was chosen by its score on the test rows, and this same score was shown as the test score. The run is refused now. Scores of earlier runs made that way are too good: train them again with cross-validation.
 - Use the 1.11 series: Methods 1.11, DAG-ML 0.13, DMD 0.3.3, IO 0.8, Formats 0.6.0, Core 0.11, UI 0.4 and Datasets 0.5. The node forms show the parameters and defaults of Methods 1.11.
 - AOM-PLS-DA, AOM-Ridge, PLS-DA and OPLS-DA are classification models. The classification presets that name PLS-DA or AOM-PLS-DA run them; PLS-DA presets ran a PLS regression on class columns before and AOM-PLS-DA presets were left out.
 - A saved pipeline that sets a parameter its method no longer has shows a warning and its run is refused. The value was ignored without a message.
