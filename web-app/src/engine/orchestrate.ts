@@ -340,7 +340,8 @@ export async function runGeneratorOr(
       firstError ??= error
       continue
     }
-    const m = run.cv?.metrics[scoreMetric] ?? run.refit.metrics[scoreMetric]
+    // Only validation chooses: the score of the final fit can be the one of the test rows.
+    const m = run.cv?.metrics[scoreMetric]
     // an alternative that itself swept parameters reports its selected inner variant
     const pipeline = run.variants?.find((v) => v.selected)?.pipeline ?? run.model.dsl
     results.push({ variantId: `variant:${i}`, label, pipeline, run, metric: Number(m ?? (minimize ? Infinity : -Infinity)) })
@@ -348,8 +349,8 @@ export async function runGeneratorOr(
   if (results.length === 0) throw firstError
   onProgress?.({ phase: 'select', pct: 99, message: `selecting from ${results.length} variants` })
   const ranked = results.filter((r) => Number.isFinite(r.metric)).map((r) => ({ id: r.variantId, metric: r.metric }))
-  let winnerId = results[0]?.variantId
-  if (ranked.length > 0) winnerId = await select(ranked)
+  if (ranked.length === 0 && candidates.length > 1) throw new Error(`No alternative has a validation ${scoreMetric}, so none can be chosen.`)
+  const winnerId = ranked.length > 0 ? await select(ranked) : results[0].variantId
   const winnerIdx = Math.max(0, results.findIndex((r) => r.variantId === winnerId))
   const winner = results[winnerIdx]
   onProgress?.({ phase: 'done', pct: 100 })
