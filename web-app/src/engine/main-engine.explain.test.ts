@@ -73,5 +73,25 @@ describe('MainEngine.explain against the staged Methods WASM', () => {
       expect(env.expected_value[r][0] + total).toBeCloseTo(env.prediction[r][0], 8)
       expect(env.prediction[r][0]).toBeCloseTo(Y[src], 6)
     })
+
+    // A named band after two uncovered columns must leave a single leading group.
+    // The affine model gives an independent check of both returned group indices.
+    const request = {
+      model, nFeatures: p, rows: all, background: all, maxRows: 5, maxBackground: n, seed: 3,
+      axis: { values: [1000, 1010, 1020], unit: 'nm' },
+      grouping: { kind: 'ranges' as const, ranges: [{ label: 'Band', axisStart: 1015, axisEnd: 1025 }] },
+    }
+    for (const method of ['permutation_shap', 'gradient'] as const) {
+      const { envelope } = await engine.explain({ ...request, method, baseline: 'mean' })
+      expect(envelope.groups.map(g => [g.source, g.feature_start, g.feature_end])).toEqual([
+        ['remainder', 0, 2], ['ranges', 2, 3],
+      ])
+      expect(envelope.groups[1].label).toBe('Band')
+      envelope.rows.sample_indices.forEach((src, r) => {
+        const contributions = effective.map((b, j) => b * (X[src * p + j] - mean[j]))
+        expect(envelope.attributions[r][0][0]).toBeCloseTo(contributions[0] + contributions[1], 6)
+        expect(envelope.attributions[r][1][0]).toBeCloseTo(contributions[2], 6)
+      })
+    }
   })
 })

@@ -247,13 +247,17 @@ export function buildGrouping(
   const ranges = axisRangesToFeatureRanges(axis.values, grouping.ranges)
   if (ranges.length === 0) invalid('No band falls inside this spectral range.', 'Use fixed-width groups.')
   const fg = binding.groupsFromRanges(nFeatures, ranges.map((r) => [r.start, r.end] as const))
-  const spans = contiguousGroups(fg)
+  // Methods numbers named bands first, then uncovered runs. Core returns groups
+  // in feature order. Use that same order for gradients, summaries and comparisons.
+  const spans = contiguousGroups(fg).map((span, i) => ({ ...span, range: fg.rangeOfGroup?.[i] ?? -1 }))
+    .sort((a, b) => a.start - b.start)
+  const featureGroup = new Int32Array(nFeatures)
+  spans.forEach(({ start, end }, i) => featureGroup.fill(i, start, end))
   return {
-    grouping: fg,
-    groups: spans.map((s, g) => {
-      const r = fg.rangeOfGroup?.[g] ?? -1
-      return r >= 0 ? describe(s.start, s.end, 'ranges', ranges[r].label) : describe(s.start, s.end, 'remainder')
-    }),
+    grouping: { featureGroup, nGroups: spans.length, rangeOfGroup: Int32Array.from(spans, s => s.range) },
+    groups: spans.map(({ start, end, range }) => range >= 0
+      ? describe(start, end, 'ranges', ranges[range].label)
+      : describe(start, end, 'remainder')),
   }
 }
 
@@ -349,7 +353,8 @@ export async function runExplain(
       ...(bg && { background_indices: Array.from({ length: bg }, (_, i) => n + i) }),
       ...(method === 'permutation' && { n_permutations: s.nPermutations }),
       ...(s.grouping.kind === 'ranges'
-        ? { group_ranges: groups.filter(g => g.source === 'ranges').map(g => [g.feature_start, g.feature_end] as const) }
+        // Unspecified columns become singletons in Core. Pass the entire Methods partition.
+        ? { group_ranges: groups.map(g => [g.feature_start, g.feature_end] as const) }
         : { group_width: s.grouping.kind === 'per_feature' ? 1 : s.grouping.width }),
       visualizations: ['spectral'],
     }
@@ -361,11 +366,10 @@ export async function runExplain(
     if (!answer.attributions || answer.groups.length !== groups.length) throw new Error('Core returned incomplete attribution groups.')
     const envelope = answer as unknown as ExplanationV1
     envelope.axis = axis
-    envelope.groups = answer.groups.map((g: ExplanationGroup) => {
-      const match = groups.find(a => a.feature_start === g.feature_start && a.feature_end === g.feature_end)
-      if (!match) throw new Error('Core returned a different band grouping.')
-      return match
-    })
+    if (envelope.groups.some((g, i) => g.feature_start !== groups[i].feature_start || g.feature_end !== groups[i].feature_end)) {
+      throw new Error('Core returned a different band grouping.')
+    }
+    envelope.groups = groups
     envelope.output.label = req.outputLabel ?? envelope.output.label
     envelope.rows = { count: n, sample_indices: explained.sourceIndices, source: req.rows.source }
     envelope.feature_names = req.model.features?.names ?? req.featureNames ?? null

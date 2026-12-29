@@ -177,8 +177,10 @@ describe('axis and groups', () => {
       { label: '1040–1050', feature_start: 4, feature_end: 6, axis_start: 1040, axis_end: 1050, source: 'fixed_width' },
     ])
     const bands = buildGrouping({ groupsFixedWidth, groupsFromRanges }, { kind: 'ranges', ranges: [{ label: 'C-H', axisStart: 1010, axisEnd: 1020 }] }, axis, P)
+    expect(Array.from(bands.grouping.featureGroup)).toEqual([0, 1, 1, 2, 2, 2])
+    expect(Array.from(bands.grouping.rangeOfGroup!)).toEqual([-1, 0, -1])
     expect(bands.groups.map((g) => [g.label, g.feature_start, g.feature_end, g.source])).toEqual([
-      ['C-H', 1, 3, 'ranges'], ['1000', 0, 1, 'remainder'], ['1030–1050', 3, 6, 'remainder'],
+      ['1000', 0, 1, 'remainder'], ['C-H', 1, 3, 'ranges'], ['1030–1050', 3, 6, 'remainder'],
     ])
   })
 })

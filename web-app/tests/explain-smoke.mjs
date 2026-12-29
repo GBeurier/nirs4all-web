@@ -40,7 +40,8 @@ try {
   for (const m of ['Permutation SHAP', 'Linear SHAP', 'Local gradient']) await page.getByLabel(`Method ${m}`).check()
   await page.getByLabel('Include model internals').check()
   await page.getByLabel('Explain baseline').selectOption('background')
-  await page.getByLabel('Explain grouping').selectOption('fixed_width')
+  // Keep the recommended bands, including the contiguous gaps between them.
+  assert.equal(await page.getByLabel('Explain grouping').inputValue(), 'bands')
   const started = Date.now()
   await page.getByRole('button', { name: /Run \d+ analyses/ }).click()
   await page.locator('[data-testid="explain-compare"]').waitFor({ timeout: 180000 })
@@ -102,15 +103,27 @@ try {
     assert.ok(Math.abs(envelope.expected_value[r][0] + total - envelope.prediction[r][0]) < 1e-8)
   }
   assert.equal(envelope.groups.length, envelope.attributions[0].length)
+  assert.ok(envelope.groups.some(g => g.source === 'ranges'))
+  assert.ok(envelope.groups.some(g => g.source === 'remainder' && g.feature_end > g.feature_start + 1))
+  assert.deepEqual(envelope.groups, linear.groups)
+  assert.deepEqual(envelope.groups, gradient.groups)
   assert.ok(envelope.axis.unit === null ? envelope.axis.kind === 'feature_index' : envelope.axis.values.length > 0)
   console.log(`✓ linear SHAP = local gradient to ${maxDiff.toExponential(1)}; 4 analyses in ${seconds.toFixed(1)}s`)
   console.log(`✓ permutation SHAP explained ${envelope.rows.count} rows x ${envelope.groups.length} groups (axis ${envelope.axis.kind}${envelope.axis.unit ? ` ${envelope.axis.unit}` : ''}); additive to ${envelope.additivity_max_abs_error.toExponential(1)}`)
   await page.screenshot({ path: process.env.EXPLAIN_SCREENSHOT || '/tmp/explain-smoke.png', fullPage: true })
 
-  // Full-resolution option: every wavelength, every dataset row (test + train), single-reference baseline.
   await page.getByRole('button', { name: /Edit settings/ }).click()
   for (const m of ['Linear SHAP', 'Local gradient']) await page.getByLabel(`Method ${m}`).uncheck()
   await page.getByLabel('Include model internals').uncheck()
+  // A second run with fixed-width groups must replace the band partition.
+  await page.getByLabel('Explain grouping').selectOption('fixed_width')
+  await page.getByRole('button', { name: /Run explanation/ }).click()
+  await page.getByRole('button', { name: /Run again/ }).waitFor({ timeout: 180000 })
+  const fixed = await envelopeOf('Permutation SHAP')
+  assert.equal(fixed.groups.length, 35)
+  assert.ok(fixed.additivity_max_abs_error < 1e-8)
+  await page.getByRole('button', { name: /Edit settings/ }).click()
+  // Full resolution across the training and test rows with one reference.
   await page.getByLabel('Explained rows source').selectOption('dataset_rows')
   await page.getByText(/Advanced settings/).click()
   await page.getByLabel('Explain all rows').check()
