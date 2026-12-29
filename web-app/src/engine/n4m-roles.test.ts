@@ -1,3 +1,4 @@
+import { predictionResult } from './dagml-refit'
 // The generic n4m role path in the web engine (portability L2 in the browser):
 //  1. the shared cross-language N4ME fixture (fitted by the Python binding, also
 //     replayed by R and the JS binding) predicts / transforms identically through
@@ -13,7 +14,7 @@ import type { Mat } from './algo/linalg'
 import { loadLibn4mBackend } from './backends'
 import { augmentRows, loadEstimator, splitRows } from './methods/n4m'
 import { libn4mPreprocessor } from './methods/preproc'
-import { type FittedState, type ModelBackend, predictPipeline } from './orchestrate'
+import { type FittedState, type ModelBackend, predictPipelineMatrix } from './orchestrate'
 import { runPipelineOracle } from './testing/run-pipeline-oracle'
 import type { MaterializedDataset, PipelineDSL } from './types'
 import type { Classifier, NativeEstimator, SampleFilter } from './wasm/methods/index.js'
@@ -160,10 +161,10 @@ describe('web-trained n4m pipelines round-trip as N4ME', () => {
 
     const loaded = parseN4a(serializeTyped(buildN4aBundle(run)))
     const { X, rows } = testRows(ds)
-    const replay = predictPipeline(loaded.model, X, rows.length, ds.nFeatures, backend)
-    const live = predictPipeline(run.model, X, rows.length, ds.nFeatures, backend)
-    expect(Array.from(replay.values)).toEqual(Array.from(live.values))
-    expect(Array.from(replay.values)).toEqual(run.refit.predictions.map((p) => p.predicted))
+    const replay = predictPipelineMatrix(loaded.model, X, rows.length, ds.nFeatures, backend)
+    const live = predictPipelineMatrix(run.model, X, rows.length, ds.nFeatures, backend)
+    expect(Array.from(replay.data)).toEqual(Array.from(live.data))
+    expect(Array.from(predictionResult(loaded.model, replay).values)).toEqual(run.refit.predictions.map((p) => p.predicted))
   })
 
   it('refuses a v1 bundle that stored per-method number arrays', () => {

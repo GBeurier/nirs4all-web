@@ -4,10 +4,6 @@ import { MainEngine } from './main-engine'
 import type { MaterializedDataset, PipelineDSL } from './types'
 
 const calls = vi.hoisted(() => ({ portable: vi.fn(), fit: vi.fn(), provider: vi.fn() }))
-vi.mock('./single-holdout', async (original) => ({
-  ...await original<typeof import('./single-holdout')>(),
-  tryRunSingleHoldout: calls.portable,
-}))
 vi.mock('./backends', async (original) => ({
   ...await original<typeof import('./backends')>(),
   // No numerical result is supplied: every case must refuse before fit.
@@ -24,7 +20,6 @@ const pipeline: PipelineDSL = { name: 'relation refusal', steps: [], model: { id
 
 describe('MainEngine relation-aware routing before numerical FIT', () => {
   it.each(['augmentation-only', 'incomplete-test-group', 'origin-holdout'] as const)('bypasses the portable shortcut and refuses %s', async (kind) => {
-    calls.portable.mockReset()
     calls.fit.mockReset()
     calls.provider.mockReset()
     const ds = await materializeArrays({
@@ -46,7 +41,6 @@ describe('MainEngine relation-aware routing before numerical FIT', () => {
       error = /augmentation origin crosses Train\/Test/
     }
     await expect(new MainEngine({ profile: 'strict-wasm', mainThread: false }).run(ds, pipeline)).rejects.toThrow(error)
-    expect(calls.portable).not.toHaveBeenCalled()
     expect(calls.provider).toHaveBeenCalledTimes(1)
     expect(calls.fit).not.toHaveBeenCalled()
   })

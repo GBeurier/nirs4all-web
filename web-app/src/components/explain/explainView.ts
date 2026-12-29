@@ -179,7 +179,7 @@ export function explainAxisFor(model: FittedPipeline, dataset?: MaterializedData
   return null
 }
 
-/** Output names of a multi-target model (Archive V2 replay records them), else []. */
+/** Output names from the imported workflow binding. */
 export function modelTargetNames(model: FittedPipeline): string[] {
   const names = (model.state as { targetNames?: unknown } | null)?.targetNames
   return Array.isArray(names) && names.every((n) => typeof n === 'string') ? names : []
@@ -271,27 +271,7 @@ export function groupCount(kind: 'fixed_width' | 'bands' | 'per_feature', nFeatu
   return kept.length + uncovered
 }
 
-/**
- * Model evaluations an explanation will request (the Methods session plan, docs/EXPLAIN.md):
- * E0 + R (1 + B C), with B background rows for the "background" baseline and 1 otherwise,
- * E0 = B shared empty-coalition rows for "background"/"mean", and C coalitions per row.
- * A planning estimate for the UI only; the session reports the exact plan while running.
- */
-export function estimateEvaluations(p: { method: ExplainMethod; baseline: ExplainBaseline; nRows: number; nBackground: number; nGroups: number; nPermutations: number; nFeatures?: number }): number {
-  const interpolate = p.baseline === 'interpolate' ? 1 : 0
-  const B = p.baseline === 'background' ? Math.max(1, p.nBackground) : 1
-  const E0 = interpolate ? 0 : B
-  const G = Math.max(1, p.nGroups)
-  const all = G <= 52 ? 2 ** G - 2 : Number.POSITIVE_INFINITY
-  if (p.method === 'linear_shap') return 0
-  if (p.method === 'gradient') return p.nRows * (1 + 2 * Math.max(1, p.nFeatures ?? G))
-  const C = p.method === 'exact_shap' ? all + interpolate
-    : p.method === 'permutation_shap' ? 2 * p.nPermutations * (G - 1) + interpolate
-      : p.method === 'kernel_shap' ? Math.min(all, 2 * G + 2048) + interpolate
-        : p.method === 'lime' ? 999
-          : G + interpolate
-  return E0 + p.nRows * (1 + B * C)
-}
+export { estimateEvaluations } from '@/engine/explain'
 export const unitKnown = (axis: ExplainAxis | null | undefined): boolean => axisKindOf(axis?.unit).kind !== 'feature_index'
 
 export function axisTitle(env: ExplanationV1): string {

@@ -129,6 +129,10 @@ async function runWorkerFault(workerUrl, { allowFallback } = {}) {
           taskType: 'regression',
           sampleIds: Array.from({ length: nSamples }, (_, i) => `rt-${i}`),
           partitions: Array.from({ length: nSamples }, () => 'train'),
+          // Core has one scheduler and no fallback. A copy with its own target takes the page's adapter.
+          originIds: Array.from({ length: nSamples }, (_, i) => (i === nSamples - 1 ? 'rt-0' : null)),
+          augmented: Array.from({ length: nSamples }, (_, i) => i === nSamples - 1),
+          groupIds: Array.from({ length: nSamples }, (_, i) => `group-${i % (nSamples - 1)}`),
         }
       }
 

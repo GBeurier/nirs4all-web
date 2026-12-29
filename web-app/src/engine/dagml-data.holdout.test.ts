@@ -5,7 +5,7 @@ import { datasetRelations, physicalIdentity } from './relations'
 import { IO_RECORD, type MaterializedDataset } from './types'
 
 const native = vi.hoisted(() => ({ schema: vi.fn(), envelope: vi.fn(), relations: vi.fn(), metadata: vi.fn() }))
-vi.mock('./nirs4all-core', async original => ({ ...await original<typeof import('./nirs4all-core')>(), load_dag_ml_data_wasm: async () => ({
+vi.mock('nirs4all', async original => ({ ...await original<typeof import('nirs4all')>(), load_dag_ml_data_wasm: async () => ({
   validate_dataset_schema_json: native.schema,
   plan_model_input_json: () => JSON.stringify({ output_representation: 'tabular_numeric' }),
   validate_sample_relation_table_json: native.relations,

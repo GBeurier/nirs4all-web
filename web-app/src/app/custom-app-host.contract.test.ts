@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { DatasetPreviewCard, MetricValueBadge, RuntimeEngineBadge } from 'nirs4all-ui/components'
 import { buildDatasetPreview } from 'nirs4all-ui/dataset'
 import { buildRuntimeEngineStatus, runtimeEngineLabel } from 'nirs4all-ui/runtime'
-import * as nirs4allCore from '@/engine/nirs4all-core'
+import * as nirs4allCore from 'nirs4all'
 import { predictPortablePipeline, runPortablePipeline } from '@/engine/testing/frozen-core-0.5/execution.js'
 import type { MaterializedDataset, PipelineDSL } from '@/engine/types'
 

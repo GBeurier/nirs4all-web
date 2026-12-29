@@ -21,10 +21,6 @@ vi.mock('./dagml-engine', async (importOriginal) => {
   return { ...actual, DagMlEngine: class { run = ctrl.dagRun } }
 })
 
-vi.mock('./single-holdout', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./single-holdout')>()
-  return { ...actual, tryRunSingleHoldout: async () => null }
-})
 
 vi.mock('./backends', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./backends')>()
@@ -134,53 +130,16 @@ describe('MainEngine runtime V1 browser cutover', () => {
     expect(ctrl.dagRun).not.toHaveBeenCalled()
   })
 
-  it('strict product profile predicts with libn4m WASM models but rejects JavaScript-backend models', async () => {
+  it('refuses earlier standalone engine states in both profiles', async () => {
     const { MainEngine } = await import('./main-engine')
-    const engine = new MainEngine({ profile: 'strict-wasm' })
-    const libn4mModel = directRun().model
-    const jsModel = { ...libn4mModel, state: { backendId: 'js-pls' } }
-
-    await expect(engine.predict(libn4mModel, new Float64Array([1, 2]), 1, 2)).resolves.toMatchObject({
-      predictions: expect.any(Float64Array),
-    })
-    expect(ctrl.loadLibn4mBackend).toHaveBeenCalledTimes(1)
-    expect(ctrl.predictPipeline).toHaveBeenCalledTimes(1)
-
-    const err = await engine.predict(jsModel, new Float64Array([1, 2]), 1, 2).catch((e: unknown) => e)
-    expect(isRtErrorException(err)).toBe(true)
-    expect((err as RtErrorException).rtError).toMatchObject({
-      cause: 'unsupported_capability',
-      unsupported_capability: 'javascript_model_backend',
-    })
-    expect(ctrl.predictPipeline).toHaveBeenCalledTimes(1)
-  })
-
-  it('refuses to predict or export a JavaScript-backend model in every profile', async () => {
-    const { MainEngine } = await import('./main-engine')
-    const jsModel = { ...directRun().model, state: { backendId: 'js-pls' } }
-
     for (const profile of ['strict-wasm', 'transitional'] as const) {
       const engine = new MainEngine({ profile })
-      const predicted = await engine.predict(jsModel, new Float64Array([1, 2]), 1, 2).catch((e: unknown) => e)
-      expect((predicted as RtErrorException).rtError).toMatchObject({ verb: 'predict', cause: 'unsupported_capability', unsupported_capability: 'javascript_model_backend' })
-      const exported = await engine.exportModel(jsModel, { allowTrainingRows: false }).catch((e: unknown) => e)
-      expect((exported as RtErrorException).rtError).toMatchObject({ verb: 'export', cause: 'unsupported_capability', unsupported_capability: 'javascript_model_backend' })
+      for (const backendId of ['js-pls', 'mljs-classic', 'libn4m-wasm', 'nirs4all-core-wasm']) {
+        const model = { ...directRun().model, state: { backendId } }
+        await expect(engine.predict(model, new Float64Array([1, 2]), 1, 2)).rejects.toThrow(/earlier version/)
+        await expect(engine.exportModel(model, { allowTrainingRows: false })).rejects.toThrow(/earlier version/)
+      }
     }
-    expect(ctrl.predictPipeline).not.toHaveBeenCalled()
-    expect(ctrl.exportPipeline).not.toHaveBeenCalled()
-  })
-
-  it('keeps libn4m and ml.js export for imported non-nativeRefit models', async () => {
-    const { MainEngine } = await import('./main-engine')
-    const libn4mModel = directRun().model
-    ctrl.exportPipeline.mockReturnValue(libn4mModel)
-    ctrl.loadMlJsBackend.mockResolvedValue({ id: 'mljs-classic' })
-
-    const engine = new MainEngine({ profile: 'strict-wasm' })
-    await expect(engine.exportModel(libn4mModel, { allowTrainingRows: false })).resolves.toBe(libn4mModel)
-    await expect(engine.exportModel({ ...libn4mModel, state: { backendId: 'mljs-classic' } }, { allowTrainingRows: true })).resolves.toBe(libn4mModel)
-    expect(ctrl.exportPipeline).toHaveBeenCalledTimes(2)
-    expect(ctrl.exportPipeline.mock.calls.map((call) => [call[1], call[2]])).toEqual([[false, { id: 'libn4m-wasm' }], [true, { id: 'mljs-classic' }]])
   })
 
   it('resolves serializable sidecar options on the dag-ml run path', async () => {

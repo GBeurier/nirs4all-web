@@ -15,7 +15,7 @@ const io = vi.hoisted(() => ({
   inspectionOptions: [] as { params: Record<string, Record<string, unknown>> }[],
   next: (() => null) as (spec: unknown, files: { name: string }[]) => unknown,
 }))
-vi.mock('@/engine/nirs4all-core', () => ({
+vi.mock('nirs4all', async original => ({ ...await original<typeof import('nirs4all')>(),
   load_data_io_wasm: async () => ({ formats: {}, io: {
     inferDataset: (files: { name: string }[], _records: unknown, options: { file_params?: Record<string, { has_header: boolean }> }) => {
       io.inferenceOptions.push(options)

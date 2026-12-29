@@ -98,14 +98,20 @@ try {
   const info = await page.evaluate(() => {
     const r = window.__n4aLastRun
     if (!r) return null
-    const st = r.model?.state
-    const branch = st?.branch
+    const branches = r.model.dsl.containers.find(c => c.container !== 'generator').branches
+    const graph = JSON.parse(r.model.state.core).package.template.graph
+    const join = graph.nodes.find(n => n.kind === 'feature_join')
+    const inputs = graph.edges.filter(e => e.target.node_id === join.id)
+    const operators = inputs.map(e => graph.nodes.find(n => n.id === e.source.node_id).operator)
+    const laneTypes = branches.map(b => b.steps.map(s => s.type))
+    if (new Set(operators).size !== 2 || inputs.length !== branches.length ||
+        laneTypes.some(types => !operators.includes(types.at(-1)))) throw Error('Fitted join differs from the two editor branches')
     return {
       engine: r.engine,
       hasCv: !!r.cv,
       cvN: r.cv?.predictions?.length ?? 0,
-      branchLanes: Array.isArray(branch) ? branch.length : 0,
-      laneTypes: Array.isArray(branch) ? branch.map((c) => (Array.isArray(c) ? c.map((d) => d.type) : [])) : [],
+      branchLanes: branches.length,
+      laneTypes,
     }
   })
   if (!info) { fail('no __n4aLastRun captured'); }

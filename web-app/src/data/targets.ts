@@ -129,6 +129,12 @@ export function keepRows(ds: MaterializedDataset, keep: readonly boolean[]): Mat
   const next: MaterializedDataset = {
     ...ds, X, nSamples, y: pickFloat(ds.y, keep), sampleIds: pick(ds.sampleIds, keep), partitions: pick(ds.partitions, keep),
   }
+  delete next.fileInput
+  if (ds.folds) {
+    const ids = new Set(next.sampleIds)
+    next.folds = ds.folds.map(f => ({ ...f, valSampleIds: f.valSampleIds.filter(id => ids.has(id)),
+      trainSampleIds: f.trainSampleIds?.filter(id => ids.has(id)) }))
+  }
   if (ds.yRaw) next.yRaw = pickFloat(ds.yRaw, keep)
   for (const field of ['labelsRaw', 'classes', 'partitionNames'] as const) if (ds[field]) next[field] = optional(ds[field])
   for (const field of ['groupIds', 'originIds', 'repetitionIds', 'observationIds'] as const) if (ds[field]) next[field] = optional(ds[field])

@@ -69,7 +69,7 @@ try {
   const declaration = webHostDeclarationProblem(container)
   if (declaration) fail(`the consented .n4a is not the declared Web host container: ${declaration}`)
   const bundle = container.bundle
-  if (bundle.containsTrainingRows !== true || bundle.model?.state?.model?.containsTrainingRows !== true) {
+  if (bundle.containsTrainingRows !== true || !bundle.model?.state?.retainedSteps?.includes('Kernel')) {
     fail('the consented .n4a does not record containsTrainingRows')
   } else {
     console.log('✓ consented .n4a records containsTrainingRows (bundle + model state)')

@@ -4,7 +4,7 @@ import type { PipelineBuilderProps } from '@/components/contracts'
 import type { ParamValue } from '@/catalog/types'
 import type { ContainerNode, GeneratorMode, ParamSweep, PipelineDSL, PipelineStep, StepVariant } from '@/engine/types'
 import { countVariants } from '@/engine/dagml'
-import { dagNodeFor, defaultParams, modelsForTask, nodeByType, PLS_SVD_MODEL_ERROR } from '@/catalog/nodes'
+import { dagNodeFor, defaultParams, modelsForTask, nodeByType } from '@/catalog/nodes'
 import { findStudioPresetRecipe, importStudioPreset } from '@/catalog/studioPresets'
 import { downloadPipeline } from '@/lib/download'
 import { Button } from '@/app/components/ui/button'
@@ -256,7 +256,6 @@ export function PipelineBuilder({ pipeline, taskType, datasetLabel, running, pro
           }
           return
         }
-        if (parsed?.model?.type === 'PLSSVD') return window.alert(PLS_SVD_MODEL_ERROR)
         const normalized = normalizeImportedPipeline(parsed)
         if (normalized) {
           onChange(sanitizeAutonomousPipeline(normalized))

@@ -103,8 +103,8 @@ describe('nativePipelineParts', () => {
 })
 
 describe('computeImportance', () => {
-  it('reports both spaces of an affine, column-aligned pipeline on the raw axis', () => {
-    const r = computeImportance(request(), binding)
+  it('reports both spaces of an affine, column-aligned pipeline on the raw axis', async () => {
+    const r = await computeImportance(request(), binding)
     const keys = r.profiles.map((p) => `${p.kind}:${p.space}:${p.component ?? '-'}`)
     expect(keys).toEqual([
       'regression_coefficients:model_input:-',
@@ -127,29 +127,29 @@ describe('computeImportance', () => {
     expect(fake.disposed.sort()).toEqual(['estimator', 'pipeline'])
   })
 
-  it('refuses the exact raw view after a non-affine step and keeps model-space profiles', () => {
+  it('refuses the exact raw view after a non-affine step and keeps model-space profiles', async () => {
     fake.stepsInfo = [{ affine: false, columnAligned: true }, { affine: true, columnAligned: true }]
     fake.rawAffine = false
-    const r = computeImportance(request(), binding)
+    const r = await computeImportance(request(), binding)
     expect(r.profiles.some((p) => p.space === 'raw_input')).toBe(false)
     expect(r.pipeline.firstNonAffineStep).toBe('n4m:preprocessing.derivatives.savitzky_golay')
     expect(r.refusals).toEqual([expect.objectContaining({ kind: 'regression_coefficients', space: 'raw_input' })])
     expect(r.refusals[0].reason).toMatch(/local gradient/)
   })
 
-  it('draws model-space profiles on model feature indices when preprocessing changes the variables', () => {
+  it('draws model-space profiles on model feature indices when preprocessing changes the variables', async () => {
     fake.stepsInfo = [{ affine: true, columnAligned: false }, { affine: true, columnAligned: true }]
     fake.modelCols = 3
     fake.latent = false
-    const r = computeImportance(request(), binding)
+    const r = await computeImportance(request(), binding)
     expect(r.profiles[0].axis).toEqual({ values: [0, 1, 2], unit: null, kind: 'model_feature' })
     expect(r.profiles.find((p) => p.space === 'raw_input')?.axis.kind).toBe('wavelength')
     expect(r.refusals.map((x) => x.kind)).toEqual(['vip'])
   })
 
-  it('refuses classifiers and models without a native state', () => {
-    expect(() => computeImportance(request({ ...model(), taskType: 'classification' } as unknown as FittedPipeline), binding)).toThrow(/regression models only/)
-    expect(() => computeImportance(request(model({ backendId: 'mljs-classic' })), binding)).toThrow(/native libn4m backend/)
+  it('refuses classifiers and models without a native state', async () => {
+    await expect(computeImportance(request({ ...model(), taskType: 'classification' } as unknown as FittedPipeline), binding)).rejects.toThrow(/regression models only/)
+    await expect(computeImportance(request(model({ backendId: 'mljs-classic' })), binding)).rejects.toThrow(/native libn4m backend/)
   })
 })
 

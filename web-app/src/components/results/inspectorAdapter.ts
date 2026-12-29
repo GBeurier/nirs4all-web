@@ -22,6 +22,8 @@ export const trainingRefit = (run: RunResult): boolean => run.refit.kind === 're
 
 /** The internal AOM selection of the run's refit model (absent for other models). */
 function refitAomSelection(run: RunResult): AomSelection | undefined {
+  const choice = (run.model.state as { aomSelection?: AomSelection } | null)?.aomSelection
+  if (choice) return choice
   const model = (run.model.state as { model?: { aomSelection?: AomSelection } } | null)?.model
   return typeof model === 'object' && model !== null ? model.aomSelection : undefined
 }

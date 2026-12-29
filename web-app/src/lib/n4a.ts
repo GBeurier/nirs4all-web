@@ -6,15 +6,16 @@
 // routes an opened container by its declared owner/feature/entrypoint. The payload
 // is readable by Core but executable only by this Web host (no portability claim).
 import type { FittedPipeline, Metrics, RunResult, TaskType } from '@/engine/types'
-import { importArchiveV2Model } from '@/engine/archive-v2'
-import { open_n4a_container, write_n4a_container } from '@/engine/nirs4all-core'
+import { load_model, native_json, results, type Answer } from 'nirs4all'
+import { operatorStep, retainedSteps } from '@/engine/core-recipe'
+import { open_n4a_container, write_n4a_container } from 'nirs4all'
 import { trainingRowSteps } from '@/engine/orchestrate'
 import { parseFeatureIdentity } from '@/engine/feature-identity'
 
 export const N4A_FORMAT = 'nirs4all-web/n4a'
-/** Host payload version. v3: typed arrays travel as exact little-endian bytes
+/** Host payload version. v4 stores current Core or Web adapter fits. Typed arrays travel as exact little-endian bytes
  *  (v2 stored lossy number arrays; v1 stored per-method number arrays). */
-export const N4A_VERSION = 3
+export const N4A_VERSION = 4
 
 /** The Core V1 declaration of a Web host bundle. */
 export const WEB_HOST = {
@@ -27,7 +28,7 @@ export const WEB_HOST = {
   contentTypeVersion: 1,
   fingerprintProfile: 'sha256.raw.v1',
 } as const
-const NATIVE_METHODS_FEATURE = 'native-methods-package@1'
+const NATIVE_WORKFLOW_FEATURE = 'native-workflow@1'
 
 export interface N4aBundle {
   format: string
@@ -96,7 +97,7 @@ function reviver(_k: string, v: unknown): unknown {
   if (v && typeof v === 'object' && !Array.isArray(v)) {
     const t = v as Record<string, unknown>
     if (LEGACY_TAGS.some((tag) => tag in t)) {
-      throw new Error('Unsupported older host payload: it stores typed arrays as lossy number arrays (host payload v2 or older). Retrain and export the model again.')
+      throw new Error('Unsupported older host payload from an earlier version: it stores typed arrays as lossy number arrays (host payload v2 or older). Retrain and export the model again.')
     }
     for (const tag of Object.keys(NUMERIC_TAGS)) {
       if (tag in t && typeof t[tag] === 'string') return numericArrayFrom(tag, t[tag] as string)
@@ -245,18 +246,17 @@ function isWebHostManifest(manifest: ContainerManifest): boolean {
   return true
 }
 
-/**
- * Open a Core V1 `.n4a` container (File/Blob, never copied whole by Web) and route it by
- * its declared owner/feature/entrypoint: a Web host bundle, or a native-methods-package
- * model validated by Core's own Package V2 reader. Everything else is refused, naming the
- * declared features: readable by Core is not executable here. Core's own refusals
- * (tampered, unsupported, historical or non-container bytes) propagate verbatim.
- */
+// A host payload records the Web UI metadata. Core validates and loads native workflows.
 export async function parseN4aFile(file: Blob & { name?: string }): Promise<LoadedModel> {
   if (!Number.isSafeInteger(file.size) || file.size <= 0) {
     throw new RangeError('The .n4a file is empty or its size is not a safe integer.')
   }
-  const container = await open_n4a_container(file)
+  const container = await open_n4a_container(file).catch(error => {
+    if (String(error).includes('n4a unsupported format: only nirs4all.n4a.container.v1')) {
+      throw new Error('This file uses an archive format from an earlier version of the application. Train the pipeline again to open it here.')
+    }
+    throw error
+  })
   try {
     const manifest = JSON.parse(new TextDecoder().decode(container.manifest_bytes())) as ContainerManifest
     if (isWebHostManifest(manifest)) {
@@ -267,8 +267,29 @@ export async function parseN4aFile(file: Blob & { name?: string }): Promise<Load
     // Core selects the native predict-external operation and validates its root,
     // closure and global + selected-entrypoint requirements. Other entrypoints
     // (including calibration) do not grant or deny prediction capabilities.
-    if (manifest.entrypoints.some((entry) => entry.owner === 'dag-ml' && entry.operation === 'predict-external')) {
-      return importArchiveV2Model(await container.read_archive(), file.name)
+    const prediction = manifest.entrypoints.find(entry => entry.owner === 'dag-ml' && entry.operation === 'predict-external')
+    if (prediction) {
+      if ([...manifest.required_features, ...prediction.required_features].includes('native-methods-package@1')) {
+        throw new Error('This model comes from an earlier version of the application. Train it again before importing it here.')
+      }
+      const fit = await load_model(await container.read_archive())
+      const schema = fit.outcome.effective_plan.campaign.metadata.raw_source_schema
+      const nFeatures = schema.shape[1]
+      const axis = schema.axis_coordinates.feature
+      const names = schema.feature_names ?? axis?.map(String)
+      const features = names && parseFeatureIdentity({ names, axis, unit: schema.axis_units.feature }, nFeatures)
+      const { target_names: targetNames, prediction_kind } = fit.outcome.outputs[0].binding
+      // Multi-target regression has one empty class list per output.
+      const vocabulary: string[] = prediction_kind === 'regression_point' ? [] : (await results(fit, 'classes')).map(String).sort()
+      const classes = vocabulary.length ? vocabulary : undefined
+      const taskType = !classes ? 'regression' : classes.length === 2 ? 'binary' : 'multiclass'
+      const name = file.name?.replace(/\.n4a$/i, '') || 'Imported model'
+      const graph: Answer[] = fit.toJSON().package.template.graph.nodes
+      const steps = graph.filter(n => n.operator).map(n => operatorStep(n.id, n.operator, n.params))
+      const dsl = { name, steps, model: steps.pop() }
+      const state = { core: native_json(fit), targetNames, external: true, retainedSteps: retainedSteps(dsl) }
+      return { name, targetName: targetNames[0], taskType,
+        model: { nFeatures, features, dsl, taskType, classes, state } }
     }
     throw new Error(unsupportedN4aMessage(manifest.required_features))
   } finally {
@@ -286,7 +307,7 @@ function unsupportedN4aMessage(features: readonly string[]): string {
   const required = features.join(', ') || 'no declared feature'
   return `${origin} The Web app can open the file but cannot run it. To predict here, train the pipeline in the Web app, `
     + 'or export it from Python with the portable native engine (engine="native"). '
-    + `Details: the file requires ${required}; the Web app runs ${WEB_HOST.feature} and ${NATIVE_METHODS_FEATURE}.`
+    + `Details: the file requires ${required}; the Web app runs ${WEB_HOST.feature} and ${NATIVE_WORKFLOW_FEATURE}.`
 }
 
 /** Parse + validate a Web host payload into a model ready for Predict. Throws on invalid. */
@@ -299,13 +320,14 @@ export function parseN4a(text: string): LoadedModel {
     throw error
   }
   if (!bundle || typeof bundle !== 'object' || !String(bundle.format ?? '').startsWith(N4A_FORMAT)) {
+    if (['nirs4all-core/n4a', 'nirs4all-lite/n4a'].includes(bundle?.format)) throw new Error('This file comes from an earlier version of the application.')
     throw new Error('Not a nirs4all-web host payload (missing format tag).')
   }
   if ((bundle.version ?? 0) > N4A_VERSION) {
     throw new Error(`This .n4a was made by a newer version (v${bundle.version}); v${N4A_VERSION} can't read it.`)
   }
   if ((bundle.version ?? 0) < N4A_VERSION) {
-    throw new Error(`This .n4a host payload (v${bundle.version ?? 0}) uses an unsupported older encoding; retrain the pipeline and export it again.`)
+    throw new Error(`This .n4a host payload (v${bundle.version ?? 0}) comes from an earlier version of the application and uses an unsupported older encoding; retrain the pipeline and export it again.`)
   }
   const m = bundle.model
   if (!m || typeof m !== 'object' || !m.dsl || !m.state || typeof m.nFeatures !== 'number') {

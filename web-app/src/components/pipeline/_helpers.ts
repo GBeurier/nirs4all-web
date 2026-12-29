@@ -366,7 +366,7 @@ export function normalizeImportedPipeline(value: unknown): PipelineDSL | null {
   }
 
   // optional DAG containers (the recursive tree): each is a branch/concat/merge/
-  // generator with ≥2 preprocessing sub-chains. Malformed/under-filled containers
+  // generator. A resolved generator has one chosen chain. Malformed/under-filled containers
   // are dropped, not fatal.
   const containers: ContainerNode[] = []
   if (Array.isArray(v.containers)) {
@@ -376,7 +376,7 @@ export function normalizeImportedPipeline(value: unknown): PipelineDSL | null {
       const kind = c.container
       if (!['branch', 'concat_transform', 'merge', 'generator'].includes(String(kind))) continue
       const branches = parseBranches(c.branches)
-      if (!branches || branches.length < 2) continue
+      if (!branches || branches.length < (kind === 'generator' ? 1 : 2)) continue
       containers.push({
         id: typeof c.id === 'string' ? c.id : newContainerId(),
         container: kind as ContainerType,

@@ -1,5 +1,5 @@
 /** File transport only. IO and Formats parse, decode, validate and align. */
-import { load_data_io_wasm } from '../engine/nirs4all-core'
+import { load_data_io_wasm } from 'nirs4all'
 import type { MultimodalDataPreset } from 'nirs4all-ui/multimodal'
 import type { LabCase, LabDataset } from './types'
 import { loadBundledTeachingFile } from './bundled-file'

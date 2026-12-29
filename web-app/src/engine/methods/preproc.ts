@@ -9,12 +9,9 @@
 import { type Mat, selectRows } from '../algo/linalg'
 import { nodeByType } from '@/catalog/nodes'
 import { augmentRows, checkpoint, exportN4me, type FitContext, filterRows, fitEstimator, loadEstimator, type SpectralAxis, transform } from './n4m'
-import { plsSvd, type PlsSvdState } from './pls-svd'
 import type { NativeEstimator } from '../wasm/methods/index.js'
 
-/** Serialized fitted state of one step: N4ME or PLS-SVD N4MM bytes, or the JS
- *  fallback's plain doubles. */
-export type StepState = Uint8Array | number[] | PlsSvdState
+export type StepState = Uint8Array | number[]
 
 /** A transformer fitted on train, carrying its serializable state. */
 export interface FittedTransformer {
@@ -58,10 +55,6 @@ function wrap(est: NativeEstimator, state: StepState, containsTrainingRows: bool
 export const libn4mPreprocessor: Preprocessor = {
   id: 'libn4m',
   fit(type, params, train, ctx) {
-    if (type === 'PLSSVD') {
-      if (!ctx.Y) throw new Error('PLS-SVD needs training targets.')
-      return plsSvd({ X: train, Y: ctx.Y, components: Number(params.n_components ?? 1) })
-    }
     const est = fitEstimator(type, params, train, ctx)
     try {
       const saved = checkpoint(est)
@@ -72,10 +65,6 @@ export const libn4mPreprocessor: Preprocessor = {
     }
   },
   restore(type, _params, state) {
-    if (type === 'PLSSVD') {
-      if (!('plsSvd' in state)) throw new Error('Missing PLS-SVD state.')
-      return plsSvd(state)
-    }
     const est = loadEstimator(state as Uint8Array)
     return { apply: (X: Mat): Mat => transform(est, X), free: () => est.dispose() }
   },
@@ -91,7 +80,6 @@ export const libn4mPreprocessor: Preprocessor = {
     return { X: stack(X, augmented.X), Y: stack(Y, augmented.Y) }
   },
   share(state, allowTrainingRows) {
-    if ('plsSvd' in state) return state // training scores are never stored
     return exportN4me(state as Uint8Array, allowTrainingRows)
   },
 }

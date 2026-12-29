@@ -1,37 +1,27 @@
+import { readPredictionFile } from '@/data/wasm-io'
+import { predictionCsv } from '@/lib/prediction-csv'
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { x as rows, expected } from '../../tests/fixtures/core-example.json'
 import { describe, expect, it } from 'vitest'
 import { parseN4aFile } from '@/lib/n4a'
-import { isArchiveV2Model, predictArchiveV2 } from './archive-v2'
+import { isCoreModel } from './core-run'
 import { MainEngine } from './main-engine'
-import { load_methods_wasm } from './nirs4all-core'
+import { load_methods_wasm } from 'nirs4all'
 import type { FittedPipeline } from './types'
 
-// The accepted genuine Core V1 Package2 scenario (SNV + Savitzky-Golay + PLS, width 7) opened
-// through the Core container route and replayed by the one staged Methods build. Nothing is fitted
-// or generated here: the recorded owner predictions are the reference, within the existing
-// CPU-to-WASM tolerance. NIRS4ALL_WEB_OWNER_FIXTURES may override the checked-in directory holding
-// shared-model.n4a, independent.json (.x 12x7, .sample_ids) and shared-prediction.json
-// (.point_prediction.values / .target_names). Missing inputs fail the gate.
-const dir = process.env.NIRS4ALL_WEB_OWNER_FIXTURES
-  ?? fileURLToPath(new URL('../../tests/fixtures/core-v1-package2/', import.meta.url))
 const TOLERANCE = 1e-10 // Core conformal-native.test.js CPU-to-WASM tolerance
 const WIDTH = 7
 
-describe('genuine Core V1 Package2 cohort (Web host route)', () => {
-  const read = (name: string) => readFileSync(join(dir, name))
-  const rows: number[][] = JSON.parse(read('independent.json').toString()).x
-  const expected: number[] = JSON.parse(read('shared-prediction.json').toString()).point_prediction.values.map((row: number[]) => row[0])
+describe('genuine Core V1 workflow cohort (Web host route)', () => {
   const flatten = (order: number[]) => Float64Array.from(order.flatMap((i) => rows[i]))
   const open = async () => {
-    const loaded = await parseN4aFile(new File([new Uint8Array(read('shared-model.n4a'))], 'shared-model.n4a'))
-    if (!isArchiveV2Model(loaded.model)) throw new Error('the cohort archive was not opened as a native Package2 model')
+    const loaded = await parseN4aFile(new File([new Uint8Array(readFileSync(new URL('../../tests/fixtures/core-model.n4a', import.meta.url)))], 'shared-model.n4a'))
+    if (!isCoreModel(loaded.model)) throw new Error('the cohort archive was not opened as a native workflow model')
     return loaded.model
   }
   const engine = new MainEngine({ profile: 'strict-wasm' })
 
-  it('opens through the Core container route as a native Package2 of the recorded width', async () => {
+  it('opens through the Core container route as a native workflow of the recorded width', async () => {
     const model = await open()
     expect(model.nFeatures).toBe(WIDTH)
     expect(rows).toHaveLength(12)
@@ -40,7 +30,12 @@ describe('genuine Core V1 Package2 cohort (Web host route)', () => {
 
   it('predicts every recorded owner output within the Methods tolerance, without a fallback', async () => {
     const model = await open()
-    const result = await engine.predict(model, flatten(rows.map((_, i) => i)), rows.length, WIDTH)
+    const file = new File([rows.map(row => row.join(',')).join('\n') + '\n'], 'matrix.csv')
+    const input = await readPredictionFile(file, WIDTH, false)
+    const result = await engine.predict(model, input.X, input.nSamples, WIDTH)
+    const csv = predictionCsv(result, input.nSamples, model.taskType).trimEnd().split('\r\n')
+    expect(csv[0]).toMatch(/^sampleId,predicted:/)
+    expect(csv.slice(1).map(line => line.split(',')[0])).toEqual(rows.map((_, i) => 'sample.' + i))
     expect(result.fallback).toBe(false)
     expect(result.engine).toBe('nirs4all-methods-wasm')
     expect(result.rows).toBe(rows.length)
@@ -56,14 +51,15 @@ describe('genuine Core V1 Package2 cohort (Web host route)', () => {
 
   it('refuses a width mismatch instead of padding or truncating', async () => {
     const model = await open()
-    await expect(engine.predict(model, Float64Array.from(rows[0].slice(0, WIDTH - 1)), 1, WIDTH - 1)).rejects.toThrow(/expects 7 features; received 6/)
+    await expect(engine.predict(model, Float64Array.from(rows[0].slice(0, WIDTH - 1)), 1, WIDTH - 1)).rejects.toThrow(/6 columns.*7/)
   })
 
-  it('replays from raw features in Methods WASM: the stored N4MM owns the preprocessing and nothing is fitted', async () => {
+  it('replays from raw features in Methods WASM: the stored graph owns the preprocessing and nothing is fitted', async () => {
     const model = await open()
-    const descriptor = model.state.nativePredictorDescriptor
-    expect(descriptor).toMatchObject({ descriptor_type: 'dagml.native_predictor_descriptor.v1', format: 'N4MM', dimensions: { n_features: WIDTH, n_targets: 1 } })
-    expect(descriptor.capabilities & 1).toBe(1)
+    const record = JSON.parse(model.state.core)
+    expect(record.package.template.graph.nodes.map((n: { operator: string }) => n.operator)).toEqual([
+      'n4m:preprocessing.scatter.snv', 'n4m:preprocessing.derivatives.savitzky_golay', 'n4m:models.pls.pls_regression',
+    ])
     const methods = await load_methods_wasm()
     await methods.loadModule()
     const module = methods.getModule() as { ccall(symbol: string, ...args: unknown[]): unknown }
@@ -78,32 +74,20 @@ describe('genuine Core V1 Package2 cohort (Web host route)', () => {
     } finally {
       module.ccall = original
     }
-    expect(calls.get('n4m_model_predict_alloc')).toBe(1)
-    expect(calls.get('n4m_estimators_pls_fit') ?? 0).toBe(0)
-    expect(calls.get('n4m_wasm_pls_fit') ?? 0).toBe(0)
-    expect(calls.get('n4m_transform_snv_transform') ?? 0).toBe(0) // preprocessing is inside the stored model
+    expect([...calls.keys()].some(name => name.includes('predict'))).toBe(true)
+    expect([...calls.keys()].filter(name => name.includes('_fit'))).toEqual([])
   })
 
-  it('refuses a persisted descriptor without the native predict capability', async () => {
+  it.each(['prediction output', 'preprocessing operator'])('refuses a changed %s in the stored graph', async field => {
     const model = await open()
-    const tampered = {
-      ...model,
-      state: { ...model.state, nativePredictorDescriptor: { ...model.state.nativePredictorDescriptor, capabilities: 0 } },
-    } as FittedPipeline
-    expect(isArchiveV2Model(tampered)).toBe(false)
-    await expect(predictArchiveV2(tampered as typeof model, flatten([0]), 1, WIDTH)).rejects.toThrow(/invalid native predictor descriptor contract/)
-  })
-
-  it('refuses a persisted pipeline descriptor whose semantic profile is changed', async () => {
-    const model = await open()
-    const { pipeline } = model.state.nativePredictorDescriptor
-    expect(pipeline).toBeDefined() // the cohort model carries its native SNV + Savitzky-Golay pipeline
-    const tampered = {
-      ...model,
-      state: { ...model.state, nativePredictorDescriptor: { ...model.state.nativePredictorDescriptor, pipeline: { ...pipeline, pipeline_type: 'n4m.snv_savgol_smooth.v2' } } },
-    } as FittedPipeline
-    expect(isArchiveV2Model(tampered)).toBe(false)
-    await expect(predictArchiveV2(tampered as typeof model, flatten([0]), 1, WIDTH)).rejects.toThrow(/invalid native preprocessing pipeline descriptor/)
+    const original = model.state.core
+    const core = field === 'prediction output'
+      ? original.replace(JSON.stringify(JSON.parse(original).package.output_bindings), '[]')
+      : original.replace('"operator":"n4m:preprocessing.scatter.snv"', '"operator":"n4m:preprocessing.scatter.msc"')
+    expect(core).not.toEqual(original)
+    expect(() => JSON.parse(core)).not.toThrow()
+    const tampered: FittedPipeline = { ...model, state: { core } }
+    await expect(engine.predict(tampered, flatten([0]), 1, WIDTH)).rejects.toThrow()
   })
 
   it('refuses a data length that disagrees with a large declared shape before constructing host sample IDs', async () => {
@@ -124,7 +108,7 @@ describe('genuine Core V1 Package2 cohort (Web host route)', () => {
     } as typeof Array.from
     try {
       for (const count of largeRows) {
-        await expect(predictArchiveV2(model, new Float64Array(0), count, WIDTH)).rejects.toThrow()
+        await expect(engine.predict(model, new Float64Array(0), count, WIDTH)).rejects.toThrow()
       }
       expect(prematureAllocations).toBe(0)
     } finally {

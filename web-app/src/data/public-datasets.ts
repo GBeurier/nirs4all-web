@@ -1,7 +1,7 @@
 // Public origin acquisition belongs to nirs4all-datasets; Web transports only the
 // declared resource kit and delegates its preparation and assembly to Data + IO.
 // No dataset recipe, parser, inference or numerical fallback lives in this host.
-import { load_datasets_wasm, load_data_io_wasm } from '@/engine/nirs4all-core'
+import { load_datasets_wasm, load_data_io_wasm } from 'nirs4all'
 import type { MaterializedDataset } from '@/engine/types'
 import { mapAssembledToMaterialized, type AssembledFull, type IoProjectionChoice } from './wasm-io'
 

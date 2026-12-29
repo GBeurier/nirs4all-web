@@ -63,3 +63,11 @@ describe('summarizeAomFit', () => {
     expect(summarizeAomFit('aom_pop.calibration', null)).toBeUndefined()
   })
 })
+
+it('reads the candidate ID, alpha and RMSE columns from Core ridge choices', () => {
+  const result = summarizeAomFit('aom_pop.aom_ridge_classifier', {
+    selected_candidate_id: 3, selected_alpha: 1, candidate_scores: [[2, 0.1, 0.5], [3, 1, 0.3]],
+  })
+  expect(result).toMatchObject({ selected: 'Candidate 3', alpha: 1, candidates: 2 })
+  expect(result?.ranking[0]).toEqual({ label: 'Candidate 3', score: 0.3 })
+})

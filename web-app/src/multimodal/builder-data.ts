@@ -3,7 +3,7 @@ import type {
   MultimodalBuilderDraft, MultimodalBuilderFile, MultimodalBuilderSource,
   MultimodalBuilderValidation,
 } from 'nirs4all-ui/datasetBuilder'
-import { load_data_io_wasm } from '../engine/nirs4all-core'
+import { load_data_io_wasm } from 'nirs4all'
 import type { LabCase, LabDataset } from './types'
 import { withSeriesColumns } from './data'
 

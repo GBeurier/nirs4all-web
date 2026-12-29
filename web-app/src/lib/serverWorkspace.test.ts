@@ -20,7 +20,7 @@ const core = vi.hoisted(() => ({
   exportN4a: vi.fn(async () => new Uint8Array([78, 52, 65])),
   importN4a: vi.fn(),
 }))
-vi.mock('@/engine/nirs4all-core', () => ({
+vi.mock('nirs4all', async original => ({ ...await original<typeof import('nirs4all')>(),
   write_n4a_container: vi.fn(async (manifest: Record<string, unknown>, members: { path: string; bytes: Uint8Array }[]) => {
     core.manifest = manifest
     core.members = new Map(members.map((member) => [member.path, member.bytes.slice()]))

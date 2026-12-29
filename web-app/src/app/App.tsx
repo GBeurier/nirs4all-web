@@ -155,7 +155,7 @@ export default function App() {
       kind: opts?.sourceKind ?? 'upload',
       loadedAt: Date.now(),
     })
-    if (!opts?.keepPipeline) setPipeline(defaultPipeline(ds.taskType)) // keep a restored pipeline on session reload
+    if (!opts?.keepPipeline) setPipeline(defaultPipeline(ds.taskType, ds)) // keep a restored pipeline on session reload
     setRuns([])
     setSelectedRunId(null)
     setSelectedScore(null)
@@ -277,7 +277,7 @@ export default function App() {
       const family = (task: TaskType) => (task === 'regression' ? 'regression' : 'classification')
       if (family(next.taskType) !== family(prev.taskType)) {
         pipelineByFamily.current[family(prev.taskType)] = livePipeline.current
-        setPipeline(pipelineByFamily.current[family(next.taskType)] ?? defaultPipeline(next.taskType))
+        setPipeline(pipelineByFamily.current[family(next.taskType)] ?? defaultPipeline(next.taskType, next))
       }
       setError(null)
     } catch (e) {
@@ -310,7 +310,7 @@ export default function App() {
         if (patch.taskType && patch.taskType !== next.taskType) {
           next = setTargetTask(next, patch.taskType)
         }
-        if (next.taskType !== prev.taskType) setPipeline(defaultPipeline(next.taskType))
+        if (next.taskType !== prev.taskType) setPipeline(defaultPipeline(next.taskType, next))
         if (patch.testFraction != null && !prev.partitions.includes('test')) {
           const cut = Math.floor(prev.nSamples * (1 - patch.testFraction))
           next.partitions = prev.partitions.map((_, i) => (i < cut ? 'train' : 'test') as Partition)
@@ -843,7 +843,7 @@ function LockedNote({ children }: { children: React.ReactNode }) {
 function ErrorBanner({ error }: { error: string | null }) {
   if (!error) return null
   return (
-    <div className="mb-4 flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+    <div role="alert" data-run-error className="mb-4 flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
       <span className="whitespace-pre-line">{error}</span>
     </div>

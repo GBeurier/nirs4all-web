@@ -9,7 +9,7 @@ import { buildN4aBundle, exportN4aContainer, parseN4a, parseN4aFile, serializeTy
 import type { Mat } from './algo/linalg'
 import { loadLibn4mBackend } from './backends'
 import { loadMlJsBackend } from './mljs-backend'
-import { exportPipeline, type FittedState, type ModelBackend, predictPipeline, trainingRowSteps } from './orchestrate'
+import { exportPipeline, type FittedState, type ModelBackend, predictPipelineMatrix, trainingRowSteps } from './orchestrate'
 import { runPipelineOracle } from './testing/run-pipeline-oracle'
 import type { MaterializedDataset, PipelineDSL, RunResult } from './types'
 import { WorkerEngine } from './worker-engine'
@@ -53,8 +53,8 @@ describe('training-row export policy', () => {
 
   it('keeps the in-session checkpoint usable without any export', () => {
     const { X, n } = testRows()
-    const live = predictPipeline(kernel.model, X, n, ds.nFeatures, backend)
-    expect(Array.from(live.values)).toEqual(kernel.refit.predictions.map((p) => p.predicted))
+    const live = predictPipelineMatrix(kernel.model, X, n, ds.nFeatures, backend)
+    expect(Array.from(live.data)).toEqual(kernel.refit.predictions.map((p) => p.predicted))
   })
 
   it('refuses the shareable export without the explicit opt-in', () => {
@@ -69,8 +69,8 @@ describe('training-row export policy', () => {
     expect(JSON.parse(text).model.state.model.containsTrainingRows).toBe(true)
     const loaded = parseN4a(text)
     const { X, n } = testRows()
-    expect(Array.from(predictPipeline(loaded.model, X, n, ds.nFeatures, backend).values)).toEqual(
-      Array.from(predictPipeline(kernel.model, X, n, ds.nFeatures, backend).values),
+    expect(Array.from(predictPipelineMatrix(loaded.model, X, n, ds.nFeatures, backend).data)).toEqual(
+      Array.from(predictPipelineMatrix(kernel.model, X, n, ds.nFeatures, backend).data),
     )
   })
 
@@ -79,8 +79,8 @@ describe('training-row export policy', () => {
     const container = await exportN4aContainer(kernel, shared)
     const loaded = await parseN4aFile(new File([container as BlobPart], 'kernel.n4a'))
     const { X, n } = testRows()
-    expect(Array.from(predictPipeline(loaded.model, X, n, ds.nFeatures, backend).values)).toEqual(
-      Array.from(predictPipeline(kernel.model, X, n, ds.nFeatures, backend).values),
+    expect(Array.from(predictPipelineMatrix(loaded.model, X, n, ds.nFeatures, backend).data)).toEqual(
+      Array.from(predictPipelineMatrix(kernel.model, X, n, ds.nFeatures, backend).data),
     )
     expect((loaded.model.state as FittedState).chain.length).toBe((kernel.model.state as FittedState).chain.length)
   })

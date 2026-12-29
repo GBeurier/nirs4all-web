@@ -1,7 +1,13 @@
+import { readFileSync } from 'node:fs'
+import { defaultPipeline } from '@/catalog/build'
+import { defaultParams } from '@/catalog/nodes'
 import { describe, expect, it } from 'vitest'
-import { load_model, predict, results } from 'nirs4all'
+import { dataset as openDataset, export as exportCore, load_model, operator, predict, results, run } from 'nirs4all'
+import { fileView, ingestFiles } from '@/data/wasm-io'
+import { modelTargetNames } from '@/components/explain/explainView'
 import { exportN4aContainer, parseN4aFile } from '@/lib/n4a'
-import { usesCoreCV } from './core-recipe'
+import { runResultToRtResultEnvelope } from './rt-result'
+import { recipeInput, usesCoreRun } from './core-recipe'
 import { isCoreModel } from './core-run'
 import { MainEngine } from './main-engine'
 import type { MaterializedDataset, PipelineDSL, PipelineStep } from './types'
@@ -43,6 +49,9 @@ describe('Core page recipes', () => {
     expect(run.refit.predictions.map(p => p.predictedLabel)).toEqual(replay.labels)
     expect(run.refit.predictions.map(p => p.probabilities)).toEqual(expected)
     expect(replay.probabilities).toEqual(expected)
+    const wire = runResultToRtResultEnvelope(run)
+    expect(wire.predictions.at(-1)).toMatchObject({ partition: 'test', sample_indices: [20, 21, 22, 23], y_proba: expected })
+    expect(wire.reports[1].fold_id).toBe('fold0')
     expect(run.cv!.predictions).toHaveLength(20)
     for (const p of run.folds.flatMap(f => f.predictions)) {
       expect(p.actualLabel).toBe(classes[ds.sampleIds.indexOf(p.sampleId)])
@@ -56,19 +65,25 @@ describe('Core page recipes', () => {
     expect(run.refit.metrics.rmse).toBe((await engine.run(rows, base)).refit.metrics.rmse)
   })
 
-  it('decodes physical classes separately from the scan-level labels and probabilities', async () => {
+  it.each([false, true])('joins class probabilities by sample with unequal counts=%s', async unequal => {
     const yRaw = Float64Array.from(indices, i => i % 4 < 2 ? 2 : 10)
     const ds: MaterializedDataset = { ...rows, yRaw, classes: Array.from(yRaw, String),
       y: Float64Array.from(yRaw, v => v === 10 ? 0 : 1), taskType: 'binary',
-      sampleIds: indices.map(i => 'pair-' + (i >> 1)) }
+      sampleIds: indices.map(i => unequal && i === 0 ? 'single' : 'pair-' + (i >> 1)) }
     const run = await engine.run(ds, { ...base, model: step('n4m:models.classification.pls_logistic', { n_components: 1 }) })
     const samples = run.cv!.predictions
-    expect(samples).toHaveLength(10)
-    expect(run.cv!.metrics.accuracy).toBe(samples.filter(p => p.actualLabel === p.predictedLabel).length / 10)
+    expect(samples).toHaveLength(unequal ? 11 : 10)
+    expect(samples.every(p => p.probabilities?.length === 2)).toBe(true)
+    expect(run.cv!.metrics.accuracy).toBe(samples.filter(p => p.actualLabel === p.predictedLabel).length / samples.length)
     const heldout = run.rawObservationPredictions!.heldout
     const replay = await engine.predict(run.model, rows.X.slice(60), 4, 3)
     expect(heldout.labels).toEqual(replay.labels)
     expect(heldout.probabilities).toEqual(replay.probabilities)
+    for (const [i, sample] of run.refit.predictions.entries()) {
+      for (const [j, probability] of sample.probabilities!.entries()) {
+        expect(probability).toBeCloseTo((replay.probabilities![2*i][j] + replay.probabilities![2*i+1][j]) / 2, 12)
+      }
+    }
   })
 
   it('shows a failed variant and retains only the winning validation rows', async () => {
@@ -81,7 +96,20 @@ describe('Core page recipes', () => {
   })
 
   const branches = [{ id: 'plain', steps: [] }, { id: 'scaled', steps: [snv] }]
+  const generator = { id: 'g', container: 'generator' as const, branches }
+  const stack = { id: 's', container: 'merge' as const, output: 'predictions' as const,
+    branches: [{ id: 'a', steps: [ridge] }, { id: 'b', steps: [pls] }] }
+  const sweep = (...choices: number[]) => ({ type: 'or' as const, choices })
+  const settings = { ...ridge, sweeps: { alpha: sweep(0.1, 10, 1000) } }
   const cases: [string, Partial<PipelineDSL>, number][] = [
+    ['feature branch settings', { model: settings, containers: [{ id: 'b', container: 'branch', branches }] }, 3],
+    ['feature merge settings', { model: settings, containers: [{ id: 'm', container: 'merge', output: 'features', branches }] }, 3],
+    ['stack settings', { containers: [stack], model: settings }, 3],
+    ['after concat', { model: settings, containers: [{ id: 'c', container: 'concat_transform',
+      branches: [branches[1], { id: 'd', steps: [step('n4m:preprocessing.derivatives.first_derivative')] }] }, generator] }, 6],
+    ['tuned alternatives', { containers: [generator], finetune_params: { n_trials: 3, model_params: { alpha: ['float', 0.1, 10] } } }, 2],
+    ['branch zip', { generation: { strategy: 'zip' }, model: { ...pls, sweeps: { n_components: sweep(1, 2) } },
+      containers: [{ ...stack, branches: [{ id: 'a', steps: [{ ...ridge, sweeps: { alpha: sweep(0.1, 10) } }] }, stack.branches[1]] }] }, 2],
     ['or', { containers: [{ id: 'or', container: 'generator', branches }] }, 2],
     ['cartesian', { containers: [{ id: 'choices', container: 'generator', mode: 'cartesian', count: 2,
       branches: [{ id: 'snv', steps: [snv], optional: true }, { id: 'also', steps: [snv], optional: true }] }] }, 2],
@@ -106,7 +134,20 @@ describe('Core page recipes', () => {
       expect(run.model.dsl.model!.params.alpha).not.toEqual(0.1)
       expect(run.model.dsl.finetune_params).toBeUndefined()
     }
-    if (count > 1) expect(run.variants!.filter(v => v.selected)).toHaveLength(1)
+    if (count > 1) {
+      expect(run.variants).toHaveLength(count)
+      const winners = run.variants!.filter(v => v.selected)
+      expect(winners).toHaveLength(1)
+      const winner = winners[0].pipeline!
+      expect(winner).toEqual(run.model.dsl)
+      const again = await engine.run(rows, winner)
+      expect(Math.abs(winners[0].metrics.rmse! - again.cv!.metrics.rmse!)).toBeLessThanOrEqual(1e-9)
+      expect(winners[0].metrics.rmse).toEqual(run.cv!.metrics.rmse)
+      if (edit.generation && edit.containers) expect(run.variants!.map(v => [
+        v.pipeline!.containers![0].branches[0].steps[0].params.alpha, v.pipeline!.model!.params.n_components,
+      ])).toEqual([[0.1, 1], [10, 2]])
+      if (edit.finetune_params) expect(winner.model!.params.alpha).toBeCloseTo(8.844777001315062, 10)
+    }
     expect(run.folds.map(f => f.metrics.n!).reduce((a, b) => a + b)).toBe(20)
     const replay = await engine.predict(run.model, rows.X.slice(60), 4, 3)
     expect(Array.from(replay.values)).toEqual(run.refit.predictions.map(p => p.predicted))
@@ -118,13 +159,17 @@ describe('Core page recipes', () => {
     } })
     expect(result.profiles.some(p => p.kind === 'vip')).toBe(true)
   })
-  it('uses Core for unequal counts only when the model takes weights', async () => {
+  it('counts scans for ranking an unweighted estimator and displays physical scores', async () => {
     const ids = indices.map(i => 'unit-' + (i >> 1))
     ids[0] = 'single'
     const ds = { ...rows, sampleIds: ids, y: Float64Array.from(indices, i => i >> 1) }
-    expect(usesCoreCV(ds, base)).toBe(false)
+    expect(usesCoreRun(ds, base)).toBe(true)
+    const unweighted = await engine.run(ds, base)
+    expect(unweighted.warnings?.join(' ')).toContain('ranking count every scan')
+    expect(unweighted.cv!.metrics.n).toBe(11)
+    expect(unweighted.refit.metrics.n).toBe(2)
     const weighted = { ...base, model: step('n4m:models.regularized.weighted_pls', { n_components: 1 }) }
-    expect(usesCoreCV(ds, weighted)).toBe(true)
+    expect(usesCoreRun(ds, weighted)).toBe(true)
     const fit = await engine.run(ds, weighted)
     expect(fit.cv!.metrics.n).toBe(11)
     expect(fit.refit.metrics.n).toBe(2)
@@ -143,5 +188,143 @@ describe('Core page recipes', () => {
     await expect(engine.run(rows, base, { signal: c.signal, onProgress: p => {
       if (p.phase === 'fit_cv') c.abort()
     } })).rejects.toThrow(/abort/i)
+  })
+})
+
+it('keeps the KS validation rows out of the selected refit and export', async () => {
+  const ds = { ...rows, partitions: Array(24).fill('train') }
+  const run = await engine.run(ds, { ...base, cv: undefined, split: step('n4m:splitters.kennard_stone', { test_size: 0.25 }),
+    model: { ...pls, sweeps: { n_components: { type: 'range', from: 1, to: 2, step: 1 } } } })
+  expect(run.cv).toBeUndefined()
+  expect(run.refit.scoreContext).toMatchObject({ evaluation: 'selection_validation', independent_test: false })
+  expect(run.refit.predictions).toHaveLength(6)
+  expect(run.variantCount).toBe(2)
+  if (!isCoreModel(run.model)) throw Error('missing Core record')
+  const query = await results(await load_model(run.model.state.core), 'query')
+  expect(query.find((r: { fold_id: string }) => r.fold_id === 'final').sample_ids).toHaveLength(18)
+  const model = await engine.exportModel(run.model, { allowTrainingRows: false })
+  const replay = await engine.predict(model, ds.X, ds.nSamples, ds.nFeatures)
+  for (const row of run.refit.predictions) expect(replay.values[ds.sampleIds.indexOf(row.sampleId)]).toBeCloseTo(row.predicted, 10)
+})
+
+it.each(['n4m:models.pls.kernel', 'MlJsKNeighborsClassifier'])('gates export of %s on consent', async type => {
+  const ds: MaterializedDataset = type.startsWith('Ml') ? { ...rows, taskType: 'binary', classes: indices.map(i => String(i % 2)), y: Float64Array.from(indices, i => i % 2) } : rows
+  const run = await engine.run(ds, { ...base, model: step(type, type.startsWith('Ml') ? { n_neighbors: 3 } : { n_components: 1 }) })
+  expect(isCoreModel(run.model)).toBe(true)
+  expect((run.model.state as { retainedSteps: string[] }).retainedSteps).toHaveLength(1)
+  await expect(engine.exportModel(run.model, { allowTrainingRows: false })).rejects.toThrow(/consent/)
+  const model = await engine.exportModel(run.model, { allowTrainingRows: true })
+  expect((await engine.predict(model, rows.X.slice(60), 4, 3)).values).toHaveLength(4)
+})
+
+it('projects the final AOM choices for the inspector', async () => {
+  const run = await engine.run(rows, { ...base, model: step('n4m:aom_pop.aom_pls', { max_components: 1, cv: 2 }) })
+  expect(run.model.state).toMatchObject({ aomSelection: { criterion: 'cv_rmse', ranking: expect.arrayContaining([expect.objectContaining({ score: expect.any(Number) })]) } })
+})
+
+it('explains a saved model with unitless numeric column names and the original source rows', async () => {
+  const axis = [1100, 1101.5, 1103]
+  const run = await engine.run({ ...rows, axis, axisUnit: 'unspecified' }, { ...base, model: pls })
+  const bytes = await exportN4aContainer(run, await engine.exportModel(run.model, { allowTrainingRows: false }))
+  const { model } = await parseN4aFile(new File([Uint8Array.from(bytes)], 'model.n4a'))
+  const heldout = { X: rows.X.slice(60), nRows: 4, sourceIndices: indices.slice(20), source: 'predicted_rows' as const }
+  const background = { X: rows.X.slice(0, 9), nRows: 3, sourceIndices: indices.slice(0, 3), source: 'dataset_train_partition' as const }
+  const replay = await engine.predict(model, heldout.X, 4, 3, axis.map(String))
+  const req = { model, nFeatures: 3, rows: heldout, background, featureNames: axis.map(String), axis: { values: axis, unit: 'unspecified' }, grouping: { kind: 'per_feature' as const } }
+  for (const method of ['permutation_shap', 'kernel_shap', 'exact_shap', 'linear_shap', 'occlusion', 'lime', 'gradient'] as const) {
+    const progress: number[] = []
+    const { envelope } = await engine.explain({ ...req, method }, { onProgress: p => progress.push(p.done) })
+    expect(envelope.axis.kind).toBe('feature_index')
+    expect(envelope.feature_names).toEqual(axis.map(String))
+    expect(envelope.rows.sample_indices).toEqual(heldout.sourceIndices)
+    expect(envelope.kind).toBe(method)
+    envelope.prediction.forEach(([value], i) => expect(value).toBeCloseTo(replay.values[i], 10))
+    expect(progress.length).toBeGreaterThan(0)
+  }
+  const controller = new AbortController()
+  await expect(engine.explain(req, { signal: controller.signal, onProgress: () => controller.abort() })).rejects.toThrow(/abort/i)
+})
+
+it('proposes a number of components that the dataset allows', () => {
+  const components = (nFeatures: number, n: number) => {
+    const ds = { ...rows, nFeatures, nSamples: n, partitions: Array(n).fill('train') }
+    return defaultPipeline('regression', ds).model!.params.n_components
+  }
+  expect([components(4, 12), components(700, 12), components(700, 60), components(1, 60)]).toEqual([4, 8, 12, 1])
+})
+
+it('applies the editor Kennard-Stone node before CV on Corn training files', async () => {
+  const files = ['Xtrain.csv', 'Ytrain.csv'].map(name => ({
+    name, bytes: new Uint8Array(readFileSync(new URL('../data/demo/corn/' + name, import.meta.url))),
+  }))
+  const { dataset } = await ingestFiles(files, 'Corn')
+  const type = 'n4m:splitters.kennard_stone'
+  const run = await engine.run(structuredClone(dataset), { ...defaultPipeline('regression'), split: step(type, defaultParams(type)) })
+  expect(run.refit.name).toMatch(/test/)
+  expect(run.refit.predictions.length).toBeGreaterThan(0)
+  expect(run.cv!.predictions.length + run.refit.predictions.length).toBe(60)
+  expect(run.folds).toHaveLength(5)
+  expect(run.warnings ?? []).toEqual([])
+
+  // Every fourth row is a test row. The split chooses among all sixty rows.
+  const own = { ...structuredClone(dataset), partitions: dataset.partitions.map((_, i) => i % 4 ? 'train' as const : 'test' as const) }
+  const again = await engine.run(own, { ...defaultPipeline('regression'), split: step(type, defaultParams(type)) })
+  expect(again.refit.predictions.map(p => p.predicted)).toEqual(run.refit.predictions.map(p => p.predicted))
+  expect(again.warnings).toEqual([expect.stringContaining('its 15 test rows join the training rows')])
+})
+
+it('keeps the target order and output selector of a multi-target native workflow', async () => {
+  const fit = await run([{ model: operator(pls.type, { n_components: 1 }) }], {
+    X: { data: rows.X, rows: 24, cols: 3 }, y: indices.map(i => [i + 2, i % 3]),
+    target_names: ['protein', 'water'], task_type: 'regression',
+  }, { save_artifacts: false })
+  const { model } = await parseN4aFile(new File([Uint8Array.from(await exportCore(fit))], 'two.n4a'))
+  expect(model.taskType).toBe('regression')
+  expect(modelTargetNames(model)).toEqual(['protein', 'water'])
+  const X = rows.X.slice(0, 12)
+  const expected = await predict(fit, { data: X, rows: 4, cols: 3 })
+  const replay = await engine.predict(model, X, 4, 3)
+  expect(replay).toMatchObject({ cols: 2, rows: 4, targetNames: ['protein', 'water'], sampleIds: indices.slice(0, 4).map(i => 'sample.' + i) })
+  expect(Array.from(replay.values)).toEqual(expected.y_pred.flat())
+  const data = { X, nRows: 4, sourceIndices: indices.slice(0, 4), source: 'predicted_rows' as const }
+  const { envelope } = await engine.explain({ model, rows: data, background: data, nFeatures: 3, outputIndex: 1, grouping: { kind: 'per_feature' } })
+  expect(envelope.output).toMatchObject({ index: 1, label: 'water' })
+  expect(envelope.prediction).toEqual(expected.y_pred)
+})
+
+describe('IO folder declarations', () => {
+  const ii = indices.slice(0, 20)
+  const csv = (name: string, lines: string[]) => ({ name, bytes: new TextEncoder().encode(lines.join('\n')) })
+  const X = csv('Xcal.csv', ['a;b;c', ...ii.map(i => [i, i % 3, Math.sin(i)].join(';'))])
+  const Y = (id: (i: number) => number) => csv('Ycal.csv', ['y', ...ii.map(i => String(id(i) ** 2 % 17 + 0.1))])
+
+  it('uses the two uploaded folds through worker transfer', async () => {
+    const folds = csv('folds.csv', ['fold_0,fold_1', ...ii.slice(0, 10).map(i => [i, i + 10].join(','))])
+    const files = [X, Y(i => i), folds]
+    const { dataset, retained } = await ingestFiles(files, 'folder')
+    const original = await openDataset(retained.spec, null, { files })
+    expect((await recipeInput(await fileView(original), base)).data).toBe(original)
+    const result = await engine.run(structuredClone(dataset), base)
+    expect(result.folds.map(f => f.predictions.map(p => p.sampleId))).toEqual([dataset.sampleIds.slice(10), dataset.sampleIds.slice(0, 10)])
+    expect(result.cv!.metrics.rmse).toBeCloseTo(16.87201149, 7)
+  })
+
+  it('groups scans as IO declares and permits clearing the repetition column', async () => {
+    const M = csv('Mcal.csv', ['sample_id;batch', ...ii.map(i => [i >> 1, i % 3].join(';'))])
+    const { dataset } = await ingestFiles([X, Y(i => i >> 1), M], 'folder')
+    expect(dataset.repetition).toBe('sample_id')
+    const result = await engine.run(structuredClone(dataset), base)
+    expect(result.warnings?.join(' ')).toContain('sample_id')
+    expect(result.cv!.metrics.n).toBe(10)
+    expect(result.folds.flatMap(f => f.predictions.map(p => p.sampleId)).sort()).toEqual(ii.slice(0, 10).map(String))
+    expect(result.cv!.metrics.rmse).toBeCloseTo(6.62819255, 7)
+    const separate = await engine.run({ ...dataset, repetition: undefined }, base)
+    expect(separate.cv!.metrics.n).toBe(20)
+  })
+
+  it('shows the declared fold numbers', async () => {
+    const folds = [{ foldId: 8, valSampleIds: rows.sampleIds.slice(0, 4) }, { foldId: 3, valSampleIds: rows.sampleIds.slice(4, 20) }]
+    const result = await engine.run({ ...rows, folds }, base)
+    expect(result.folds.map(f => f.name)).toEqual(['Fold 8', 'Fold 3'])
   })
 })

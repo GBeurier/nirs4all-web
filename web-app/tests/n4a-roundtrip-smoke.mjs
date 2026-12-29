@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
-import { methodsOnlyRefusal, readWebHostContainer, webHostDeclarationProblem } from './n4a-container-reader.mjs'
+import { nativeWorkflowRefusal, readWebHostContainer, webHostDeclarationProblem } from './n4a-container-reader.mjs'
 import {
   assertResultsPanels,
   capturePredictionPanel,
@@ -109,19 +109,19 @@ try {
   const declaration = webHostDeclarationProblem(container)
   if (declaration) fail(`exported .n4a is not the declared Web host container: ${declaration}`)
   else console.log(`✓ .n4a is a Core V1 container (${container.manifest.container_id}); member SHA-256 equals the declared fingerprint`)
-  // readable by Core, executable only by the Web host: the Methods-only route refuses it with Core's own message
-  const refusal = await methodsOnlyRefusal(n4aPath)
-  if (refusal === null) fail('the Methods-only route accepted a Web host container')
-  else console.log(`✓ Methods-only route refuses the Web host container (Core: ${refusal.slice(0, 100)})`)
+  // readable by Core, executable only by the Web host: the native workflow reader refuses it with Core's own message
+  const refusal = await nativeWorkflowRefusal(n4aPath)
+  if (refusal === null) fail('the native workflow reader accepted a Web host container')
+  else console.log(`✓ native workflow reader refuses the Web host container (Core: ${refusal.slice(0, 100)})`)
   // the n4m model and every fitted n4m step are N4ME payloads (base64 "N4ME" magic)
   const bundle = container.bundle
   const record = JSON.parse(bundle.model.state.core)
   const artifacts = record.package.execution_bundle.refit_artifacts
-  if (bundle.version !== 3 || !artifacts.length || !artifacts.every(({ artifact }) =>
+  if (bundle.version !== 4 || !artifacts.length || !artifacts.every(({ artifact }) =>
     Buffer.from(record.states[artifact.content_fingerprint], 'base64').subarray(0, 4).toString('latin1') === 'N4ME')) {
     fail('exported .n4a does not carry the n4m fitted states as N4ME')
   } else {
-    console.log(`✓ .n4a host payload v3 carries ${artifacts.length} N4ME states for ${bundle.model.dsl.model.type}`)
+    console.log(`✓ .n4a host payload v4 carries ${artifacts.length} N4ME states for ${bundle.model.dsl.model.type}`)
   }
 
   // 4. reload the app FRESH (no dataset, no run) — clear the persisted session

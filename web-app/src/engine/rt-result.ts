@@ -104,7 +104,7 @@ const selectedVariantOf = (run: RunResult): string | null => {
 
 const producerNodeOf = (run: RunResult): string => {
   const owner = lineageOf(run).producerNode
-  if (run.refit.scoreContext?.evaluation === 'selection_validation' && typeof owner === 'string') return owner
+  if (typeof owner === 'string') return owner
   const stepCount = run.model.dsl.steps.length
   return `model:compat.${stepCount}`
 }
@@ -137,7 +137,7 @@ const sampleIndexOf = (run: RunResult): Map<string, number> => {
   const map = new Map<string, number>()
   for (const score of scoreNodesOf(run)) {
     for (const row of score.predictions) {
-      if (!map.has(row.sampleId)) map.set(row.sampleId, map.size)
+      if (!map.has(row.sampleId)) map.set(row.sampleId, row.sourceIndex ?? map.size)
     }
   }
   return map
@@ -197,7 +197,7 @@ export function runResultToRtResultEnvelope(run: RunResult, opts: RtResultOption
       sample_indices: rowIndices(score.predictions, sampleIndex),
       y_true: score.predictions.map((row) => row.actual),
       y_pred: score.predictions.map((row) => row.predicted),
-      y_proba: null,
+      y_proba: score.predictions.some(row => row.probabilities) ? score.predictions.map(row => row.probabilities ?? []) : null,
       scores: finiteMetrics(score.metrics),
       metric: String(run.scoreMetric),
       task_type: run.taskType,

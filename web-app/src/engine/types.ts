@@ -1,3 +1,5 @@
+import type { AttributionResult, ExplainBaseline, ExplainMethod as MethodsExplainMethod } from './wasm/methods/index.js'
+import type { Explanation } from 'nirs4all'
 // The shared engine contract — the keystone every workstream builds against.
 // UI (dataset/pipeline/results), the catalog, the data hooks, and the engine
 // implementations all speak these types so nothing diverges. The shipped engine
@@ -95,6 +97,7 @@ export interface RunDataSelection {
 export interface MaterializedDataset {
   /** the retained original io record (see IO_RECORD); opaque here, typed in data/wasm-io.ts */
   [IO_RECORD]?: unknown;
+  fileInput?: import('@/data/file-input').FileInput;
   /** every target column nirs4all-io assembled, in owner order. `y`, `targetName`, `taskType`,
    *  `classes`, `yRaw` and `labelsRaw` are the projection of ONE of them (`targetName`): the
    *  view target before a run, the launch target for a run (`data/targets.ts`). Absent for a
@@ -154,7 +157,7 @@ export interface MaterializedDataset {
    *  in the same owner-declared partition and within-partition row order as X. */
   metadata?: { name: string; kind: 'numeric' | 'categorical'; values: (number | string | null)[] }[];
   /** optional externally-defined folds (else the engine builds KFold from cv.folds) */
-  folds?: { foldId: number; valSampleIds: string[] }[];
+  folds?: { foldId: number; ownerId?: string; trainSampleIds?: string[]; valSampleIds: string[] }[];
 }
 
 // ---------------------------------------------------------------------------
@@ -328,6 +331,8 @@ export interface Metrics {
   n?: number;
 }
 export interface PredRow {
+  /** Input position of the observation or first scan in a scored sample. */
+  sourceIndex?: number;
   /** original physical sample id (never an execution handle) */
   sampleId: string;
   /** original declared observation id of an observation-level row, when io declared one */
@@ -579,14 +584,13 @@ export interface PredictResult {
   probabilities?: number[][]; // columns in model.classes order
   values: Float64Array;
   labels?: string[];
-  /** Matrix metadata is present for canonical Archive V2 multi-target replay. */
+  /** Matrix dimensions for multi-target replay. */
   rows?: number;
   cols?: number;
   sampleIds?: string[];
   targetNames?: string[];
   engine?: 'nirs4all-methods-wasm';
   fallback?: false;
-  archiveSha256?: string;
 }
 /** A shareable export of a fitted model (the .n4a file). */
 export interface ExportOptions {
@@ -636,8 +640,8 @@ export interface Engine {
 // `nirs4all.explanation.v1` envelope.
 /** `linear_shap` is exact for an affine pipeline (raw-space coefficients from Methods);
  *  `gradient` is a first-order local attribution (central finite differences). */
-export type ExplainMethod = 'permutation_shap' | 'kernel_shap' | 'exact_shap' | 'lime' | 'occlusion' | 'gradient' | 'linear_shap';
-export type ExplainBaseline = 'background' | 'interpolate' | 'mean';
+export type ExplainMethod = MethodsExplainMethod | 'linear_shap'
+export type { ExplainBaseline }
 /** An axis-unit range to explain as one group (e.g. a reference absorption band). */
 export interface ExplainAxisRange {
   label: string;
@@ -718,9 +722,9 @@ export interface ExplanationV1 {
   schema: 'nirs4all.explanation.v1';
   kind: string;
   engine: { name: string; version: string; abi?: string };
-  exactness: 'exact' | 'sampled' | 'surrogate' | 'perturbation';
+  exactness: AttributionResult['exactness'];
   additive: boolean;
-  group_aggregation: 'group_game' | 'sum_of_feature_values' | 'none';
+  group_aggregation: AttributionResult['groupAggregation'];
   attribution_space: 'raw_input' | 'transformed_features';
   output: { index: number; label: string | null; space: 'target' | 'class_probability' | 'decision' };
   axis: { values: number[]; unit: string | null; kind: 'wavelength' | 'wavenumber' | 'feature_index' };
@@ -729,7 +733,7 @@ export interface ExplanationV1 {
   /** `sample_indices[i]` is the source-partition index of explained row i */
   rows: { count: number; sample_indices: number[]; source?: ExplainRowSource };
   /** [row][group][output] */
-  attributions: number[][][];
+  attributions: NonNullable<Explanation['attributions']>;
   std_error: number[][][] | null;
   /** [row][output] */
   expected_value: number[][];
@@ -744,7 +748,7 @@ export interface ExplainResponse {
   envelope: ExplanationV1;
   /** raw values of the explained rows (row-major count x nFeatures), for display only */
   explainedX: Float64Array;
-  /** model rows evaluated by the explainer */
+  /** Model evaluations, estimated when the envelope has settings.estimated_evaluations. */
   evaluations: number;
   /** `gradient` only: the mean local raw-space coefficient profile */
   profile?: ImportanceProfileV1;

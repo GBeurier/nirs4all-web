@@ -204,7 +204,7 @@ export function DatasetView({ ds, summary, onOpenConfig, cv, pipeline, onSelectT
           nirs4all-io read “{ds.targetName}” as text labels because of {textAmongNumbers.map((label) => `“${label}”`).join(', ')}. If these mark missing values, use an empty cell, NA, NaN, N/A or null in the file so the column is read as numbers.
         </p>
       )}
-      {ds.folds?.length ? <p role="status" className="mb-3 text-sm text-muted-foreground">Dataset-declared folds are present. Web CV does not use dataset-declared folds; preview assignments use the native run CV configuration.</p> : null}
+      {ds.folds?.length ? <p role="status" className="mb-3 text-sm text-muted-foreground">Cross-validation and fold preview use the {ds.folds.length} folds supplied with the dataset.</p> : null}
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="w-full">
           <TabsTrigger value="spectra" className="gap-1.5">
@@ -503,7 +503,8 @@ function PcaPanel({
   const [viewMode, setViewMode] = useState<PcaView>('2d') // 2D recharts is the default (keeps it light)
   const cvIdentity = JSON.stringify(cv ?? null)
   const [foldOverride, setFoldOverride] = useState<{ source: string; count: number | null } | null>(null)
-  const foldCount = foldOverride?.source === cvIdentity ? foldOverride.count : cv?.folds ?? null
+  const supplied = ds.folds?.length
+  const foldCount = supplied || (foldOverride?.source === cvIdentity ? foldOverride.count : cv?.folds ?? null)
   const previewCv = useMemo<NonNullable<PipelineDSL['cv']> | null>(() => foldCount === null ? null
     : { ...(cv ?? { seed: 0, strategy: 'auto' as const }), folds: foldCount }, [cv, foldCount])
   const metaCols = ds.metadata ?? []
@@ -658,9 +659,9 @@ function PcaPanel({
         {colorBy === 'fold' && (
           <label className="flex items-center gap-2">
             <FieldLabel>Folds</FieldLabel>
-            <select value={foldCount === null ? '' : String(foldCount)} onChange={(e) => setFoldOverride({ source: cvIdentity, count: e.target.value === '' ? null : Number(e.target.value) })} aria-label="Fold count" className={selectCls}>
+            <select disabled={!!supplied} value={foldCount === null ? '' : String(foldCount)} onChange={(e) => setFoldOverride({ source: cvIdentity, count: e.target.value === '' ? null : Number(e.target.value) })} aria-label="Fold count" className={selectCls}>
               <option value="">{cv ? 'No fold preview' : 'No configured CV'}</option>
-              {[...new Set([...(cv ? [cv.folds] : []), 3, 5, 10])].sort((a, b) => a - b).map((k) => <option key={k} value={k}>{k}</option>)}
+              {[...new Set(supplied ? [supplied] : [...(cv ? [cv.folds] : []), 3, 5, 10])].sort((a, b) => a - b).map((k) => <option key={k} value={k}>{k}</option>)}
             </select>
           </label>
         )}
@@ -725,9 +726,9 @@ function PcaPanel({
       </p>
       <p className="mt-2 text-xs text-muted-foreground">Explained variance: {pcOptions.map((pc, index) => `${pc.label}: ${ev(index)}`).join(' · ')}.</p>
       {colorBy === 'fold' && <p className="mt-2 text-xs text-muted-foreground" data-preview-cv-context>
-        {!cv ? 'No CV is configured in the pipeline. Selecting a fold count creates a separate exploration preview. ' : ''}
-        {previewCv ? `${previewCv.folds} folds; seed ${previewCv.seed}; strategy ${previewCv.strategy ?? 'auto'}. ` : 'No fold assignment requested. '}
-        {cv && previewCv?.folds !== cv.folds ? 'The preview fold count differs from the pipeline. ' : ''}
+        {!supplied && !cv ? 'No CV is configured in the pipeline. Selecting a fold count creates a separate exploration preview. ' : ''}
+        {supplied ? 'Using the supplied folds. ' : previewCv ? `${previewCv.folds} folds; seed ${previewCv.seed}; strategy ${previewCv.strategy ?? 'auto'}. ` : 'No fold assignment requested. '}
+        {!supplied && cv && previewCv?.folds !== cv.folds ? 'The preview fold count differs from the pipeline. ' : ''}
         Preview matches a run only with the same CV configuration and training cohort/partitions.
         {' '}With an explicit train partition, test, predict and missing-target rows are not in CV; a run never fits on held-out test rows, so a dataset without a train partition runs only through a split step.
       </p>}
@@ -736,12 +737,12 @@ function PcaPanel({
         <summary>PCA coordinates and fold assignments</summary>
         <div role="region" aria-label="Owner PCA values" tabIndex={0} className="max-h-80 overflow-auto">
           <table className="w-full text-left text-xs">
-            <caption>Methods PCA, raw spectra, {filter} partitions. Row numbers preserve repeated sample IDs. {colorBy === 'fold' && previewCv ? `Fold assignments use native preview CV: ${previewCv.folds} folds, seed ${previewCv.seed}, strategy ${previewCv.strategy ?? 'auto'}; rows outside the cohort are not in CV.` : 'Fold preview was not requested.'}</caption>
+            <caption>Methods PCA, raw spectra, {filter} partitions. Row numbers preserve repeated sample IDs. {colorBy === 'fold' && supplied ? 'Fold assignments come from the dataset.' : colorBy === 'fold' && previewCv ? `Fold assignments use native preview CV: ${previewCv.folds} folds, seed ${previewCv.seed}, strategy ${previewCv.strategy ?? 'auto'}; rows outside the cohort are not in CV.` : 'Fold preview was not requested.'}</caption>
             <thead><tr><th scope="col">Row</th><th scope="col">Sample ID</th><th scope="col">Partition</th><th scope="col">Preview fold</th><th scope="col">Target</th><th scope="col">{metaCol || 'Metadata'}</th>
               {pcOptions.map((pc) => <th key={pc.value} scope="col">{pc.label}</th>)}</tr></thead>
             <tbody>{filtered.map((point) => {
               return <tr key={point.row}><th scope="row">{point.row + 1}</th><td>{ds.sampleIds[point.row]}</td><td>{ds.partitions[point.row]}</td>
-                <td>{foldOf.has(point.row) ? `Fold ${foldOf.get(point.row)! + 1}` : 'not in CV'}</td><td>{!hasTarget(ds, point.row) ? '—' : isReg ? fmt(ds.y[point.row]) : ds.classes?.[point.row] ?? '—'}</td><td>{String(metaColumn?.values[point.row] ?? '—')}</td>
+                <td>{foldOf.has(point.row) ? preview.result?.folds?.folds[foldOf.get(point.row)!].label : 'not in CV'}</td><td>{!hasTarget(ds, point.row) ? '—' : isReg ? fmt(ds.y[point.row]) : ds.classes?.[point.row] ?? '—'}</td><td>{String(metaColumn?.values[point.row] ?? '—')}</td>
                 {pcOptions.map((pc) => <td key={pc.value}>{fmt(point.scores[Number(pc.value)])}</td>)}
               </tr>
             })}</tbody>

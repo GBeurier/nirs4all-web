@@ -1,13 +1,11 @@
-// Explain host adapter: marshals an ExplainRequest into the Methods explain session
-// (`explainModel`, ask/tell over a host predict callback) and wraps its result in the
-// `nirs4all.explanation.v1` envelope. Every attribution, grouping and summary number is
-// computed by Methods; this module only validates the request, selects rows by index,
-// maps recorded axis ranges to feature indices and reshapes arrays.
+import { explain, load_model, type ExplainOptions as CoreOptions } from 'nirs4all'
+import { backgroundRows, type AffineCoefficients as RawAffineMap, type Matrix as PredictionMatrix } from './wasm/methods/index.js'
+import { isCoreModel } from './core-run'
+import { checkInputColumns } from './feature-identity'
+export type { RawAffineMap, PredictionMatrix }
 import type {
   AttributionResult,
-  ExplainModelInput,
   FeatureGrouping,
-  Matrix,
 } from './wasm/methods/index.js'
 import { makeRtError, RtErrorException } from './rt'
 import type {
@@ -40,30 +38,31 @@ export const EXPLAIN_DEFAULTS = {
 /** Exact group SHAP enumerates 2^G coalitions (native limit). */
 export const EXACT_SHAP_MAX_GROUPS = 16
 
-/** The Methods binding surface this adapter uses (CONTRACTS §1). */
-export interface ExplainBinding {
-  explainModel(input: ExplainModelInput): Promise<AttributionResult>
-  groupsFixedWidth(nFeatures: number, width: number): FeatureGrouping
-  groupsFromRanges(nFeatures: number, ranges: ReadonlyArray<readonly [number, number]>): FeatureGrouping
-  summarizeAttributions(result: AttributionResult, outputIndex?: number): { meanAbs: Float64Array; meanSigned: Float64Array; meanSignedStdError?: Float64Array | null }
-  /** Exact interventional SHAP of an affine model (raw-space coefficients). */
-  linearShap(input: { X: Matrix; coefficients: Matrix; intercept?: Float64Array; reference: Float64Array; grouping?: FeatureGrouping }): AttributionResult
-  /** The rows the session sends to the model for one coalition (baseline preview, references). */
-  perturbRows(input: { X: Matrix; background?: Matrix; grouping: FeatureGrouping; absentGroups: number[]; baseline: ExplainBaseline }): Matrix
+/**
+ * Model evaluations an explanation will request (the Methods session plan, docs/EXPLAIN.md):
+ * E0 + R (1 + B C), with B background rows for the "background" baseline and 1 otherwise,
+ * E0 = B shared empty-coalition rows for "background"/"mean", and C coalitions per row.
+ * Core returns attributions without a session evaluation count.
+ */
+export function estimateEvaluations(p: { method: ExplainMethod; baseline: ExplainBaseline; nRows: number; nBackground: number; nGroups: number; nPermutations: number; nFeatures?: number }): number {
+  const interpolate = p.baseline === 'interpolate' ? 1 : 0
+  const B = p.baseline === 'background' ? Math.max(1, p.nBackground) : 1
+  const E0 = interpolate ? 0 : B
+  const G = Math.max(1, p.nGroups)
+  const all = G <= 52 ? 2 ** G - 2 : Number.POSITIVE_INFINITY
+  if (p.method === 'linear_shap') return 0
+  if (p.method === 'gradient') return p.nRows * (1 + 2 * Math.max(1, p.nFeatures ?? G))
+  const C = p.method === 'exact_shap' ? all + interpolate
+    : p.method === 'permutation_shap' ? 2 * p.nPermutations * (G - 1) + interpolate
+      : p.method === 'kernel_shap' ? Math.min(all, 2 * G + 2048) + interpolate
+        : p.method === 'lime' ? 999
+          : G + interpolate
+  return E0 + p.nRows * (1 + B * C)
 }
 
-/** Raw-input affine map of the complete pipeline (Methods `RolePipeline.inputAffineCoefficients`). */
-export interface RawAffineMap {
-  coefficients: Matrix
-  intercept: Float64Array
-}
+export type ExplainBinding = Pick<typeof import('./wasm/methods/index.js'),
+  'explainModel' | 'groupsFixedWidth' | 'groupsFromRanges' | 'summarizeAttributions' | 'linearShap' | 'perturbRows'>
 
-/** Row-major prediction matrix of the complete pipeline (rows x outputs). */
-export interface PredictionMatrix {
-  data: Float64Array
-  rows: number
-  cols: number
-}
 export type PredictMatrixFn = (X: Float64Array, nRows: number, nFeatures: number) => Promise<PredictionMatrix>
 
 export function explainRefusal(message: string, mitigation: string, capability?: string): RtErrorException {
@@ -148,31 +147,6 @@ export function validateExplainRequest(req: ExplainRequest): ResolvedExplainSett
   const outputIndex = req.outputIndex ?? 0
   if (!Number.isSafeInteger(outputIndex) || outputIndex < 0) invalid(`Output index must be a non-negative integer (got ${outputIndex}).`)
   return { method, baseline, grouping, nPermutations, seed, maxRows, maxBackground, outputIndex }
-}
-
-/**
- * Deterministic subsample of `k` of `n` row positions (ascending), driven by `seed`
- * (SplitMix32-style generator + partial Fisher–Yates). All positions when k >= n.
- * Index selection only: no row value is read.
- */
-export function seededSubsample(n: number, k: number, seed: number): number[] {
-  if (k >= n) return Array.from({ length: n }, (_, i) => i)
-  let state = (seed ^ 0x9e3779b9) >>> 0
-  const next = (): number => {
-    state = (state + 0x9e3779b9) >>> 0
-    let z = state
-    z = Math.imul(z ^ (z >>> 16), 0x85ebca6b) >>> 0
-    z = Math.imul(z ^ (z >>> 13), 0xc2b2ae35) >>> 0
-    return ((z ^ (z >>> 16)) >>> 0) / 0x100000000
-  }
-  const pool = Array.from({ length: n }, (_, i) => i)
-  for (let i = 0; i < k; i++) {
-    const j = i + Math.floor(next() * (n - i))
-    const t = pool[i]
-    pool[i] = pool[j]
-    pool[j] = t
-  }
-  return pool.slice(0, k).sort((a, b) => a - b)
 }
 
 /** Copy the selected rows (positions into `rows`) into a new row-major buffer. */
@@ -335,7 +309,7 @@ export function buildExplanationEnvelope(result: AttributionResult, ctx: Envelop
 
 /**
  * Run one explanation: validate, subsample rows and background by seed, build groups,
- * call Methods `explainModel` with `predictMatrix` as its batch predictor, and build the
+ * request Core attributions or run the Methods session for a gradient or adapter fit, and build the
  * envelope. All prediction columns are explained; `outputIndex` selects the summarized one.
  */
 export async function runExplain(
@@ -352,8 +326,64 @@ export async function runExplain(
   if (s.method === 'exact_shap' && groups.length > EXACT_SHAP_MAX_GROUPS) {
     invalid(`Exact SHAP enumerates 2^G coalitions and is limited to ${EXACT_SHAP_MAX_GROUPS} groups (this grouping has ${groups.length}).`, 'Use wider groups or permutation SHAP.')
   }
-  const explained = takeRows(req.rows, seededSubsample(req.rows.nRows, s.maxRows, s.seed), p)
-  const background = takeRows(req.background, seededSubsample(req.background.nRows, s.maxBackground, s.seed + 1), p)
+  const explained = takeRows(req.rows, backgroundRows([...req.rows.sourceIndices.keys()], s.maxRows, s.seed), p)
+  const background = takeRows(req.background, backgroundRows([...req.background.sourceIndices.keys()], s.maxBackground, s.seed + 1), p)
+  if (isCoreModel(req.model) && s.method !== 'gradient') {
+    checkInputColumns(req.model, p, req.featureNames)
+    opts.signal?.throwIfAborted()
+    const method = ({
+      permutation_shap: 'permutation', exact_shap: 'exact', kernel_shap: 'kernel',
+      linear_shap: 'linear', occlusion: 'occlusion', lime: 'lime',
+    } as const)[s.method]
+    const baseline = method === 'linear' ? 'mean' : s.baseline
+    // Core takes both sets of indices in one matrix. The two sources need
+    // not coincide (for example test spectra against the training set).
+    const n = explained.sourceIndices.length
+    const bg = baseline === 'interpolate' ? 0 : background.sourceIndices.length
+    const data = new Float64Array((n + bg) * p)
+    data.set(explained.X)
+    if (bg) data.set(background.X, n * p)
+    const options: CoreOptions = {
+      method, baseline, random_state: s.seed, output: s.outputIndex,
+      sample_indices: [...explained.sourceIndices.keys()],
+      ...(bg && { background_indices: Array.from({ length: bg }, (_, i) => n + i) }),
+      ...(method === 'permutation' && { n_permutations: s.nPermutations }),
+      ...(s.grouping.kind === 'ranges'
+        ? { group_ranges: groups.filter(g => g.source === 'ranges').map(g => [g.feature_start, g.feature_end] as const) }
+        : { group_width: s.grouping.kind === 'per_feature' ? 1 : s.grouping.width }),
+      visualizations: ['spectral'],
+    }
+    const total = estimateEvaluations({ ...s, baseline, nRows: n, nBackground: bg, nGroups: groups.length, nFeatures: p })
+    opts.onProgress?.({ done: 0, total })
+    opts.signal?.throwIfAborted()
+    const answer = await explain(await load_model(req.model.state.core), { data, rows: n + bg, cols: p }, options)
+    opts.signal?.throwIfAborted()
+    if (!answer.attributions || answer.groups.length !== groups.length) throw new Error('Core returned incomplete attribution groups.')
+    const envelope = answer as unknown as ExplanationV1
+    envelope.axis = axis
+    envelope.groups = answer.groups.map((g: ExplanationGroup) => {
+      const match = groups.find(a => a.feature_start === g.feature_start && a.feature_end === g.feature_end)
+      if (!match) throw new Error('Core returned a different band grouping.')
+      return match
+    })
+    envelope.output.label = req.outputLabel ?? envelope.output.label
+    envelope.rows = { count: n, sample_indices: explained.sourceIndices, source: req.rows.source }
+    envelope.feature_names = req.model.features?.names ?? req.featureNames ?? null
+    Object.assign(envelope.settings, { background_source: req.background.source, grouping: s.grouping.kind,
+      max_rows: s.maxRows, n_candidate_rows: req.rows.nRows, group_ranges_source: s.grouping.kind === 'ranges' ? s.grouping.source ?? null : null })
+    if (envelope.std_error && !envelope.summary.mean_signed_std_error) {
+      // The inspector also displays the standard error of the signed mean.
+      const summary = binding.summarizeAttributions({
+        nRows: n, nGroups: groups.length, nOutputs: envelope.prediction[0].length,
+        attributions: Float64Array.from(envelope.attributions.flat(2)),
+        stdError: Float64Array.from(envelope.std_error.flat(2)),
+      } as AttributionResult, s.outputIndex)
+      if (summary.meanSignedStdError) envelope.summary.mean_signed_std_error = Array.from(summary.meanSignedStdError)
+    }
+    if (answer.settings.evaluations == null) envelope.settings.estimated_evaluations = total
+    opts.onProgress?.({ done: total, total })
+    return { envelope, explainedX: explained.X, evaluations: answer.settings.evaluations ?? total, elapsedMs: Date.now() - started }
+  }
   let nOutputs: number | null = null
   const predictBatch = async (rows: Float64Array, nRows: number, nFeatures: number): Promise<Float64Array> => {
     const pred = await predictMatrix(rows, nRows, nFeatures)
@@ -409,7 +439,7 @@ export async function runExplain(
       evaluations: result.evaluations,
     },
   })
-  const gradient = (result as AttributionResult & { meanGradient?: Float64Array }).meanGradient
+  const gradient = result.meanGradient
   const profile = s.method === 'gradient' && gradient
     ? meanGradientProfile(gradient, result, envelope, req, nExplained)
     : undefined

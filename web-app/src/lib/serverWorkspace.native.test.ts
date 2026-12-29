@@ -1,8 +1,8 @@
 import { loadSampleDataset } from '@/data/samples'
 import { renameTarget, setTargetTask } from '@/data/targets'
-import { ioRetainedOf } from '@/data/wasm-io'
+import { ingestFiles, ioRetainedOf } from '@/data/wasm-io'
 import { expect, it, vi } from 'vitest'
-import { open_n4a_container } from '@/engine/nirs4all-core'
+import { open_n4a_container } from 'nirs4all'
 import { createWebWorkspaceArchive, readWebWorkspaceArchive, type WebWorkspaceInput } from './serverWorkspace'
 
 it('rejects another internally valid same-size Core workspace before applying restored state', async () => {
@@ -52,6 +52,26 @@ it('reopens a single Core file record with the edited task, name and partitions'
     expect(restored!.sampleIds).toEqual(dataset.sampleIds)
     expect(restored!.partitions).toEqual(dataset.partitions)
     expect(restored!.X).toEqual(dataset.X)
+  } finally {
+    container.close()
+  }
+})
+
+it('retains the fold membership stored alongside the file record', async () => {
+  const csv = (name: string, text: string) => ({ name, bytes: new TextEncoder().encode(text) })
+  const { dataset } = await ingestFiles([
+    csv('Xcal.csv', 'a;b\n1;2\n3;4\n5;6\n7;8'), csv('Ycal.csv', 'y\n1.2\n2.2\n3.2\n4.2'),
+    csv('folds.csv', 'fold_0,fold_1\n0,2\n1,3'),
+  ], 'folder')
+  expect(dataset.folds).toHaveLength(2)
+  const archive = await createWebWorkspaceArchive({
+    pipeline: { name: 'files', steps: [] }, editor: { step: 'dataset', theme: 'light' },
+    dataset, selectedRun: null, loadedModel: null, loadedModelArchive: null,
+  }, { includeDataset: true, includeModel: false, allowTrainingRows: false }, { exportModel: vi.fn() })
+  const container = await open_n4a_container(archive)
+  try {
+    const restored = await readWebWorkspaceArchive(archive, container.view().readability.container_sha256)
+    expect(restored.dataset?.folds).toEqual(dataset.folds)
   } finally {
     container.close()
   }

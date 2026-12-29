@@ -38,6 +38,8 @@ export default defineConfig({
   }],
   resolve: {
     alias: {
+      // The immutable historical test oracle imports this former facade.
+      '../../nirs4all-core': 'nirs4all',
       '@nirs4all/methods': path.resolve(__dirname, './src/engine/wasm/methods/index.js'),
       '@nirs4all/datasets-wasm': path.resolve(__dirname, './src/engine/wasm/datasets/nirs4all_datasets_wasm.js'),
       '@nirs4all/formats-wasm': path.resolve(__dirname, './src/engine/wasm/formats/nirs4all_formats_wasm.js'),

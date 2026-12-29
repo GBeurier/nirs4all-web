@@ -1,4 +1,4 @@
-import { load_dag_ml_wasm, load_datasets_wasm, load_methods_wasm, upstreams } from '../engine/nirs4all-core'
+import { load_dag_ml_wasm, load_datasets_wasm, load_methods_wasm, upstreams } from 'nirs4all'
 import { N4mWasmSourceController } from 'nirs4all/methods/n4m-source-controller'
 
 export { N4mWasmSourceController }

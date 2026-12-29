@@ -1,4 +1,5 @@
-import type { Answer } from 'nirs4all'
+import { checkInputColumns } from './feature-identity'
+import { explain, load_model, type Answer } from 'nirs4all'
 import { isCoreModel } from './core-run'
 // Model-intrinsic importance host adapter: rebuilds the fitted native pipeline from its
 // N4ME states and asks Methods for coefficients, VIP, selectivity ratio and latent
@@ -6,8 +7,8 @@ import { isCoreModel } from './core-run'
 // affine pipeline. It also aggregates and compares profiles and previews baselines.
 // Every number is computed by Methods; this module selects rows, wraps arrays in the
 // `nirs4all.importance_profile.v1` envelope and reports refusals in the user's terms.
-import type { FeatureGrouping, Matrix, NativeEstimator, RolePipeline } from './wasm/methods/index.js'
-import { buildGrouping, explainRefusal, resolveExplainAxis, seededSubsample, takeRows, type ExplainBinding, type RawAffineMap } from './explain'
+import { backgroundRows, type LatentStructure, type Matrix } from './wasm/methods/index.js'
+import { buildGrouping, explainRefusal, resolveExplainAxis, takeRows, type RawAffineMap } from './explain'
 import { isNativeModelState, loadEstimator, rebuildRolePipeline, type NativeModelState } from './methods/n4m'
 import type { FittedState } from './orchestrate'
 import type {
@@ -25,27 +26,8 @@ import type {
   ImportanceSpace,
 } from './types'
 
-/** Latent decomposition of a fitted PLS-family model (Methods `latentStructure`). */
-export interface LatentStructure {
-  nComponents: number
-  xWeights: Matrix
-  xLoadings: Matrix
-}
-/** The Methods surface this adapter uses (CONTRACTS §1 of the 2026-11-18 batch). */
-export interface ImportanceBinding extends Pick<ExplainBinding, 'groupsFixedWidth' | 'groupsFromRanges' | 'perturbRows'> {
-  version(): string
-  modelImportance(est: NativeEstimator, X: Matrix, opts: { kind: 'vip' | 'selectivity_ratio' | 'standardized_coefficients'; outputIndex?: number }): Float64Array
-  aggregateProfile(values: Float64Array, grouping: FeatureGrouping, rule: 'sum' | 'mean' | 'sum_abs' | 'mean_abs' | 'max_abs'): Float64Array
-  compareProfiles(profiles: Matrix, opts?: { topK?: number }): { spearman: Matrix; topKJaccard: Matrix }
-}
-type IntrospectableEstimator = NativeEstimator & {
-  affineCoefficients(): RawAffineMap
-  latentStructure(): LatentStructure
-}
-type IntrospectablePipeline = RolePipeline & {
-  inputAffineCoefficients(): RawAffineMap & { nFeaturesIn: number }
-  stepsInfo(): { methodId?: string; role?: string; affine?: boolean; columnAligned?: boolean }[]
-}
+export type ImportanceBinding = Pick<typeof import('./wasm/methods/index.js'),
+  'version' | 'modelImportance' | 'aggregateProfile' | 'compareProfiles' | 'groupsFromRanges' | 'groupsFixedWidth' | 'perturbRows'>
 
 /** The latent components reported by default (weights/loadings), at most. */
 export const MAX_REPORTED_COMPONENTS = 10
@@ -94,7 +76,7 @@ export function nativePipelineParts(model: FittedPipeline):
 export function rawAffineCoefficients(model: FittedPipeline, featureNames?: string[]): RawAffineMap {
   const parts = nativePipelineParts(model)
   if (!parts.ok) throw explainRefusal(parts.reason, 'Use permutation SHAP or the local gradient explainer.', 'raw_affine_coefficients')
-  const pipeline = rebuildRolePipeline(parts.steps, { type: parts.modelType, state: parts.modelState }, model.features?.names ?? featureNames) as IntrospectablePipeline
+  const pipeline = rebuildRolePipeline(parts.steps, { type: parts.modelType, state: parts.modelState }, model.features?.names ?? featureNames)
   try {
     return pipeline.inputAffineCoefficients()
   } catch (e) {
@@ -129,8 +111,8 @@ function withFiniteValues(p: ImportanceProfileV1, kind: ImportanceKind): Importa
 export function describePipeline(model: FittedPipeline, featureNames?: string[]): ImportanceProfileV1['preprocessing'] | null {
   const parts = nativePipelineParts(model)
   if (!parts.ok) return null
-  const pipeline = rebuildRolePipeline(parts.steps, { type: parts.modelType, state: parts.modelState }, model.features?.names ?? featureNames) as IntrospectablePipeline
-  const est = loadEstimator(parts.modelState.n4me) as IntrospectableEstimator
+  const pipeline = rebuildRolePipeline(parts.steps, { type: parts.modelType, state: parts.modelState }, model.features?.names ?? featureNames)
+  const est = loadEstimator(parts.modelState.n4me)
   try {
     const info = pipeline.stepsInfo()
     let modelAffine = true
@@ -153,7 +135,8 @@ export function describePipeline(model: FittedPipeline, featureNames?: string[])
 const column = (m: Matrix, j: number): number[] => Array.from({ length: m.rows }, (_, i) => m.data[i * m.cols + j])
 
 /** Compute every applicable model-intrinsic profile of a native pipeline. */
-export function computeImportance(req: ImportanceRequest, binding: ImportanceBinding): ImportanceResponse {
+export async function computeImportance(req: ImportanceRequest, binding: ImportanceBinding): Promise<ImportanceResponse> {
+  checkInputColumns(req.model, req.nFeatures, req.featureNames)
   const parts = nativePipelineParts(req.model)
   if (!parts.ok) throw explainRefusal(parts.reason, 'Use the model-agnostic explainers (SHAP, occlusion, local gradient).', 'model_intrinsic_importance')
   if (req.model.taskType !== 'regression') {
@@ -163,14 +146,21 @@ export function computeImportance(req: ImportanceRequest, binding: ImportanceBin
   if (req.statRows.nRows < 2 || req.statRows.X.length !== req.statRows.nRows * p) {
     throw explainRefusal('Model-intrinsic importances need at least two rows to compute model-space statistics.', 'Load the training dataset or score a file in Predict.')
   }
+  const core = isCoreModel(req.model) ? await load_model(req.model.state.core) : null
   const out = req.outputIndex ?? 0
+  const data = { data: req.statRows.X, rows: req.statRows.nRows, cols: p }
+  const profile = async (method: 'coefficients' | 'vip' | 'selectivity_ratio') => {
+    const answer = await explain(core!, data, { method, output: out, group_width: 1 })
+    if (!answer.values) throw new Error(`Missing ${method} profile.`)
+    return answer.values.map(Number)
+  }
   const outputLabel = req.outputLabel ?? null
   const rawAxis = resolveExplainAxis(req.axis, p)
   const engine = { name: 'nirs4all-methods', version: binding.version() }
   const refusals: ImportanceRefusal[] = []
   const profiles: ImportanceProfileV1[] = []
-  const pipeline = rebuildRolePipeline(parts.steps, { type: parts.modelType, state: parts.modelState }, req.model.features?.names ?? req.featureNames) as IntrospectablePipeline
-  const est = loadEstimator(parts.modelState.n4me) as IntrospectableEstimator
+  const pipeline = rebuildRolePipeline(parts.steps, { type: parts.modelType, state: parts.modelState }, req.model.features?.names ?? req.featureNames)
+  const est = loadEstimator(parts.modelState.n4me)
   try {
     const info = pipeline.stepsInfo()
     // The last step is the model; every earlier stateful step is a transform/selector.
@@ -178,11 +168,12 @@ export function computeImportance(req: ImportanceRequest, binding: ImportanceBin
     const affine = steps.every((s) => s.affine)
     const columnAligned = steps.every((s) => s.columnAligned)
     const firstNonAffineStep = steps.find((s) => !s.affine)?.type ?? null
-    const Xm = pipeline.transform({ data: req.statRows.X, rows: req.statRows.nRows, cols: p }, req.model.features ? req.featureNames ?? req.model.features.names : undefined)
-    const modelAxisAligned = columnAligned && Xm.cols === p
+    const Xm = !core || affine ? pipeline.transform(data, req.model.features ? req.featureNames ?? req.model.features.names : undefined) : null
+    const width = Xm?.cols ?? info.at(-1)!.nFeaturesIn
+    const modelAxisAligned = columnAligned && width === p
     const modelAxis: ImportanceProfileV1['axis'] = modelAxisAligned
       ? { ...rawAxis }
-      : { values: Array.from({ length: Xm.cols }, (_, j) => j), unit: null, kind: 'model_feature' }
+      : { values: Array.from({ length: width }, (_, j) => j), unit: null, kind: 'model_feature' }
     const rows = { count: req.statRows.nRows, source: req.statRows.source }
     const base = (kind: ImportanceKind, space: ImportanceSpace, values: number[], extra: Partial<ImportanceProfileV1> = {}): ImportanceProfileV1 => withFiniteValues({
       schema: 'nirs4all.importance_profile.v1',
@@ -213,10 +204,11 @@ export function computeImportance(req: ImportanceRequest, binding: ImportanceBin
     if (coefficients) {
       if (out >= coefficients.coefficients.cols) throw explainRefusal(`Output index ${out} is outside the model's ${coefficients.coefficients.cols} outputs.`, 'Select an existing target.')
       profiles.push(base('regression_coefficients', 'model_input', column(coefficients.coefficients, out)))
-      profiles.push(base('standardized_coefficients', 'model_input', Array.from(binding.modelImportance(est, Xm, { kind: 'standardized_coefficients', outputIndex: out }))))
+      profiles.push(base('standardized_coefficients', 'model_input', core && !affine ? await profile('coefficients') : Array.from(binding.modelImportance(est, Xm!, { kind: 'standardized_coefficients', outputIndex: out }))))
       try {
-        const raw = pipeline.inputAffineCoefficients()
-        profiles.push(base('regression_coefficients', 'raw_input', column(raw.coefficients, out)))
+        if (!affine) throw new Error('non-affine preprocessing')
+        const raw = core ? await profile('coefficients') : column(pipeline.inputAffineCoefficients().coefficients, out)
+        profiles.push(base('regression_coefficients', 'raw_input', raw))
       } catch (e) {
         refuse('regression_coefficients', 'raw_input', `${firstNonAffineStep ? `"${firstNonAffineStep}" is not affine` : 'The pipeline is not affine'}, so the coefficients have no exact raw-spectrum equivalent (${message(e)}). The local gradient explainer gives the mean local raw-space coefficient instead.`)
       }
@@ -231,9 +223,9 @@ export function computeImportance(req: ImportanceRequest, binding: ImportanceBin
     if (latent) {
       const nComp = latent.nComponents
       const latentModel = { method_id: parts.modelType, n_components: nComp }
-      profiles.push(base('vip', 'model_input', Array.from(binding.modelImportance(est, Xm, { kind: 'vip' })), { model: latentModel }))
+      profiles.push(base('vip', 'model_input', core ? await profile('vip') : Array.from(binding.modelImportance(est, Xm!, { kind: 'vip' })), { model: latentModel }))
       try {
-        profiles.push(base('selectivity_ratio', 'model_input', Array.from(binding.modelImportance(est, Xm, { kind: 'selectivity_ratio', outputIndex: out })), { model: latentModel }))
+        profiles.push(base('selectivity_ratio', 'model_input', core ? await profile('selectivity_ratio') : Array.from(binding.modelImportance(est, Xm!, { kind: 'selectivity_ratio', outputIndex: out })), { model: latentModel }))
       } catch (e) {
         refuse('selectivity_ratio', 'model_input', message(e))
       }
@@ -284,7 +276,7 @@ export function previewBaseline(req: BaselinePreviewRequest, binding: Importance
   const { grouping, groups } = buildGrouping(binding, req.grouping, axis, p)
   const bg = req.baseline === 'interpolate' || req.background.nRows < 1
     ? null
-    : takeRows(req.background, seededSubsample(req.background.nRows, req.maxBackground ?? 20, (req.seed ?? 0) + 1), p)
+    : takeRows(req.background, backgroundRows([...req.background.sourceIndices.keys()], req.maxBackground ?? 20, (req.seed ?? 0) + 1), p)
   const absent = req.absentGroups.filter((g) => Number.isSafeInteger(g) && g >= 0 && g < groups.length)
   const m = binding.perturbRows({
     X: { data: req.row, rows: 1, cols: p },

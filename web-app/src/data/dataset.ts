@@ -10,7 +10,8 @@ export async function materializeArrays(input: ArrayDataset): Promise<Materializ
     metadata: input.metadata && Object.fromEntries(input.metadata.map(({ name, values }) => [name, values])),
     sample_ids: input.sampleIds, partition: input.partitions, target_names: [input.targetName],
     task_type: input.taskType === 'regression' ? 'regression' : 'classification',
-    wavelengths: input.axis, unit: input.axisUnit,
+    ...(input.axisUnit === 'nm' || input.axisUnit === 'cm-1'
+      ? { wavelengths: input.axis, unit: input.axisUnit } : { feature_names: input.featureNames ?? input.axis.map(String) }),
   })
   const info = await dataset_summary(data)
   const ids = await rows(data)
@@ -18,7 +19,7 @@ export async function materializeArrays(input: ArrayDataset): Promise<Materializ
   return {
     ...input, nSamples: info.num_samples, nFeatures: info.num_features, targetName: info.target_names[0],
     ...(columns && { metadata: input.metadata!.map(column => ({ ...column, values: columns[column.name] as typeof column.values })) }),
-    sampleIds: ids.sample.map(String), partitions: ids.partition as Partition[], axis: await bands(data),
+    sampleIds: ids.sample.map(String), partitions: ids.partition as Partition[], axis: input.axisUnit === 'nm' || input.axisUnit === 'cm-1' ? await bands(data) : input.axis,
     X: Float64Array.from((await x(data)).flat(), v => v ?? NaN),
     y: Float64Array.from(await y(data, { y: 'raw' }), ([v]) => v === null ? NaN : Number(v)),
   }

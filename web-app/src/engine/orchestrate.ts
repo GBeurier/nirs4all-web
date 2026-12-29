@@ -17,7 +17,6 @@ import type {
   PipelineDSL,
   PipelineStep,
   PredRow,
-  PredictResult,
   RunProgress,
   RunResult,
   ScoreContext,
@@ -365,39 +364,6 @@ export async function runGeneratorOr(
   }
 }
 
-/** Predict new rows. `featureNames` are the input's column names (its header),
- *  checked against the model's fitted columns; without them the input is
- *  positional. */
-export function predictPipeline(
-  model: FittedPipeline,
-  Xnew: Float64Array,
-  nSamples: number,
-  nFeatures: number,
-  backend: ModelBackend,
-  featureNames?: string[],
-): PredictResult {
-  const pred = predictPipelineMatrix(model, Xnew, nSamples, nFeatures, backend, featureNames)
-  const st = model.state as FittedState
-  if (model.taskType === 'regression') {
-    return { values: Float64Array.from({ length: nSamples }, (_, i) => pred.data[i]) }
-  }
-  const names = st.classNames ?? []
-  const K = names.length
-  const values = new Float64Array(nSamples)
-  const labels: string[] = []
-  for (let i = 0; i < nSamples; i++) {
-    let best = 0
-    let bv = -Infinity
-    for (let k = 0; k < K; k++) {
-      const v = pred.data[i * K + k]
-      if (v > bv) (bv = v), (best = k)
-    }
-    values[i] = best
-    labels.push(names[best])
-  }
-  return { values, labels }
-}
-
 /** Actual backend prediction matrix; classification scores are not relabelled probabilities. */
 export function predictPipelineMatrix(model: FittedPipeline, Xnew: Float64Array, nSamples: number, nFeatures: number, backend: ModelBackend, featureNames?: string[]): Mat {
   checkInputColumns(model, nFeatures, featureNames)
@@ -421,7 +387,8 @@ export function backendIdOf(model: FittedPipeline): string {
 /** Names of the fitted steps (and model) whose state embeds training rows, as
  *  libn4m reported them at fit: exporting the model shares those rows. */
 export function trainingRowSteps(model: FittedPipeline): string[] {
-  const st = model.state as Partial<FittedState> | null
+  const st = model.state as (Partial<FittedState> & { retainedSteps?: string[] }) | null
+  if (st?.retainedSteps) return st.retainedSteps
   if (!st || !Array.isArray(st.chain)) return []
   const steps = [...st.chain, ...(st.branch ?? []).flat()].filter((s) => s.containsTrainingRows)
   const names = steps.map((s) => nodeByType(s.type)?.name ?? s.type)

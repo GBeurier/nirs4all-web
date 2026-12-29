@@ -29,7 +29,7 @@ try {
       await page.getByRole('button', { name: /Run pipeline/i }).click()
       const outcome = await Promise.race([
         page.waitForSelector('text=/CV Scores/', { timeout: 600000 }).then(() => 'ok'),
-        page.waitForSelector('text=/Run refused|failed|Error:|n4m error/', { timeout: 600000 }).then(async (el) => `error: ${(await el.innerText()).slice(0, 200)}`),
+        page.waitForSelector('[data-run-error]', { timeout: 600000 }).then(async (el) => `error: ${(await el.innerText()).slice(0, 200)}`),
       ]).catch((e) => `timeout: ${e.message}`)
       const seconds = ((Date.now() - started) / 1000).toFixed(1)
       if (outcome === 'ok') console.log(`✓ ${task} ${id} ran in ${seconds}s`)

@@ -2,7 +2,7 @@
 // parser): the verified manifest, the host bundle member and its raw SHA-256.
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import { inspect_methods_archive_v2_predictors, open_n4a_container } from 'nirs4all'
+import { load_model, open_n4a_container } from 'nirs4all'
 
 const OWNER = 'nirs4all.web-host'
 const FEATURE = 'nirs4all-web-host@1'
@@ -24,10 +24,10 @@ export async function readWebHostContainer(path) {
   }
 }
 
-/** Core's refusal text when the Methods-only route is given this container, or null if it was (wrongly) accepted. */
-export async function methodsOnlyRefusal(path) {
+/** Core's refusal text when the native workflow reader is given this container, or null if it was (wrongly) accepted. */
+export async function nativeWorkflowRefusal(path) {
   try {
-    await inspect_methods_archive_v2_predictors(new Uint8Array(await readFile(path)))
+    await load_model(new Uint8Array(await readFile(path)))
     return null
   } catch (error) {
     return error instanceof Error ? error.message : String(error)

@@ -168,6 +168,20 @@ describe('native browser full REFIT and PREDICT', () => {
     expect(result.refit.predictions.map((row) => row.sampleId).sort()).toEqual(heldout.filter((i) => i !== testChild).map((i) => ds.sampleIds[i]).sort())
     const pkg = JSON.parse((result.model.state as FittedState & { nativeRefit: NativeRefitState }).nativeRefit.packageJson)
     expect(pkg.training_sample_ids).toEqual(train.map((i) => `p${i}`))
+    ds.y[child] = ds.y[origin]
+    ds.y[testChild] = ds.y[testOrigin]
+    const linked = await new MainEngine().run(ds, { ...pipeline, cv: { folds: 3, seed: 42 } })
+    expect(linked.cv!.predictions).toHaveLength(train.length - 1)
+    expect(linked.refit.predictions).toHaveLength(heldout.length - 1)
+    // Core lists only original rows in the fold set. Change the training
+    // copy and check its influence only when the parent is in the fit.
+    ds.X[child * ds.nFeatures] += 10
+    const edited = await new MainEngine().run(ds, { ...pipeline, cv: { folds: 3, seed: 42 } })
+    for (const [i, fold] of linked.folds.entries()) {
+      const validation = fold.predictions.some(row => row.sampleId === ds.sampleIds[origin])
+      const changed = fold.predictions.some((row, j) => row.predicted !== edited.folds[i].predictions[j].predicted)
+      expect(changed).toBe(!validation)
+    }
     const noCv = await new MainEngine({ profile: 'strict-wasm' }).run(ds, pipeline)
     expect(noCv.cv).toBeUndefined()
     expect(noCv.folds).toEqual([])

@@ -4,7 +4,7 @@ import { dataset as openDataset } from 'nirs4all'
 import { selectDatasetTarget } from '@/data/targets'
 import { fileView, ioRetainedOf, rehydrateIoRetained, type IoRetained } from '@/data/wasm-io'
 import { IO_RECORD, type Engine, type MaterializedDataset, type PipelineDSL, type RunResult } from '@/engine/types'
-import { open_n4a_container, write_n4a_container } from '@/engine/nirs4all-core'
+import { open_n4a_container, write_n4a_container } from 'nirs4all'
 import { exportN4aContainer, parseN4aFile, type LoadedModel } from './n4a'
 import type { Theme } from './persist'
 
@@ -96,7 +96,9 @@ function validateDataset(value: unknown): asserts value is MaterializedDataset {
     && ['numeric', 'classification_integer', 'classification_string'].includes(String(target.kind)) && target.values instanceof Float64Array && target.values.length === n
     && (target.labels === undefined || strings(target.labels, n)) && Number.isSafeInteger(target.missing)))) refuse()
   if (value.metadata !== undefined && (!Array.isArray(value.metadata) || !value.metadata.every((column) => object(column) && typeof column.name === 'string' && ['numeric', 'categorical'].includes(String(column.kind)) && Array.isArray(column.values) && column.values.length === n))) refuse()
-  if (value.folds !== undefined && (!Array.isArray(value.folds) || !value.folds.every((fold) => object(fold) && Number.isSafeInteger(fold.foldId) && strings(fold.valSampleIds)))) refuse()
+  if (value.folds !== undefined && (!Array.isArray(value.folds) || !value.folds.every((fold) =>
+    object(fold) && Number.isSafeInteger(fold.foldId) && (fold.ownerId === undefined || typeof fold.ownerId === 'string')
+    && strings(fold.valSampleIds) && (fold.trainSampleIds === undefined || strings(fold.trainSampleIds))))) refuse()
 }
 
 function validateEnvelope(value: unknown): asserts value is WorkspaceEnvelope {
@@ -219,14 +221,14 @@ export async function readWebWorkspaceArchive(blob: Blob, expectedSha256: string
     let dataset = state.dataset ? rehydrateIoRetained(state.dataset.view, state.dataset.retained) : null
     if (state.files) {
       const { retained, targets, targetName, repetition } = state.files
-      const view = await fileView(await openDataset(retained.record), {}, retained.analysis.plan)
+      const view = await fileView(await openDataset(retained.record, null, retained.options), {}, retained.analysis.plan)
       if (targets?.length !== view.targets?.length) refuse()
       view.targets?.forEach((target, i) => {
         target.name = targets![i].name
         target.taskType = targets![i].taskType
       })
       view.repetition = repetition
-      dataset = rehydrateIoRetained(view.targets?.length ? selectDatasetTarget(view, targetName) : view, retained)
+      dataset = rehydrateIoRetained(view.targets?.length && (view.targetName !== targetName || view.targets[0].taskType !== view.taskType) ? selectDatasetTarget(view, targetName) : view, retained)
       validateDataset(dataset)
     }
     return { pipeline: state.pipeline, editor: state.editor, dataset, datasetName: state.files?.name ?? state.dataset?.name, loadedModel, modelArchive }

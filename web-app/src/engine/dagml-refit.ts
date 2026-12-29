@@ -1,7 +1,7 @@
 // Native REFIT/PREDICT control plane; the existing browser backend owns numerics.
 // A composite host controller deliberately represents the complete browser pipeline.
 // This is a host-sidecar package, not a claim of portable native estimator state.
-import { create_dag_ml_model_manifest, create_dag_ml_node_result, load_datasets_wasm } from './nirs4all-core'
+import { create_dag_ml_model_manifest, create_dag_ml_node_result, load_datasets_wasm } from 'nirs4all'
 import { loadDagMl, type DagMlMod } from './dagml'
 import { materializeViaProvider, providerCohort } from './dagml-data'
 import { datasetRelations } from './relations'

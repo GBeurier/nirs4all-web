@@ -9,7 +9,7 @@ import { initSync as initDagMl } from '@/engine/wasm/dagml/dag_ml_wasm.js'
 import { initSync as initData } from '@/engine/wasm/dagml-data/dag_ml_data_wasm.js'
 import { initSync as initDatasets } from '@/engine/wasm/datasets/nirs4all_datasets_wasm.js'
 import type { DatasetTarget, MaterializedDataset, PipelineDSL } from '@/engine/types'
-import { load_data_io_wasm } from '@/engine/nirs4all-core'
+import { load_data_io_wasm } from 'nirs4all'
 import { analyzeFiles, mapAssembledToMaterialized, ingestFiles, ioRetainedOf, replaceMissingSpectra } from './wasm-io'
 import {
   inferTargetTask, keptMissingSpectraNotice, prepareRunDataset, projectTarget, renameTarget, runSelectionEffect, selectDatasetTarget,

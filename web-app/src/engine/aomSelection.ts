@@ -100,6 +100,19 @@ function operatorSelection(methodId: string, result: FitResult, top: number): Ao
  */
 export function summarizeAomFit(methodId: string, result: FitResult | null | undefined, top = 5): AomSelection | undefined {
   if (!result) return undefined
+  // Core returns arrays of rows. The multimodal Methods host returns matrices.
+  result = Object.fromEntries(Object.entries(result).map(([name, value]) => [
+    name, Array.isArray(value) && Array.isArray(value[0])
+      ? { rows: value.length, cols: value[0].length, data: value.flat() } : value,
+  ]))
+  if (methodId === 'aom_pop.aom_ridge_classifier' && isMatrix(result.candidate_scores)) {
+    const { rows, cols, data } = result.candidate_scores
+    if (cols !== 3 || num(result.selected_candidate_id) === undefined) return undefined
+    const labels = Array.from({ length: rows }, (_, i) => `Candidate ${data[i * cols]}`)
+    const scores = labels.map((_, i) => data[i * cols + 2])
+    return { methodId, criterion: 'cv_rmse', selected: `Candidate ${result.selected_candidate_id}`, alpha: num(result.selected_alpha),
+      ranking: rank(labels, scores, true, top), candidates: rows }
+  }
   if (methodId === 'aom_pop.calibration') return calibration(methodId, result, top)
   if (['aom_pop.aom_pls', 'aom_pop.pop_pls', 'aom_pop.aom_pls_da'].includes(methodId)) return operatorSelection(methodId, result, top)
   return undefined

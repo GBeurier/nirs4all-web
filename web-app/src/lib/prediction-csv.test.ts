@@ -23,7 +23,7 @@ describe('Predict CSV export', () => {
     )
   })
 
-  it('preserves Archive V2 target names, sample identity and row-major matrix order', () => {
+  it('preserves workflow target names, sample identity and row-major matrix order', () => {
     expect(predictionCsv({
       values: Float64Array.of(1.25, 10, 2.5, 20), rows: 2, cols: 2,
       sampleIds: ['sample.9', 'sample.3'], targetNames: ['protein, dry', 'moisture "wet"'],

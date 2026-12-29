@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { load_methods_wasm } from '@/engine/nirs4all-core'
+import { load_methods_wasm } from 'nirs4all'
 import manifest from './n4m-manifest.json'
 import {
   NATIVE_AUGMENTATION_NODES,

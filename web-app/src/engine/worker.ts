@@ -1,4 +1,3 @@
-import { isCoreModel } from './core-run'
 // Engine Web Worker: hosts MainEngine off the main thread so heavy libn4m /
 // dag-ml WASM compute (notably the AOM operator screen on a large dataset) never
 // blocks the UI. The main thread talks to it through WorkerEngine (worker-engine.ts)
@@ -28,7 +27,6 @@ interface RunMsg {
   ds: Parameters<MainEngine['run']>[0]
   dsl: Parameters<MainEngine['run']>[1]
   allowFallback?: boolean
-  includeRtResult?: boolean
   robustnessEvidencePublicationHandoff?: NativeRobustnessEvidencePublicationHandoff
   robustnessEvidenceSidecar?: RobustnessEvidenceSidecarOptions
 }
@@ -70,11 +68,10 @@ async function handle(msg: InMsg): Promise<void> {
         type: 'result',
         id: msg.id,
         result,
-        rtResult: msg.includeRtResult && !isCoreModel(result.model) ? runResultToRtResultEnvelope(result, { allowFallback: msg.allowFallback === true }) : undefined,
+        rtResult: runResultToRtResultEnvelope(result, { allowFallback: msg.allowFallback === true }),
       })
     } else if (msg.type === 'explain') {
-      // Progress is {done, total} model evaluations; the per-job AbortSignal reaches the
-      // Methods session, which checks it between prediction batches.
+      // Methods reports evaluation batches. Core reports progress at the job boundary.
       const result = await engine.explain(msg.request, {
         signal: ctrl.signal,
         onProgress: (progress) => ctx.postMessage({ type: 'progress', id: msg.id, progress }),

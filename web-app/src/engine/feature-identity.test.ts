@@ -2,14 +2,14 @@
 // dataset with a spectral axis or header names records them, predict refuses an
 // input whose named columns are permuted / renamed / resized, the libn4m native
 // pipeline enforces the same check, the .n4a bundle keeps the identity, and an
-// input without names (or an older bundle) stays explicitly positional.
+// input without names stays explicitly positional.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { n4mToken } from '@/catalog/native'
 import { loadSampleDataset } from '@/data/samples'
 import { buildN4aBundle, parseN4a, serializeTyped } from '@/lib/n4a'
 import { loadLibn4mBackend } from './backends'
 import { checkInputColumns, columnMismatch, columnName, datasetFeatureIdentity, parseFeatureIdentity } from './feature-identity'
-import { type FittedState, type ModelBackend, predictPipeline } from './orchestrate'
+import { type FittedState, type ModelBackend, predictPipelineMatrix } from './orchestrate'
 import { runPipelineOracle } from './testing/run-pipeline-oracle'
 import type { MaterializedDataset, PipelineDSL, RunResult } from './types'
 
@@ -78,15 +78,15 @@ describe('libn4m predict with a known spectral axis', () => {
 
   it('refuses permuted columns and accepts the matching header', () => {
     const names = ds.axis.map(String)
-    expect(() => predictPipeline(run.model, reversedRows(ds), ds.nSamples, ds.nFeatures, backend, [...names].reverse())).toThrow(/different order/)
-    const named = predictPipeline(run.model, ds.X, ds.nSamples, ds.nFeatures, backend, names)
-    const anonymous = predictPipeline(run.model, ds.X, ds.nSamples, ds.nFeatures, backend)
-    expect(Array.from(named.values)).toEqual(Array.from(anonymous.values))
+    expect(() => predictPipelineMatrix(run.model, reversedRows(ds), ds.nSamples, ds.nFeatures, backend, [...names].reverse())).toThrow(/different order/)
+    const named = predictPipelineMatrix(run.model, ds.X, ds.nSamples, ds.nFeatures, backend, names)
+    const anonymous = predictPipelineMatrix(run.model, ds.X, ds.nSamples, ds.nFeatures, backend)
+    expect(Array.from(named.data)).toEqual(Array.from(anonymous.data))
   })
 
   it('takes unnamed input by position (the UI states it)', () => {
-    const permuted = predictPipeline(run.model, reversedRows(ds), ds.nSamples, ds.nFeatures, backend)
-    expect(permuted.values).toHaveLength(ds.nSamples)
+    const permuted = predictPipelineMatrix(run.model, reversedRows(ds), ds.nSamples, ds.nFeatures, backend)
+    expect(permuted.data).toHaveLength(ds.nSamples)
   })
 
   it('has libn4m check the names itself through the native role pipeline', () => {
@@ -105,10 +105,9 @@ describe('libn4m predict with a known spectral axis', () => {
     const data = await loadSampleDataset(sample)
     const fitted = await runPipelineOracle(data, dsl, {}, backend)
     expect(fitted.model.features).toBeDefined()
-    const named = predictPipeline(fitted.model, data.X, data.nSamples, data.nFeatures, backend, fitted.model.features!.names)
-    const positional = predictPipeline({ ...fitted.model, features: undefined }, data.X, data.nSamples, data.nFeatures, backend)
-    expect(Array.from(named.values)).toEqual(Array.from(positional.values))
-    expect(named.labels).toEqual(positional.labels)
+    const named = predictPipelineMatrix(fitted.model, data.X, data.nSamples, data.nFeatures, backend, fitted.model.features!.names)
+    const positional = predictPipelineMatrix({ ...fitted.model, features: undefined }, data.X, data.nSamples, data.nFeatures, backend)
+    expect(Array.from(named.data)).toEqual(Array.from(positional.data))
   })
 })
 
@@ -124,20 +123,20 @@ describe('.n4a bundle column identity', () => {
     const loaded = parseN4a(serializeTyped(buildN4aBundle(run)))
     expect(loaded.model.features).toEqual(run.model.features)
     const names = ds.axis.map(String)
-    expect(() => predictPipeline(loaded.model, reversedRows(ds), ds.nSamples, ds.nFeatures, backend, [...names].reverse())).toThrow(/different order/)
-    const replay = predictPipeline(loaded.model, ds.X, ds.nSamples, ds.nFeatures, backend, names)
-    expect(Array.from(replay.values)).toEqual(Array.from(predictPipeline(run.model, ds.X, ds.nSamples, ds.nFeatures, backend).values))
+    expect(() => predictPipelineMatrix(loaded.model, reversedRows(ds), ds.nSamples, ds.nFeatures, backend, [...names].reverse())).toThrow(/different order/)
+    const replay = predictPipelineMatrix(loaded.model, ds.X, ds.nSamples, ds.nFeatures, backend, names)
+    expect(Array.from(replay.data)).toEqual(Array.from(predictPipelineMatrix(run.model, ds.X, ds.nSamples, ds.nFeatures, backend).data))
   })
 
-  it('loads an older bundle without identity as positional', () => {
+  it('reads unnamed columns by position', () => {
     const bundle = JSON.parse(serializeTyped(buildN4aBundle(run)))
     delete bundle.model.features
     const loaded = parseN4a(JSON.stringify(bundle))
     expect(loaded.model.features).toBeUndefined()
     const names = ds.axis.map(String)
     // no fitted names: a header cannot be checked, the input is positional
-    const values = predictPipeline(loaded.model, ds.X, ds.nSamples, ds.nFeatures, backend, names).values
-    expect(Array.from(values)).toEqual(Array.from(predictPipeline(run.model, ds.X, ds.nSamples, ds.nFeatures, backend).values))
+    const values = predictPipelineMatrix(loaded.model, ds.X, ds.nSamples, ds.nFeatures, backend, names).data
+    expect(Array.from(values)).toEqual(Array.from(predictPipelineMatrix(run.model, ds.X, ds.nSamples, ds.nFeatures, backend).data))
   })
 
   it('refuses a malformed identity', () => {

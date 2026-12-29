@@ -50,6 +50,10 @@ function paramDef(method: N4mManifestMethod, param: NodeDefinition['parameters']
     label: param.name === 'n_components' ? 'Number of components' : param.label,
     type: param.type,
     ...(param.default !== undefined && { default: param.default }),
+    // The Web editor models one target at a time. Both methods are bounded by its width.
+    ...(param.name === 'n_components' && ['models.pls.pls_canonical', 'models.pls.pls_svd'].includes(method.method_id) && { default: 1 }),
+    // The former Canonical fit centred X and Y without scaling either matrix.
+    ...(method.method_id === 'models.pls.pls_canonical' && ['scale_x', 'scale_y'].includes(param.name) && { default: false }),
     ...(param.required && { required: true }),
     ...(recorded && { recorded: true }),
     ...(param.itemType && { itemType: param.itemType }),

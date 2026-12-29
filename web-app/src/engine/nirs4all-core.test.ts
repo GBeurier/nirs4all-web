@@ -1,21 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
-import { read_portable_archive_v2 } from 'nirs4all'
 import {
-  inspect_methods_archive_v2_predictors,
-  load_archive_v2_native,
   load_datasets_wasm,
   load_methods_wasm,
   open_n4a_container,
-  replay_methods_archive_v2,
   upstreams,
   write_n4a_container,
-} from './nirs4all-core'
-import * as nirs4allCore from './nirs4all-core'
+} from 'nirs4all'
+import * as nirs4allCore from 'nirs4all'
 import { predictPortablePipeline, runPortablePipeline } from './testing/frozen-core-0.5/execution.js'
 import { createHash } from 'node:crypto'
-import { isPortableCoreModel } from './portable-core'
-import { tryRunSingleHoldout } from './single-holdout'
 import type { FittedPipeline, MaterializedDataset, PipelineDSL } from './types'
 
 const oracleUrl = new URL('./fixtures/core-parity/portable_python_oracle.json', import.meta.url)
@@ -104,9 +98,6 @@ describe('nirs4all-core aggregate loaders', () => {
     for (const retired of ['parseExecutionPlan', 'runPortablePipeline', 'predictPortablePipeline']) expect(retired in nirs4allCore).toBe(false)
     expect(typeof open_n4a_container).toBe('function')
     expect(typeof write_n4a_container).toBe('function')
-    expect(typeof load_archive_v2_native).toBe('function')
-    expect(typeof inspect_methods_archive_v2_predictors).toBe('function')
-    expect(typeof replay_methods_archive_v2).toBe('function')
     expect(typeof load_methods_wasm).toBe('function')
     expect(typeof load_datasets_wasm).toBe('function')
   })
@@ -268,43 +259,5 @@ describe('nirs4all-core aggregate loaders', () => {
       oracle.metadata.tolerances.predictions_abs,
     )
 
-    const historicalModel = { dsl, nFeatures: ds.nFeatures, taskType: 'regression', state: { backendId: 'nirs4all-core-wasm' } } as FittedPipeline
-    expect(isPortableCoreModel(historicalModel)).toBe(true)
-    const retiredModel = { ...historicalModel, state: { backendId: 'nirs4all-lite-wasm' } } as FittedPipeline
-    expect(isPortableCoreModel(retiredModel)).toBe(false)
-  })
-
-  it('rejects lossy n_components declarations before the owner holdout bank', async () => {
-    const ds: MaterializedDataset = {
-      X: Float64Array.from([1, 2, 3, 4, 5, 6, 7, 8]),
-      y: Float64Array.from([1, 2, 3, 4]),
-      nSamples: 4,
-      nFeatures: 2,
-      axis: [0, 1],
-      axisUnit: 'index',
-      targetName: 'target',
-      taskType: 'regression',
-      sampleIds: ['s0', 's1', 's2', 's3'],
-      partitions: ['train', 'train', 'train', 'train'],
-    }
-
-    await expect(tryRunSingleHoldout(ds, {
-      name: 'fractional_component',
-      split: { id: 's', type: 'n4m:splitters.kennard_stone', params: {} },
-      steps: [],
-      model: { id: 'pls', type: 'n4m:models.pls.pls_regression', params: { n_components: 1.5 } },
-    })).rejects.toThrow(/n_components must be a positive safe integer/)
-
-    await expect(tryRunSingleHoldout(ds, {
-      name: 'fractional_component_range',
-      split: { id: 's', type: 'n4m:splitters.kennard_stone', params: {} },
-      steps: [],
-      model: {
-        id: 'pls',
-        type: 'n4m:models.pls.pls_regression',
-        params: { n_components: 2, solver: 'simpls' },
-        sweeps: { n_components: { type: 'range', from: 1.5, to: 3, step: 1 } },
-      },
-    })).rejects.toThrow(/range start must be a positive safe integer/)
   })
 })

@@ -23,7 +23,7 @@ import { identifyNativeFitRefusal } from '../fit-refusal'
 import { nodeByType, staleStep } from '@/catalog/nodes'
 import type { NativeMethodRef, NodeDef } from '@/catalog/types'
 import type { Mat } from '../algo/linalg'
-import { methods_wasm } from '../nirs4all-core'
+import { methods_wasm } from 'nirs4all'
 import type {
   Augmenter,
   Classifier,

@@ -7,31 +7,8 @@ import {
 } from './native'
 import type { NodeDef } from './types'
 
-// Native nirs4all-methods preprocessing, sample filters, augmentation, models
-// and splits come from the n4m manifest (./native) and run through the generic
-// n4m role API. The hand-written entries below are the operators the manifest does
-// not describe: the ml.js estimators and PLS Canonical / SVD.
-// Their `n4m` ABI symbols are checked by `scripts/validate-catalog.mjs`.
-
-export const PLS_SVD_MODEL_ERROR = 'PLS-SVD produces scores only. Put it in preprocessing and add a regression after it.'
-
-export const PREPROCESSING_NODES: NodeDef[] = [
-  ...NATIVE_PREPROCESSING_NODES,
-  {
-    id: 'models.pls.pls_svd',
-    type: 'PLSSVD',
-    name: 'PLS SVD',
-    category: 'preprocessing',
-    subcategory: 'Decomposition',
-    description: 'Cross-covariance PLS-SVD scores — single SVD of XᵀY, no deflation.',
-    icon: 'GitBranch',
-    advanced: true,
-    params: [
-      { name: 'n_components', label: 'Components', type: 'int', default: 1, min: 1, max: 40, help: 'Limited by the number of targets: one component for single-target regression.' },
-    ],
-    n4m: { fit: 'n4m_model_fit', transform: 'n4m_model_transform_alloc' },
-  },
-]
+// Methods supplies the native catalog. Only ml.js needs hand-written entries.
+export const PREPROCESSING_NODES: NodeDef[] = NATIVE_PREPROCESSING_NODES
 export const FILTER_NODES: NodeDef[] = NATIVE_FILTER_NODES
 export const AUGMENTATION_NODES: NodeDef[] = NATIVE_AUGMENTATION_NODES
 
@@ -111,21 +88,6 @@ export const MODEL_NODES: NodeDef[] = [
     n4m: { fit: null },
   },
   ...NATIVE_MODEL_NODES,
-
-  {
-    id: 'models.pls.pls_canonical',
-    type: 'PLSCanonical',
-    name: 'PLS Canonical',
-    category: 'model',
-    description: 'Canonical PLS (NIPALS, symmetric deflation) — projects X and Y onto shared latent directions.',
-    icon: 'GitBranch',
-    task: 'regression',
-    advanced: true,
-    params: [
-      { name: 'n_components', label: 'Components', type: 'int', default: 1, min: 1, max: 40, help: 'Limited by the number of targets: one component for single-target regression.' },
-    ],
-    n4m: { fit: 'n4m_model_fit', predict: 'n4m_wasm_model_predict_from_coeffs' },
-  },
 ]
 
 export const SPLIT_NODES: NodeDef[] = NATIVE_SPLIT_NODES

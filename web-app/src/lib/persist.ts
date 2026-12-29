@@ -7,16 +7,16 @@
 // re-dropped. Typed arrays in the fitted model round-trip via the n4a codec.
 import { MAIN_CHAIN_CATEGORIES, nodeByType } from '@/catalog/nodes'
 import { SAMPLES, type SampleId } from '@/data/samples'
-import { isArchiveV2Model } from '@/engine/archive-v2'
+import { trainingRowSteps } from '@/engine/orchestrate'
 import { parseFeatureIdentity } from '@/engine/feature-identity'
 import type { PipelineDSL } from '@/engine/types'
 import { deserializeTyped, type LoadedModel, serializeTyped } from './n4a'
 
-const KEY = 'nirs4all-web:session:v3'
+const KEY = 'nirs4all-web:session:v4'
 
 export function hasEarlierSession(): boolean {
   try {
-    return ['v1', 'v2'].some(version => localStorage.getItem('nirs4all-web:session:' + version) !== null)
+    return ['v1', 'v2', 'v3'].some(version => localStorage.getItem('nirs4all-web:session:' + version) !== null)
   } catch {
     return false
   }
@@ -83,15 +83,19 @@ function validPipeline(p: unknown): PipelineDSL | undefined {
   }
   return dsl
 }
+function sessionOnly(model: LoadedModel['model']) {
+  return (model.state as { external?: boolean } | null)?.external || trainingRowSteps(model).length > 0
+}
+
 function validModel(m: unknown): LoadedModel | undefined {
   if (!m || typeof m !== 'object') return undefined
   const lm = m as LoadedModel
   const fp = lm.model
   // Archive bytes are deliberately session-only: localStorage is neither a
   // bounded binary artifact store nor an authority for portable archives.
-  if (isArchiveV2Model(fp)) return undefined
   if (!fp || typeof fp !== 'object' || !fp.dsl || !fp.state || typeof fp.nFeatures !== 'number') return undefined
   try {
+    if (sessionOnly(fp) || !(typeof (fp.state as { core?: unknown }).core === 'string' || (fp.state as { nativeRefit?: unknown }).nativeRefit)) return undefined
     parseFeatureIdentity(fp.features, fp.nFeatures)
   } catch {
     return undefined
@@ -121,13 +125,17 @@ export function loadSession(): Session {
   }
 }
 
-/** Persist the session. Best-effort: storage errors (quota, disabled) are ignored. */
+/** Persist the session. A model larger than the browser's quota is left out: the pipeline
+ *  still comes back, and never beside the model of an earlier run. */
 export function saveSession(s: Session): void {
-  try {
-    const model = s.modelOrigin === 'server' || s.model && isArchiveV2Model(s.model.model) ? null : s.model
-    localStorage.setItem(KEY, serializeTyped({ ...s, model }))
-  } catch {
-    /* non-fatal */
+  const model = s.modelOrigin === 'server' || s.model && sessionOnly(s.model.model) ? null : s.model
+  for (const kept of [model, null]) {
+    try {
+      localStorage.setItem(KEY, serializeTyped({ ...s, model: kept }))
+      return
+    } catch {
+      /* quota, or storage disabled */
+    }
   }
 }
 

@@ -1,5 +1,4 @@
-import { identifyNativeFitRefusal, isFitRefusal, markFitRefusal } from './fit-refusal'
-import type { Mat } from './algo/linalg'
+import { isFitRefusal, markFitRefusal } from './fit-refusal'
 import {
   exportN4me,
   isNativeModelState,
@@ -8,18 +7,15 @@ import {
   predictNamedPipeline,
 } from './methods/n4m'
 import { libn4mPreprocessor } from './methods/preproc'
-import { load_methods_wasm } from './nirs4all-core'
+import { load_methods_wasm } from 'nirs4all'
 import type { ModelBackend } from './orchestrate'
-import { nodeByType, PLS_SVD_MODEL_ERROR } from '@/catalog/nodes'
+import { nodeByType } from '@/catalog/nodes'
 import { makeRtError, RtErrorException } from './rt'
 
 /**
  * The real nirs4all-methods engine (libn4m, C++ → WASM). Lazily imported so the
  * n4m.wasm only loads when actually used (served build).
  *
- * Every manifest-generated model node is fitted through the generic n4m role API
- * by method id and stored as portable N4ME bytes (methods/n4m.ts). PLS Canonical uses
- * the legacy coefficient dispatcher (`fitModel` / `predictModel`).
  */
 export async function loadLibn4mBackend(): Promise<ModelBackend> {
   const n4m = await load_methods_wasm()
@@ -27,26 +23,14 @@ export async function loadLibn4mBackend(): Promise<ModelBackend> {
     id: 'libn4m-wasm',
     fit: (spec, X, Y, nComp) => {
       const def = nodeByType(spec.type)
-      if (def?.native) {
-        const params = def.params.some((p) => p.name === 'n_components') ? { ...spec.params, n_components: nComp } : spec.params
-        return fitNativeModel(spec.type, params, X, Y)
-      }
-      if (spec.type === 'PLSSVD') throw new Error(PLS_SVD_MODEL_ERROR)
-      // Canonical PLS extracts joint X/Y directions, bounded by Y as well as X.
-      try {
-        return n4m.fitModel(spec.type, X, Y, Math.min(nComp, Y.cols), [])
-      } catch (error) {
-        identifyNativeFitRefusal(error)
-        throw error
-      }
+      if (!def?.native) throw new Error(`Unknown Methods model ${spec.type}.`)
+      const params = def.params.some(p => p.name === 'n_components') ? { ...spec.params, n_components: nComp } : spec.params
+      return fitNativeModel(spec.type, params, X, Y)
     },
     predict: (model, X) => {
-      if (isNativeModelState(model)) return predictNativeModel(model, X)
-      const r = n4m.predictModel(model as ReturnType<typeof n4m.fitModel>, { data: X.data, rows: X.rows, cols: X.cols })
-      return { data: r.data, rows: r.rows, cols: r.cols } as Mat
+      if (!isNativeModelState(model)) throw new Error('This model comes from an earlier version of the application.')
+      return predictNativeModel(model, X)
     },
-    // N4ME states are re-exported by libn4m with the user's choice; the legacy
-    // Canonical coefficient model keeps no training rows.
     share: (model, allowTrainingRows) =>
       isNativeModelState(model) ? { ...model, n4me: exportN4me(model.n4me, allowTrainingRows) } : model,
     // A chain of N4ME transformers / selectors ending in an N4ME model is one

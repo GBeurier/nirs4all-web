@@ -3,10 +3,11 @@
 import { bands, dataset as openDataset, dataset_summary, metadata as readMetadata, rows, x, y, type Dataset } from 'nirs4all'
 import { isRelationColumn, metadataRelations } from '@/engine/relations'
 import { IO_RECORD, type DatasetTarget, type MaterializedDataset, type Partition } from '@/engine/types'
-import { load_data_io_wasm } from '@/engine/nirs4all-core'
+import { load_data_io_wasm } from 'nirs4all'
 import { columnName } from '@/engine/feature-identity'
 import { numericCoordinates } from '@/engine/wasm/io/numeric-wire'
 import type { TableDescription, AssembledAxis, AssembledBlock, AssembledDataset, AssembledIdentityProvenance, AssembledMatrix, AssembledTargetColumn, InferOptions, NamedFile } from '@/engine/wasm/io/types/nirs4all-io'
+import { declarations, rememberInput, type Declarations } from './file-input'
 import { incompleteOf, selectDatasetTarget } from './targets'
 
 export interface DecodedFile {
@@ -137,6 +138,7 @@ export interface IoRetained {
   analysis: Analysis
   spec: DatasetSpec
   record: AssembledFull | string
+  options?: Declarations
 }
 
 /** The retained io evidence of a dataset ingested through io (undefined for any other dataset). */
@@ -449,10 +451,8 @@ export function mapAssembledToMaterialized(full: AssembledFull, choice: IoProjec
   return targets.length ? selectDatasetTarget(dataset, choice.target ?? (targets.find((target) => !target.issue) ?? targets[0]).name) : dataset
 }
 
-/** The spec io assembles: its inferred per-scan repetition never reaches assembly. Repetition is
- *  the physical-sample column (nirs4all `repetition`) and only the user declares it, in the dataset
- *  configuration; rows that repeat a declared sample id are grouped by that id by default
- *  (engine/relations.ts). The observation id io declares is kept. */
+// Replicate ordinals such as Rep label scans. The sample column comes from
+// IO's assembled dataset declaration or a later choice in the editor.
 function assemblySpecOf(spec: DatasetSpec): DatasetSpec {
   const { repetition: _inferred, ...assemblySpec } = spec
   if (assemblySpec.sample_index && typeof assemblySpec.sample_index === 'object') {
@@ -528,6 +528,13 @@ export async function fileView(source: Dataset | AssembledFull, choice: IoProjec
     positions.set(p, row + 1)
     return `${p}#${row}`
   })
+  const options = declarations(source)
+  const ids = order.map(i => String(owner.sample[i]))
+  const display = new Map(ids.map((id, i) => [id, sampleIds[i]]))
+  const folds = options.folds?.map((f, index) => ({
+    foldId: index, ownerId: f.fold_id, trainSampleIds: f.train_sample_ids.map(id => display.get(id)!),
+    valSampleIds: f.validation_sample_ids.map(id => display.get(id)!),
+  }))
   const spectra = await x(source)
   const X = Float64Array.from(order.flatMap(i => spectra[i]), v => v ?? NaN)
   const missing = incompleteOf({ X, nSamples, nFeatures })
@@ -557,7 +564,13 @@ export async function fileView(source: Dataset | AssembledFull, choice: IoProjec
     ...(targets.length && { targets }),
     ...(missing.cells && { missingFeatures: { cells: missing.cells, rows: missing.nRows, columns: missing.nColumns } }),
   }
-  return targets.length ? selectDatasetTarget(ds, choice.target ?? targets[0].name) : ds
+  const view = targets.length ? selectDatasetTarget(ds, choice.target ?? targets[0].name) : ds
+  if (folds?.length) view.folds = folds
+  if (options.repetition) view.repetition = options.repetition
+  if (targets.length === 1 && partitions.every((p, i) => p === partitionNames[i])) {
+    rememberInput(view, source, options, ids)
+  }
+  return view
 }
 
 function resolvedSpecOf(plan: DatasetPlan | null | undefined): DatasetSpec {
@@ -646,6 +659,7 @@ export async function ingestFiles(
     throw notAssembled(e)
   }
   const retained: IoRetained = { inputs: files, analysis, spec, record: 'blocks' in record ? record : record.record }
+  if (!('blocks' in record)) retained.options = declarations(record)
   try {
     return { dataset: rehydrateIoRetained(await fileView(record, choice, analysis.plan), retained), name: datasetSpecInputName(analysis.plan) ?? name, analysis, retained }
   } catch (e) {

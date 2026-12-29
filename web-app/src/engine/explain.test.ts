@@ -1,11 +1,11 @@
-import { describe, expect, it, vi } from 'vitest'
+import { backgroundRows, loadModule } from './wasm/methods/index.js'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   axisRangesToFeatureRanges,
   buildGrouping,
   type ExplainBinding,
   resolveExplainAxis,
   runExplain,
-  seededSubsample,
   validateExplainRequest,
 } from './explain'
 import { isRtErrorException } from './rt'
@@ -67,7 +67,7 @@ function fakeBinding(): ExplainBinding & { inputs: ExplainModelInput[] } {
         meanAbs[g] += Math.abs(v) / r.nRows
         meanSigned[g] += v / r.nRows
       }
-      return { meanAbs, meanSigned }
+      return { meanAbs, meanSigned, meanSignedStdError: null }
     },
     explainModel: async (input) => {
       inputs.push(input)
@@ -149,17 +149,7 @@ describe('explain request validation', () => {
   })
 })
 
-describe('deterministic subsampling', () => {
-  it('is reproducible for a seed, sorted, unique, and keeps everything when k >= n', () => {
-    const a = seededSubsample(100, 10, 7)
-    expect(seededSubsample(100, 10, 7)).toEqual(a)
-    expect(new Set(a).size).toBe(10)
-    expect([...a].sort((x, y) => x - y)).toEqual(a)
-    expect(a.every((i) => i >= 0 && i < 100)).toBe(true)
-    expect(seededSubsample(100, 10, 8)).not.toEqual(a)
-    expect(seededSubsample(5, 10, 3)).toEqual([0, 1, 2, 3, 4])
-  })
-})
+beforeAll(async () => { await loadModule() })
 
 describe('axis and groups', () => {
   it('never invents a unit: unknown or index axes become feature_index with a null unit', () => {
@@ -199,7 +189,7 @@ describe('runExplain envelope', () => {
     const progress = vi.fn()
     const res = await runExplain(request({ maxRows: 3, seed: 11, outputIndex: 1, outputLabel: 'protein', grouping: { kind: 'fixed_width', width: 3 } }), binding, predictMatrix, { onProgress: progress })
     const env = res.envelope
-    const positions = seededSubsample(10, 3, 11)
+    const positions = backgroundRows([...Array(10).keys()], 3, 11)
     expect(env.schema).toBe('nirs4all.explanation.v1')
     expect(env.rows).toEqual({ count: 3, sample_indices: positions.map((p) => 100 + p), source: 'predicted_rows' })
     // explained-row i carries the values of source row sample_indices[i]

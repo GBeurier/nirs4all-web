@@ -2,7 +2,7 @@ import { dataset, rows } from 'nirs4all'
 import { expect, it } from 'vitest'
 import { loadSampleDataset, SAMPLES } from './samples'
 import { ioRetainedOf, mapAssembledToMaterialized, type AssembledFull } from './wasm-io'
-import { load_data_io_wasm } from '@/engine/nirs4all-core'
+import { load_data_io_wasm } from 'nirs4all'
 
 it.each(SAMPLES)('keeps $id in the order IO supplied and displays its target', async ({ id, task }) => {
   const ds = await loadSampleDataset(id)

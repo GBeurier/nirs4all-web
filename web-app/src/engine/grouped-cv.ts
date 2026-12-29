@@ -73,6 +73,26 @@ export function expandFoldRows(identity: PhysicalIdentity, handles: readonly str
   }
   return rows
 }
+export function foldLabel(ds: MaterializedDataset, index: number, id?: string) {
+  const fold = id === undefined ? ds.folds?.[index] : ds.folds?.find(f => (f.ownerId ?? 'fold' + f.foldId) === id)
+  return fold?.ownerId?.replace(/^fold(\d+)$/, 'Fold $1') ?? 'Fold ' + (fold?.foldId ?? index + 1)
+}
+
+// Resolve each supplied partition against the same identifiers used in the fit.
+// IO can give an explicit training subset. A manual fold only names validation rows.
+export function declaredFolds(ds: MaterializedDataset, ids: string[], train: number[]) {
+  if (!ds.folds?.length) return
+  const known = new Set(train.map(i => ds.sampleIds[i]))
+  return ds.folds.map(f => {
+    const fit = f.trainSampleIds && new Set(f.trainSampleIds)
+    const val = new Set(f.valSampleIds)
+    if ([...val, ...(fit ?? [])].some(id => !known.has(id))) throw new Error('A declared fold names an unknown or unlabelled training sample.')
+    const members = (include: (id: string) => boolean) => [...new Set(train.filter(i => include(ds.sampleIds[i])).map(i => ids[i]))]
+    return { fold_id: f.ownerId ?? 'fold' + f.foldId, train_sample_ids: members(id => fit ? fit.has(id) : !val.has(id)),
+      validation_sample_ids: members(id => val.has(id)) }
+  })
+}
+
 export function buildNativeFolds(dagml: DagMlMod, ds: MaterializedDataset, cv: NonNullable<PipelineDSL['cv']>, trainRows: number[]): FoldSet {
   validatePartitionGroups(ds)
   const relations = datasetRelations(ds)
@@ -89,6 +109,13 @@ export function buildNativeFolds(dagml: DagMlMod, ds: MaterializedDataset, cv: N
   const cohort = [...trainHandles, ...missingHandles]
   const firstRow = (handle: string) => identity.rowsOf.get(handle)![0]
   const missingJson = missingHandles.length ? JSON.stringify(missingHandles) : undefined
+  const supplied = declaredFolds(ds, identity.sampleHandle, trainRows)
+  if (supplied) {
+    const sample_groups = Object.fromEntries(trainHandles.map(id => [id, grouped ? relations[firstRow(id)].group_id ?? id : id]))
+    const set = { id: 'outer', folds: supplied, sample_ids: trainHandles, sample_groups, target_missing_sample_ids: missingHandles }
+    dagml.validate_fold_set_json(JSON.stringify(set))
+    return set
+  }
   const requested = cv.folds
   if (!Number.isInteger(requested) || requested < 2) throw new Error('Cross-validation requires at least two folds')
   if (grouped) {

@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import type { PlaygroundResult, PlaygroundRunRequest } from 'nirs4all-ui/playground'
 import { initSync as initDagMl } from './wasm/dagml/dag_ml_wasm.js'
 import { runOwnerPreview, type OwnerPreviewMessage } from './owner-preview'
-import { load_methods_wasm } from './nirs4all-core'
+import { load_methods_wasm } from 'nirs4all'
 import { MainEngine } from './main-engine'
 import { hasTarget, missingTargetCount, trainRowsOf } from './partition'
 import { PREVIEW_OPS } from '@/components/dataset/preview'
@@ -213,8 +213,9 @@ describe('DatasetView native owner preview contracts (conditions 2–5)', () => 
 
   it('uses dataset-declared folds before training', async () => {
     const ds = dataset()
-    ds.folds = [0, 1].map(foldId => ({ foldId, valSampleIds: ds.sampleIds.slice(foldId * 6, foldId * 6 + 6) }))
+    ds.folds = [8, 3].map((foldId, i) => ({ foldId, valSampleIds: ds.sampleIds.slice(i * 6, i * 6 + 6) }))
     const result = await runPreview(request(ds, { cv: { folds: 3, seed: 17, strategy: 'sample' } }))
+    expect(result.folds?.folds.map(f => f.label)).toEqual(['Fold 8', 'Fold 3'])
     expect(result.folds?.folds.map(f => f.test)).toEqual([[0, 1, 2, 3, 4, 5], [6, 7, 8, 9, 10, 11]])
   })
 
@@ -248,4 +249,13 @@ describe('DatasetView native owner preview contracts (conditions 2–5)', () => 
     for (let row = 0; row < ds.nSamples; row++) ds.X[row * ds.nFeatures] = NaN
     await expect(runPreview(request(ds, { projection: true }))).rejects.toThrow(/Every sample has a missing spectral value/)
   })
+})
+
+it('keeps unitless header numbers in the preview and builds folds', async () => {
+  const ds = { ...dataset(), axisUnit: 'unspecified' }
+  const view = await runPreview(request(ds, { operator: 'n4m:preprocessing.scatter.snv', projection: true, cv: { folds: 3, seed: 7 } }))
+  expect(view.wavelengths).toEqual(ds.axis)
+  expect(view.unit).toBe('unspecified')
+  expect(view.folds?.folds).toHaveLength(3)
+  expect(view.projection?.coordinates).toHaveLength(ds.nSamples)
 })

@@ -7,17 +7,17 @@ const route = vi.hoisted(() => ({
   close: vi.fn(),
   nativeImport: vi.fn(),
 }))
-vi.mock('@/engine/nirs4all-core', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@/engine/nirs4all-core')>(),
+vi.mock('nirs4all', async (importOriginal) => ({
+  ...await importOriginal<typeof import('nirs4all')>(),
+  load_model: route.nativeImport,
   open_n4a_container: async () => ({
     manifest_bytes: () => new TextEncoder().encode(JSON.stringify(route.manifest)),
     read_archive: route.read_archive,
     close: route.close,
   }),
 }))
-vi.mock('@/engine/archive-v2', () => ({ importArchiveV2Model: route.nativeImport }))
 
-const nativeFeature = 'native-methods-package@1'
+const nativeFeature = 'native-workflow@1'
 const prediction = { id: 'predict-external', owner: 'dag-ml', operation: 'predict-external', root_artifact: 'model', required_features: [nativeFeature] }
 const calibration = { ...prediction, id: 'calibrate-external', operation: 'calibrate-external' }
 const file = () => new File([new Uint8Array([1])], 'arbitrary-name.bin')
@@ -32,7 +32,7 @@ it('delegates a declared prediction operation to the native validator even witho
   const refusal = new Error('native validation sentinel; no model is fabricated by this routing test')
   route.nativeImport.mockRejectedValueOnce(refusal)
   await expect(parseN4aFile(file())).rejects.toBe(refusal)
-  expect(route.nativeImport).toHaveBeenCalledWith(new Uint8Array([1]), 'arbitrary-name.bin')
+  expect(route.nativeImport).toHaveBeenCalledWith(new Uint8Array([1]))
   expect(route.close).toHaveBeenCalledOnce()
 })
 
@@ -58,4 +58,10 @@ it('preserves the owner refusal for an unsupported selected prediction requireme
   await expect(parseN4aFile(file())).rejects.toBe(refusal)
   expect(route.nativeImport).toHaveBeenCalledOnce()
   expect(route.close).toHaveBeenCalledOnce()
+})
+
+it('identifies a prediction package from an earlier version before reading model state', async () => {
+  route.manifest.entrypoints = [{ ...prediction, required_features: ['native-methods-package@1'] }]
+  await expect(parseN4aFile(file())).rejects.toThrow(/earlier version/)
+  expect(route.read_archive).not.toHaveBeenCalled()
 })

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
 import { plsFit, plsPredict, type PlsModel } from '@/engine/algo/pls'
-import { inspect_methods_archive_v2_predictors, open_n4a_container, write_n4a_container } from '@/engine/nirs4all-core'
+import { load_model, open_n4a_container, write_n4a_container } from 'nirs4all'
 import type { FittedPipeline, RunResult, ScoreNode } from '@/engine/types'
 import { buildN4aBundle, deserializeTyped, exportN4aContainer, N4A_VERSION, parseN4a, parseN4aFile, serializeTyped, webHostManifest } from './n4a'
 
@@ -104,7 +104,7 @@ describe('.n4a host payload', () => {
   it('refuses the retired aggregate and lite format tags', () => {
     const run = tinyRun()
     for (const format of ['nirs4all-core/n4a', 'nirs4all-lite/n4a']) {
-      expect(() => parseN4a(serializeTyped({ ...buildN4aBundle(run), format }))).toThrow(/missing format tag/)
+      expect(() => parseN4a(serializeTyped({ ...buildN4aBundle(run), format }))).toThrow(/earlier version/)
     }
   })
 
@@ -173,9 +173,9 @@ describe('Core V1 host container', () => {
     expect(loaded.metrics).toEqual({ cv: run.cv?.metrics, refit: run.refit.metrics })
   })
 
-  it('stays readable but not executable by the Methods-only route, keeping Core\'s refusal', async () => {
+  it('stays readable but not executable by the native workflow route, keeping Core\'s refusal', async () => {
     const run = tinyRun()
-    await expect(inspect_methods_archive_v2_predictors(await exportN4aContainer(run, run.model))).rejects.toThrow()
+    await expect(load_model(await exportN4aContainer(run, run.model))).rejects.toThrow()
   })
 
   it('refuses a bare JSON file instead of reading it as a model', async () => {
@@ -215,9 +215,6 @@ describe('Core V1 host container', () => {
     await expect(write_n4a_container(manifest, [{ path: 'host/bundle.json', bytes: new TextEncoder().encode('{}') }]))
       .rejects.toThrow(/nirs4all 1\.10 or an earlier version wrote it/)
   })
-
-  // The native-methods-package route (open + replay of the genuine Core V1 Package2) is exercised
-  // on the accepted cohort scenario in engine/package2-cohort.test.ts.
 
   it.each([0, -1, Number.MAX_SAFE_INTEGER + 1, Number.NaN])(
     'refuses an empty or non-safe-integer file size %s before opening it',

@@ -8,7 +8,7 @@
 //
 // Loaded on demand; if the provider is unavailable the caller proceeds with the
 // in-memory matrices and records the degraded status in lineage (never silent).
-import { load_dag_ml_data_wasm } from './nirs4all-core'
+import { load_dag_ml_data_wasm } from 'nirs4all'
 import type { MaterializedDataset } from './types'
 import { datasetRelations, physicalIdentity, type PhysicalIdentity } from './relations'
 

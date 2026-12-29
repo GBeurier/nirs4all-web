@@ -6,7 +6,7 @@
 //    loads; with Sample_ID declared, a run is refused before fit: one physical sample cannot
 //    be both trained on and held out, and nothing is detached with a partition prefix.
 // 2. A separate consistent upload (one reference per physical sample, distinct val codes):
-//    undeclared, it runs the explicit positional row profile (host-row scores over scans, no
+//    undeclared, it runs the explicit positional row profile (Core scores over scans, no
 //    physical-sample count); declared, it runs at the physical-sample level (13 cal / 5 val
 //    samples scored by DAG-ML, none split across CV folds). Rows with a missing (NA) target
 //    are excluded and counted, and val is scored as test, in both runs.
@@ -100,9 +100,9 @@ async function runAndCheck(label, declared) {
     }
   })
   if (!declared) {
-    const row = (c) => c?.physicalKey === 'row' && c?.unit === 'observation' && c?.aggregation === 'host-rows' && c?.nPhysicalSamples === null
-    if (!row(check.cv) || !row(check.refit)) fail(`${label}: expected the explicit row profile (physicalKey row, unit observation, host-rows, no physical count), got ${JSON.stringify(check.cv)}`)
-    else console.log(`✓ ${label}: explicit positional row profile — host-row scores over scans, no physical-sample count claimed`)
+    const row = (c, n) => c?.nObservations === n && c?.physicalKey === 'row' && c?.unit === 'observation' && c?.aggregation === 'core' && c?.nPhysicalSamples === null
+    if (!row(check.cv, 39) || !row(check.refit, 10)) fail(`${label}: expected the explicit row profile (physicalKey row, unit observation, core, no physical count), got ${JSON.stringify(check.cv)}`)
+    else console.log(`✓ ${label}: explicit positional row profile — Core scores over scans, no physical-sample count claimed`)
     return
   }
   // a declared Sample_ID is one physical sample: no sample may appear in two CV folds

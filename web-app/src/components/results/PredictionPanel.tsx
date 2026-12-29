@@ -386,7 +386,7 @@ export function PredictionPanel({ model, sourceName, targetName, engine, onImpor
             {pred.nSamples} sample{pred.nSamples === 1 ? '' : 's'} predicted.
             {multiTarget && (
               <span className="ml-1 text-brand-teal">
-                Canonical Archive V2 replay: {predictionCols} targets ({targetNames.join(', ')}), no fallback.
+                Core predicted {predictionCols} targets ({targetNames.join(', ')}).
               </span>
             )}
             {ySource === 'auto' && (

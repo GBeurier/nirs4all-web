@@ -83,9 +83,10 @@ try {
         await page.waitForFunction(() => window.__n4aLastRun || /Run refused|could not fit|n4m error/i.test(document.body.innerText), null, { timeout })
         if (EXPECTED_REFUSALS[sample]?.has(name)) {
           const body = await page.locator('body').innerText()
-          assert(/could not fit/i.test(body) && /n4m error/i.test(body), `${name} must refuse natively on ${sample}`)
+          const refusal = name === 'PLS Cox' ? /PLS[-_ ]Cox.*time, event/i : name === 'O2PLS' ? /O2PLS.*needs at least 4 targets/i : /n4m error/i
+          assert(!await page.evaluate(() => window.__n4aLastRun) && refusal.test(body), `${name} must refuse natively on ${sample}`)
           report.push({ sample, name, status: 'refused', milliseconds: Date.now() - start })
-          console.log(`✓ ${sample}: ${name} — refused natively (${body.match(/n4m error[^\n.]*/)?.[0]})`)
+          console.log(`✓ ${sample}: ${name} — refused natively (${body.match(refusal)?.[0]})`)
           continue
         }
         const result = await page.evaluate(() => {

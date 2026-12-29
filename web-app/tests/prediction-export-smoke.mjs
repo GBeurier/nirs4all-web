@@ -1,4 +1,4 @@
-// Predict exports all rows locally, preserving class labels and Archive V2 identities.
+// Predict exports all rows locally, preserving class labels and native workflow sample IDs.
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -73,19 +73,14 @@ try {
     await page.close()
   }
 
-  // The checked-in accepted Core V1 Package2 (SNV + Savitzky-Golay + PLS, width 7).
-  // NIRS4ALL_WEB_OWNER_FIXTURES may override the directory holding shared-model.n4a,
-  // independent.json (.x 12x7) and shared-prediction.json (.point_prediction.values). The previous physical
-  // Archive V2 fixtures are historical and intentionally refused, so they are not used here.
-  const fixtures = process.env.NIRS4ALL_WEB_OWNER_FIXTURES
-    ?? fileURLToPath(new URL('./fixtures/core-v1-package2/', import.meta.url))
+  // The twelve independent spectra and hand-computed outputs use the current workflow writer.
+  const fixtures = process.env.NIRS4ALL_WEB_OWNER_FIXTURES ?? fileURLToPath(new URL('./fixtures/', import.meta.url))
   {
-    const model = await readFile(join(fixtures, 'shared-model.n4a'))
-    const rows = JSON.parse(await readFile(join(fixtures, 'independent.json'), 'utf8')).x
-    const expected = JSON.parse(await readFile(join(fixtures, 'shared-prediction.json'), 'utf8')).point_prediction.values.map((row) => row[0])
+    const model = await readFile(join(fixtures, 'core-model.n4a'))
+    const { x: rows, expected } = JSON.parse(await readFile(join(fixtures, 'core-example.json'), 'utf8'))
     const modelFile = (name) => ({ name, mimeType: 'application/octet-stream', buffer: model })
     const page = await open()
-    await page.locator('input[type=file][accept*=".n4a"]').first().setInputFiles(modelFile('shared-model.n4a'))
+    await page.locator('input[type=file][accept*=".n4a"]').first().setInputFiles(modelFile('core-model.n4a'))
     await page.getByText('Predict on new spectra', { exact: true }).waitFor()
     const exportButton = page.getByRole('button', { name: 'Export predictions', exact: true })
     assert.equal(await exportButton.isDisabled(), true)
@@ -95,7 +90,7 @@ try {
     assert.equal(csv.lines.length, rows.length + 1)
     assert.deepEqual(csv.lines.slice(1).map((line) => line.split(',')[0]), rows.map((_, i) => `sample.${i}`))
     csv.lines.slice(1).forEach((line, i) => assert.ok(Math.abs(Number(line.split(',')[1]) - expected[i]) < 1e-10))
-    console.log('✓ Package2 export preserves sample IDs, target header and the recorded owner values (< 1e-10)')
+    console.log('✓ Native workflow export preserves sample IDs, target header and the recorded owner values (< 1e-10)')
 
     // Selecting another model immediately invalidates completed and pending predictions.
     await page.locator('input[type=file][accept*=".n4a"]').first().setInputFiles(modelFile('second-model.n4a'))

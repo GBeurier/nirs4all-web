@@ -7,7 +7,7 @@
 // numerics never live here; this only marshals X/y and rewrites partitions.
 import { nodeByType } from '@/catalog/nodes'
 import { splitRows } from './methods/n4m'
-import { load_methods_wasm } from './nirs4all-core'
+import { load_methods_wasm } from 'nirs4all'
 import { hasTarget } from './partition'
 import type { MaterializedDataset, PipelineStep, Partition } from './types'
 

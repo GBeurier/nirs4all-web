@@ -1,8 +1,9 @@
-import { load_methods_wasm } from './nirs4all-core'
+import { load_methods_wasm } from 'nirs4all'
 import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { MainEngine } from './main-engine'
 import { DagMlEngine } from './dagml-engine'
-import { modelsForTask, nodeByType } from '@/catalog/nodes'
+import { defaultParams, modelsForTask, nodeByType } from '@/catalog/nodes'
 import { loadSampleDataset } from '@/data/samples'
 import type { MaterializedDataset } from './types'
 import { initSync as initDagMl } from './wasm/dagml/dag_ml_wasm.js'
@@ -17,10 +18,19 @@ beforeAll(() => {
   initDatasets({ module: readFileSync(new URL('./wasm/datasets/nirs4all_datasets_wasm_bg.wasm', import.meta.url)) })
 })
 
+it('preserves the unscaled Canonical prediction on Corn with the editor defaults', async () => {
+  const ds = await loadSampleDataset('corn')
+  const type = 'n4m:models.pls.pls_canonical'
+  const params = defaultParams(type)
+  expect(params).toMatchObject({ n_components: 1, scale_x: false, scale_y: false })
+  const run = await new MainEngine().run(ds, { name: 'Canonical', steps: [], cv: { folds: 3, seed: 7 }, model: { id: 'm', type, params } })
+  expect(run.refit.predictions[0].predicted).toBeCloseTo(8.19065990517033, 10)
+})
+
 it('uses PLS-SVD scores before regression and replays the saved transform', async () => {
   const ds = await loadSampleDataset('corn')
-  const engine = new DagMlEngine({ profile: 'strict-wasm' })
-  const step = { id: 'svd', type: 'PLSSVD', params: { n_components: 1 } }
+  const engine = new MainEngine({ profile: 'strict-wasm' })
+  const step = { id: 'svd', type: 'n4m:models.pls.pls_svd', params: { n_components: 1 } }
   expect(nodeByType(step.type)?.category).toBe('preprocessing')
   expect(modelsForTask('regression')).not.toContain(nodeByType(step.type))
   const result = await engine.run(ds, {
@@ -35,13 +45,6 @@ it('uses PLS-SVD scores before regression and replays the saved transform', asyn
   for (const row of result.refit.predictions) {
     expect(replay.values[ds.sampleIds.indexOf(row.sampleId)]).toBe(row.predicted)
   }
-})
-
-it('refuses a saved recipe with PLS-SVD in the model slot', async () => {
-  const ds = await loadSampleDataset('corn')
-  await expect(new DagMlEngine({ profile: 'strict-wasm' }).run(ds, {
-    name: 'old PLS-SVD', steps: [], model: { id: 'model', type: 'PLSSVD', params: { n_components: 10 } },
-  })).rejects.toThrow(/PLS-SVD.*regression after it/)
 })
 
 describe('model-only classification through the real WASM scheduler', () => {
@@ -65,6 +68,7 @@ describe('model-only classification through the real WASM scheduler', () => {
       axis: [1, 2, 3, 4],
       axisUnit: 'index',
     }
+    if (nClasses === 2) ds.folds = [8, 3].map((foldId, i) => ({ foldId, valSampleIds: ds.sampleIds.slice(i * 12, i * 12 + 12) }))
     const result = await new DagMlEngine({ profile: 'strict-wasm' }).run(ds, {
       name: 'Ridge classification', steps: [],
       model: { id: 'model', type: 'n4m:models.regularized.ridge', params: { alpha: 1 } },
@@ -73,7 +77,8 @@ describe('model-only classification through the real WASM scheduler', () => {
     expect(result.cv?.predictions).toHaveLength(nSamples)
     expect(new Set(result.cv?.predictions.map((row) => row.sampleId)).size).toBe(nSamples)
     expect(result.cv?.metrics.accuracy).toBe(1)
-    expect(result.folds).toHaveLength(3)
+    if (ds.folds) expect(result.folds.map(f => f.name)).toEqual(['Fold 8', 'Fold 3'])
+    else expect(result.folds).toHaveLength(3)
     expect(result.model.classes).toEqual(Array.from({ length: nClasses }, (_, i) => `class-${i}`))
     expect(result.lineage).toMatchObject({ executed: true, dataProvider: { status: 'materialized' } })
     expect(result.diagnostics ?? []).toEqual([])

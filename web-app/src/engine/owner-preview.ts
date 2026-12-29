@@ -1,14 +1,13 @@
 import { nodeByType } from '@/catalog/nodes'
-import { chart, operator, type Fold } from 'nirs4all'
+import { chart, load_dag_ml_wasm, load_methods_wasm, operator, run, type Fold, type RowTable } from 'nirs4all'
 import { keepRows } from '@/data/targets'
-import { load_dag_ml_wasm, load_methods_wasm } from './nirs4all-core'
-import { cvInput, usesCoreCV } from './core-recipe'
-import { buildNativeFolds, expandFoldRows } from './grouped-cv'
+import { recipeInput, usesCoreRun } from './core-recipe'
+import { buildNativeFolds, expandFoldRows, foldLabel } from './grouped-cv'
 import { physicalIdentity } from './relations'
 import { trainRowsOf } from './partition'
 import type { OwnerPreviewOptions } from './preview-options'
 import type { PlaygroundResult, PlaygroundRunRequest, StepOutcome } from 'nirs4all-ui/playground'
-import type { Matrix, NativeEstimator, ParamValue, Transformer } from './wasm/methods/index.js'
+import type { Matrix, ParamValue } from './wasm/methods/index.js'
 import type { MaterializedDataset } from './types'
 
 export interface OwnerPreviewMessage {
@@ -20,7 +19,7 @@ export interface OwnerPreviewMessage {
   options?: OwnerPreviewOptions
 }
 
-/** Exploration only: native transformers and centred PCA, never run()/score. */
+/** Exploration only. No estimator is fitted or scored. */
 export async function runOwnerPreview(msg: OwnerPreviewMessage, signal: AbortSignal): Promise<PlaygroundResult> {
   const { ds, request } = msg
   if (msg.id !== request.id || msg.datasetKey !== request.datasetId) throw new Error('Preview dataset/request mismatch.')
@@ -54,15 +53,10 @@ export async function runOwnerPreview(msg: OwnerPreviewMessage, signal: AbortSig
   if (omitted) warnings.push(`${omitted} sample${omitted === 1 ? '' : 's'} left out: missing values. This preview (preprocessing, PCA and folds) is computed on the ${rows.length} of ${ds.nSamples} samples with complete spectra; the dataset is unchanged.`)
   // fit rows as output rows of the preview (the training cohort restricted to complete spectra)
   const fitRows = trainFit ? trainRowsOf(ds).flatMap((row) => outputRow.get(row) ?? []) : null
-  const fitMatrix = (matrix: Matrix): Matrix => {
-    if (!fitRows) return matrix
-    if (!fitRows.length) throw new Error(`Preprocessing preview needs rows of the training cohort with a value for “${ds.targetName}” and complete spectra; there are none. Choose another target to show, or view the raw spectra.`)
-    const data = new Float64Array(fitRows.length * matrix.cols)
-    fitRows.forEach((row, i) => data.set(matrix.data.subarray(row * matrix.cols, (row + 1) * matrix.cols), i * matrix.cols))
-    return { data, rows: fitRows.length, cols: matrix.cols }
-  }
-  for (const step of request.steps) {
-    if (!step.enabled) continue
+  const enabled = request.steps.filter(step => step.enabled)
+  const recipe: { methodId: string; params: Record<string, ParamValue> }[] = []
+  let needsAxis = false
+  for (const step of enabled) {
     signal.throwIfAborted()
     const node = nodeByType(step.operatorId)
     if (!step.operatorId.startsWith('n4m:') || node?.category !== 'preprocessing'
@@ -79,20 +73,34 @@ export async function runOwnerPreview(msg: OwnerPreviewMessage, signal: AbortSig
       }
       params[name] = value
     }
-    const estimator = new (methods.methodClass(node.native.methodId))() as NativeEstimator & Transformer
-    try {
-      estimator.params = params
-      estimator.fit(fitMatrix(X), undefined, node.native.inputs.axis !== 'none' ? { axis: ds.axis } : {})
-      const transformed = estimator.transform(X)
-      // No invented axis for a changed feature basis/width.
-      if (transformed.rows !== X.rows || transformed.cols !== ds.nFeatures) {
-        throw new Error(`Preview operator ${step.operatorId} changes the row/axis shape; unavailable in Web.`)
+    needsAxis ||= node.native.inputs.axis !== 'none'
+    recipe.push({ methodId: node.native.methodId, params })
+  }
+  if (recipe.length) {
+    if (fitRows && !fitRows.length) throw new Error(`Preprocessing preview needs rows of the training cohort with a value for “${ds.targetName}” and complete spectra; there are none. Choose another target to show, or view the raw spectra.`)
+    if ((!fitRows || fitRows.length === raw.rows) && !needsAxis) {
+      // A transformer-only native recipe with no targets returns one block in input order.
+      const transforms = recipe.map(({ methodId, params }) => ({ method_id: methodId, role: 'transformer', params }))
+      const ids = rows.map(row => 's' + row)
+      const result = await run({ steps: transforms, candidates: [{}] }, { X: raw, sample_ids: ids }, { save_artifacts: false })
+      const block = result.blocks?.[0] as RowTable | undefined
+      if (!block || block.values.length !== rows.length || block.values.some((row, i) => row.length !== raw.cols || block.sample_ids[i] !== ids[i])) {
+        throw new Error('Preprocessing changed the row or axis layout of the preview.')
       }
-      X = transformed
-      steps.push({ stepId: step.id, status: 'ok', shape: [X.rows, X.cols], message: `Native Methods transform. ${fitMessage} Exploration only.` })
-    } finally {
-      estimator.dispose()
+      X = { ...raw, data: Float64Array.from(block.values.flat()) }
+    } else {
+      // Core returns only fitted rows and has no separate axis argument for unitless coordinates.
+      const pipeline = methods.RolePipeline.fromSteps(recipe)
+      try {
+        pipeline.fit(fitRows ? takeRows(fitRows.map(i => rows[i])) : raw, undefined, needsAxis ? { axis: ds.axis } : {})
+        signal.throwIfAborted()
+        X = pipeline.transform(raw)
+        if (X.rows !== raw.rows || X.cols !== raw.cols) throw new Error('Preprocessing changed the row or axis layout of the preview.')
+      } finally {
+        pipeline.dispose()
+      }
     }
+    for (const step of enabled) steps.push({ stepId: step.id, status: 'ok', shape: [X.rows, X.cols], message: `Native Methods transform. ${fitMessage} Exploration only.` })
   }
   // output rows of the preview, each mapped to its dataset row by `rows`
   const outputs = Array.from({ length: X.rows }, (_, index) => index)
@@ -117,32 +125,32 @@ export async function runOwnerPreview(msg: OwnerPreviewMessage, signal: AbortSig
       const cv = msg.options.folds
       const input = omitted ? keepRows(ds, ds.sampleIds.map((_, i) => outputRow.has(i))) : ds
       const dsl = msg.options.pipeline
-      const special = dsl?.model && !usesCoreCV(input, { ...dsl, cv })
+      const special = dsl?.model && !usesCoreRun(input, { ...dsl, cv })
       let folds
       if (special) {
         const identity = physicalIdentity(input)
         const native = buildNativeFolds(await load_dag_ml_wasm(), input, cv, trainRowsOf(input))
         folds = native.folds.map((fold, index) => ({
-          label: `Fold ${index + 1}`,
+          label: foldLabel(input, index),
           train: expandFoldRows(identity, fold.train_sample_ids, 'train', input),
           test: expandFoldRows(identity, fold.validation_sample_ids, 'validation', input),
         }))
       } else {
-        const { data, split, identity } = await cvInput(input, cv)
+        const { data, split, identity, positions: original } = await recipeInput(input, { name: 'Preview', steps: [], ...dsl, cv })
         // The chart validates a complete recipe, but never fits the estimator.
         const model = operator(input.taskType === 'regression' ? 'n4m:models.regularized.ridge' : 'n4m:models.classification.pls_lda')
         const first = dsl?.split ? [{ split: dsl.split.type, params: dsl.split.params }] : []
         const view = await chart('folds', { dataset: data, pipeline: [...first, ...split, { model }], random_state: cv.seed })
-        const positions = new Map(identity.observationHandle.map((id, row) => [id, row]))
+        const positions = new Map(identity.observationHandle.map((id, row) => [id, original[row]]))
         folds = view.folds.map((fold: Fold, index: number) => ({
-          label: `Fold ${index + 1}`,
+          label: foldLabel(input, index),
           train: fold.train_sample_ids.map(id => positions.get(id)!),
           test: fold.validation_sample_ids.map(id => positions.get(id)!),
         }))
       }
       signal.throwIfAborted()
       result.folds = { splitter: 'DAG-ML native CV (physical samples and declared groups)', kind: 'cv', folds }
-      warnings.push(!special && ds.folds?.length ? 'Preview uses the dataset-declared folds.' :
+      warnings.push(ds.folds?.length ? 'Preview uses the dataset-declared folds.' :
         `Preview folds are generated by DAG-ML on the run's labelled training cohort, physical samples and declared groups. ${cv.folds} folds, seed ${cv.seed}, strategy ${cv.strategy ?? 'auto'}. Rows outside that cohort are not in CV. They match a run only with the same CV configuration.`)
     } catch (error) {
       signal.throwIfAborted()

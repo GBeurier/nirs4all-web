@@ -10,14 +10,14 @@ import { nativePlanForVariant } from './native-plan'
 // degrades exist only in the explicit transitional profile; strict-wasm fails closed.
 import { loadLibn4mBackend } from './backends'
 import { isMlJsModelType, loadMlJsBackend } from './mljs-backend'
-import { create_dag_ml_model_manifest, create_dag_ml_node_result } from './nirs4all-core'
+import { create_dag_ml_model_manifest, create_dag_ml_node_result } from 'nirs4all'
 import { activeOrGenerator, compileWithDagMl, dagMlAvailable, dagMlRtSmokeForcedFailure, expandGeneratorVariants, hasUnsupportedGenerator, loadDagMl, toCompatDsl, type DagMlMod } from './dagml'
 import { materializeViaProvider } from './dagml-data'
 import {
   compositeModelPlan, OWNER, PHYSICAL_CLASSIFICATION_REFUSAL, PHYSICAL_SAMPLE_POLICY, physicalShapePlan, predictionResult, refitWithDagMl, replayWithDagMl,
   requireObservationScoringRuntime, sameJson, validateCarrierBinding, type NativeRefitState, type PhysicalSampleScore, type RegressionReport, type SampleBlock,
 } from './dagml-refit'
-import { buildNativeFolds, expandFoldRows, handlesOf, nonAugmentedScoreRows, validatePartitionGroups } from './grouped-cv'
+import { buildNativeFolds, expandFoldRows, foldLabel, handlesOf, nonAugmentedScoreRows, validatePartitionGroups } from './grouped-cv'
 import { physicalIdentity, type PhysicalIdentity } from './relations'
 import { applySplit, isSplitType } from './split'
 import type { Fold } from './kfold'
@@ -317,7 +317,6 @@ export class DagMlEngine implements Omit<Engine, 'explain' | 'explainBatch' | 'i
     // Original ds.sampleIds stay for the UI and exports.
     const dagId = (row: number) => identity.sampleHandle[row]
     const rowOfDagId = (id: string) => identity.rowsOf.get(id)?.[0] ?? -1
-    const nSplits = Math.max(2, Math.min(cv.folds, trainUniverse.length))
     const foldSet = buildNativeFolds(dagml, ds, cv, trainUniverse)
     const folds = foldSet.folds
     const toIdx = (ids: string[]) => ids.map(rowOfDagId).filter((v) => Number.isInteger(v) && v >= 0)
@@ -410,7 +409,7 @@ export class DagMlEngine implements Omit<Engine, 'explain' | 'explainBatch' | 'i
     // per variant_id → per-fold accumulated OOF rows
     const foldRowsByVariant = new Map<string, PredRow[][]>(variants.map((v) => [v.variant_id, folds.map(() => [] as PredRow[])]))
 
-    onP?.({ phase: 'fit_cv', pct: 10, message: `building ${nSplits}-fold CV over ${trainUniverse.length} samples` })
+    onP?.({ phase: 'fit_cv', pct: 10, message: `building ${folds.length}-fold CV over ${trainUniverse.length} samples` })
     const scoreMetric: RunResult['scoreMetric'] = task === 'regression' ? 'rmse' : 'accuracy'
 
     let foldsDone = 0
@@ -615,7 +614,7 @@ export class DagMlEngine implements Omit<Engine, 'explain' | 'explainBatch' | 'i
     }
     const winner = evaluated[winnerIdx]
     const cvNode = winner.cvNode
-    const foldScoreNodes = winner.foldRows.map((rows, i) => scoreNode(`fold-${i + 1}`, `Fold ${i + 1}`, 'fold', rows, task, classNames, p1Context(rows.length)))
+    const foldScoreNodes = winner.foldRows.map((rows, i) => scoreNode(`fold-${i + 1}`, foldLabel(ds, i), 'fold', rows, task, classNames, p1Context(rows.length)))
 
     // --- REFIT the SELECTED variant on full-train, score on test (or train), via
     // libn4m. dag-ml's variant scheduler has no per-variant REFIT pin, so the host
@@ -861,7 +860,7 @@ export class DagMlEngine implements Omit<Engine, 'explain' | 'explainBatch' | 'i
     }
     const winner = evaluated[winnerIdx]
     const cvNode = nodeOf('cv', 'CV Scores', 'cv', winner.cv, physicalRows(winner.blocks), scans(winner.raw))
-    const foldScoreNodes = foldSet.folds.map((fold, i) => nodeOf(`fold-${i + 1}`, `Fold ${i + 1}`, 'fold', winner.folds[i], physicalRows(winner.blocks.filter((block) => block.fold_id === fold.fold_id)), scans(winner.raw.filter((block) => block.fold_id === fold.fold_id))))
+    const foldScoreNodes = foldSet.folds.map((fold, i) => nodeOf(`fold-${i + 1}`, foldLabel(ds, i), 'fold', winner.folds[i], physicalRows(winner.blocks.filter((block) => block.fold_id === fold.fold_id)), scans(winner.raw.filter((block) => block.fold_id === fold.fold_id))))
 
     onP?.({ phase: 'refit', pct: 86, message: `final fit on ${trainIdx.length} scans${testIdx.length ? ` · test ${testIdx.length}` : ''}` })
     const { fitted, packageFingerprint, refitScores, physicalScore } = await refitWithDagMl(ds, winner.vDsl, backend, trainIdx, scoreIdx, signal)
