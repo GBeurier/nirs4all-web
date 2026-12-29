@@ -92,7 +92,7 @@ describe('Core page recipes', () => {
     expect(run.refit.metrics.rmse).toBe((await engine.run(rows, base)).refit.metrics.rmse)
   })
 
-  it.each([false, true])('joins class probabilities by sample with unequal counts=%s', async unequal => {
+  it.each([false, true])('gives a sample the vote of its scans with unequal counts=%s', async unequal => {
     const yRaw = Float64Array.from(indices, i => i % 4 < 2 ? 2 : 10)
     const ds: MaterializedDataset = { ...rows, yRaw, classes: Array.from(yRaw, String),
       y: Float64Array.from(yRaw, v => v === 10 ? 0 : 1), taskType: 'binary',
@@ -100,17 +100,17 @@ describe('Core page recipes', () => {
     const run = await engine.run(ds, { ...base, model: step('n4m:models.classification.pls_logistic', { n_components: 1 }) })
     const samples = run.cv!.predictions
     expect(samples).toHaveLength(unequal ? 11 : 10)
-    // Equal scans vote, and a vote has no probabilities. The mean of the scans can name another class.
-    expect(samples.every(p => p.probabilities?.length === (unequal ? 2 : undefined))).toBe(true)
+    // A vote has no probabilities. The mean of the scans can name another class.
+    expect(samples.every(p => p.probabilities === undefined)).toBe(true)
     expect(run.cv!.metrics.accuracy).toBe(samples.filter(p => p.actualLabel === p.predictedLabel).length / samples.length)
     const heldout = run.rawObservationPredictions!.heldout
     const replay = await engine.predict(run.model, rows.X.slice(60), 4, 3)
     expect(heldout.labels).toEqual(replay.labels)
     expect(heldout.probabilities).toEqual(replay.probabilities)
-    if (unequal) for (const [i, sample] of run.refit.predictions.entries()) {
-      for (const [j, probability] of sample.probabilities!.entries()) {
-        expect(probability).toBeCloseTo((replay.probabilities![2*i][j] + replay.probabilities![2*i+1][j]) / 2, 12)
-      }
+    for (const [i, sample] of run.refit.predictions.entries()) {
+      expect(sample.probabilities).toBeUndefined()
+      const [first, second] = [replay.labels![2*i], replay.labels![2*i+1]]
+      if (first === second) expect(sample.predictedLabel).toBe(first)
     }
   })
 

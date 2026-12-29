@@ -98,7 +98,7 @@ export async function runCore(ds: MaterializedDataset, dsl: PipelineDSL, opts: R
   const selected = outcome.selected_variant_id
   const output = outcome.outputs[0].binding.node_id
   const query: Answer[] = await results(fit, 'query', aggregate
-    ? { by_repetition: key, repetition_method: 'mean' } : {})
+    ? { by_repetition: key } : {})
   const joined = (r: Answer): Answer => {
     const row = query.find(a => a.model_id === r.model_id && a.variant_id === r.variant_id
       && a.partition === r.partition && a.fold_id === r.fold_id + '_agg')
