@@ -50,6 +50,9 @@ export function validatePartitionGroups(ds: MaterializedDataset): void {
     partitions.set(group, ds.partitions[i])
   }
 }
+/** The user asked for folds of samples although the dataset declares groups. */
+export const ungroupedWarning = (groups: number) => `The validation unit is Samples: the ${groups} declared groups are not used, and one group can be in both the training and the validation part of a fold. For a new group, the validation scores are too good.`
+
 /** Augmentations are training observations, never independent scoring rows. */
 export function nonAugmentedScoreRows(ds: MaterializedDataset, selected: number[]): number[] {
   const rows = selected.filter((i) => !ds.augmented?.[i])

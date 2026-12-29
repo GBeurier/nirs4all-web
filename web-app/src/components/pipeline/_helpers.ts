@@ -107,7 +107,10 @@ function checkSweep(value: unknown, path: string) {
     if ((s.type !== 'or' || s[key] !== undefined) && !Number.isFinite(s[key])) invalid(path + '.' + key, 'must be a number')
   }
   if (s.step !== undefined && (!Number.isFinite(s.step) || s.step === 0)) invalid(path + '.step', 'must be a nonzero number')
-  if (s.count !== undefined) positiveInteger(s.count, path + '.count')
+  if (s.count !== undefined) {
+    if (s.type !== 'log_range') invalid(path + '.count', `does not apply to the type "${s.type}"`)
+    positiveInteger(s.count, path + '.count')
+  }
   if (s.type === 'or' || s.choices !== undefined) {
     const choices = list(s.choices, path + '.choices')
     if (!choices.length || choices.some(v => !['number', 'boolean', 'string'].includes(typeof v))) {
@@ -205,7 +208,12 @@ function checkPipeline(value: unknown): asserts value is PipelineDSL {
   const dsl = record(value, 'pipeline', ['name', 'steps', 'model', 'split', 'containers', 'cv', 'generation', 'finetune_params'])
   list(dsl.steps, 'steps').forEach((step, i) => checkStep(step, `steps[${i}]`, MAIN_CHAIN_CATEGORIES))
   if (dsl.model !== undefined) checkStep(dsl.model, 'model', ['model'])
-  if (dsl.split !== undefined) checkStep(dsl.split, 'split', ['split'])
+  if (dsl.split !== undefined) {
+    checkStep(dsl.split, 'split', ['split'])
+    for (const key of ['sweeps', 'variants', 'finetune_params']) {
+      if (Object.hasOwn(dsl.split as object, key)) invalid('split.' + key, 'is not available: one run has one split')
+    }
+  }
   if (dsl.containers !== undefined) list(dsl.containers, 'containers').forEach((c, i) => checkContainer(c, `containers[${i}]`))
   if (dsl.finetune_params !== undefined) record(dsl.finetune_params, 'finetune_params')
   if (dsl.cv !== undefined) {

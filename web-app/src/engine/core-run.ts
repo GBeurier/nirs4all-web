@@ -1,7 +1,7 @@
 import { load_model, native_json, predict, results, run, type Answer } from 'nirs4all'
 import { summarizeAomFit } from './aomSelection'
 import dataPackage from './wasm/dagml-data/package.json'
-import { foldLabel } from './grouped-cv'
+import { foldLabel, ungroupedWarning } from './grouped-cv'
 import { expandedPipeline, expandRunRecipe, hasSearch, recipeInput, jsModels, retainedSteps, variantLimit } from './core-recipe'
 import { checkInputColumns, datasetFeatureIdentity } from './feature-identity'
 import { missingTargetCount, missingTargetMessage } from './partition'
@@ -97,7 +97,7 @@ export async function runCore(ds: MaterializedDataset, dsl: PipelineDSL, opts: R
   const outcome = fit.outcome
   const selected = outcome.selected_variant_id
   const output = outcome.outputs[0].binding.node_id
-  const query: Answer[] = await results(fit, 'query', identity.repeated && (ds.taskType !== 'regression' || input.fromFile)
+  const query: Answer[] = await results(fit, 'query', aggregate
     ? { by_repetition: key, repetition_method: 'mean' } : {})
   const joined = (r: Answer): Answer => {
     const row = query.find(a => a.model_id === r.model_id && a.variant_id === r.variant_id
@@ -121,10 +121,8 @@ export async function runCore(ds: MaterializedDataset, dsl: PipelineDSL, opts: R
   const node = (scan: Answer, id: string, name: string, kind: ScoreNode['kind']): ScoreNode => {
     const r = aggregate ? joined(scan) : scan
     const units = r.independent_units
-    const proba = classes && identity.repeated ? joined(scan) : r
     if (identity.repeated && !aggregate && !units) throw new Error('Core did not score the declared physical samples.')
     const keys: string[] = units ? units.predictions.unit_ids.map((u: Answer) => u.id) : r.sample_ids
-    const probabilityRows = classes && units ? new Map<string, number>(proba.sample_ids.map((id: string, j: number) => [id, j])) : null
     const predictions: PredRow[] = []
     const confusion = classes && { labels: classes, matrix: classes.map(() => classes.map(() => 0)) }
     keys.forEach((key, j) => {
@@ -142,7 +140,8 @@ export async function runCore(ds: MaterializedDataset, dsl: PipelineDSL, opts: R
         confusion.matrix[actual][predicted]++
         // Class positions index the confusion matrix. They have no numeric distance.
         predictions.push({ sampleId, observationId, sourceIndex: input.positions[i], actual, predicted, actualLabel, predictedLabel, residual: NaN,
-          probabilities: probabilities(proba.y_proba?.[probabilityRows ? probabilityRows.get(key)! : j], proba.class_names, classes) })
+          // The scans of a unit vote. The mean of their probabilities can name another class.
+          probabilities: units ? undefined : probabilities(r.y_proba?.[j], r.class_names, classes) })
       } else predictions.push({ sampleId, observationId, sourceIndex: input.positions[i], actual: truth, predicted: value, residual: value - truth })
     })
     return {
@@ -183,10 +182,10 @@ export async function runCore(ds: MaterializedDataset, dsl: PipelineDSL, opts: R
   const pkg = fit.toJSON().package
   const binding = outcome.data_identities[0]
   const warnings = [...(fit.run?.warnings ?? []), ...(fit.run?.notices ?? [])]
-  if (input.fromFile && identity.repeated) warnings.push(`IO identified "${ds.repetition}" as the sample of each scan. The folds keep each sample together and the scores count it once.`)
+  if (ds.fileInput && identity.repeated) warnings.push(`IO identified "${ds.repetition}" as the sample of each scan. The folds keep each sample together and the scores count it once.`)
   if (input.replaced) warnings.push(`The split step replaces the test rows of the dataset: its ${input.replaced} test rows join the training rows before the split.`)
-  if (input.cut) warnings.push(`The validation unit is Samples: the ${input.cut} declared groups are not used, and one group can be in both the training and the validation part of a fold. For a new group, the validation scores are too good.`)
-  if (input.countScans) warnings.push('Scan counts differ. Fitting and ranking count every scan. The displayed scores count each sample once.')
+  if (input.cut) warnings.push(ungroupedWarning(input.cut))
+  if (aggregate) warnings.push('Scan counts differ. Fitting and ranking count every scan. The displayed scores count each sample once.')
   const choices: Answer[] = fitted.model?.type.startsWith('n4m:aom_pop.') ? await results(fit, 'choices') : []
   const choice = choices.find(c => c.node_id === output && c.variant_id === selected)
   const aomSelection = choice && summarizeAomFit(choice.method_id, choice.entries)

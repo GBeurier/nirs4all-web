@@ -176,7 +176,7 @@ export interface ParamSweep {
   from?: number;
   to?: number;
   step?: number;
-  /** log_range value count (also caps range) */
+  /** log_range value count */
   count?: number;
   /** or: explicit discrete values */
   choices?: (string | number | boolean)[];

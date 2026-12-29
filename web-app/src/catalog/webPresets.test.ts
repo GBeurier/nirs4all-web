@@ -49,6 +49,18 @@ it('gives every preset model the values written in the recipe', () => {
   ])
 })
 
+it('searches parameters that the browser model has', () => {
+  for (const { id, model, pipeline } of WEB_PRESETS) {
+    if (model.startsWith('RidgeClassifier')) {
+      expect(pipeline.model!.finetune_params).toBeUndefined()
+      expect(pipeline.model!.sweeps).toEqual({ alpha: { type: 'log_range', from: 1e-5, to: 1e4, count: 4 } })
+    }
+    const names = nodeByType(pipeline.model!.type)!.params.map((param) => param.name)
+    const searched = Object.keys((pipeline.model!.finetune_params?.model_params ?? {}) as object)
+    expect(names, id).toEqual(expect.arrayContaining(searched))
+  }
+})
+
 it('keeps the written parameters of every preprocessing alternative', () => {
   for (const { presetId, task, pipeline } of WEB_PRESETS) {
     if (nodeByType(pipeline.model!.type)!.autonomous) continue

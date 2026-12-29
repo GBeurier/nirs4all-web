@@ -42,7 +42,7 @@ interface WorkspaceEnvelope {
   schema_version: typeof WEB_WORKSPACE.version
   pipeline: PipelineDSL
   editor: WorkspaceEditor
-  files?: { name: string; retained: IoRetained & { record: string }; targetName: string; repetition?: string; targets?: Pick<NonNullable<MaterializedDataset['targets']>[number], 'name' | 'taskType'>[] }
+  files?: { name: string; retained: IoRetained & { record: string }; targetName: string; repetition?: string; partitions: MaterializedDataset['partitions']; targets?: Pick<NonNullable<MaterializedDataset['targets']>[number], 'name' | 'taskType'>[] }
   dataset?: { view: MaterializedDataset; name: string; retained?: IoRetained }
   modelArchive?: Uint8Array
 }
@@ -108,7 +108,7 @@ function validateEnvelope(value: unknown): asserts value is WorkspaceEnvelope {
   if (value.files !== undefined) {
     const f = value.files
     if (value.dataset || !object(f) || typeof f.name !== 'string' || typeof f.targetName !== 'string'
-      || (f.repetition !== undefined && typeof f.repetition !== 'string')
+      || (f.repetition !== undefined && typeof f.repetition !== 'string') || !strings(f.partitions)
       || (f.targets !== undefined && (!Array.isArray(f.targets) || !f.targets.every(t =>
         object(t) && typeof t.name === 'string' && (t.taskType === undefined || ['binary', 'multiclass', 'regression'].includes(String(t.taskType))))))
       || !object(f.retained) || typeof f.retained.record !== 'string' || !object(f.retained.spec)
@@ -138,8 +138,8 @@ export async function createWebWorkspaceArchive(input: WebWorkspaceInput, consen
     const retained = ioRetainedOf(input.dataset)
     const name = input.datasetName ?? 'Dataset'
     if (typeof retained?.record === 'string') {
-      const { targetName, repetition, targets } = input.dataset
-      state.files = { name, retained: { ...retained, record: retained.record }, targetName, repetition,
+      const { targetName, repetition, targets, partitions } = input.dataset
+      state.files = { name, retained: { ...retained, record: retained.record }, targetName, repetition, partitions,
         targets: targets?.map(({ name, taskType }) => ({ name, taskType })) }
     } else {
       const view = { ...input.dataset }
@@ -220,7 +220,7 @@ export async function readWebWorkspaceArchive(blob: Blob, expectedSha256: string
     const loadedModel = modelArchive ? await parseN4aFile(modelArchive) : null
     let dataset = state.dataset ? rehydrateIoRetained(state.dataset.view, state.dataset.retained) : null
     if (state.files) {
-      const { retained, targets, targetName, repetition } = state.files
+      const { retained, targets, targetName, repetition, partitions } = state.files
       const view = await fileView(await openDataset(retained.record, null, retained.options), {}, retained.analysis.plan)
       if (targets?.length !== view.targets?.length) refuse()
       view.targets?.forEach((target, i) => {
@@ -228,6 +228,8 @@ export async function readWebWorkspaceArchive(blob: Blob, expectedSha256: string
         target.taskType = targets![i].taskType
       })
       view.repetition = repetition
+      // A split made in the page is not in the files.
+      if (partitions.some((p, i) => p !== view.partitions[i])) view.partitions = partitions
       dataset = rehydrateIoRetained(view.targets?.length && (view.targetName !== targetName || view.targets[0].taskType !== view.taskType) ? selectDatasetTarget(view, targetName) : view, retained)
       validateDataset(dataset)
     }

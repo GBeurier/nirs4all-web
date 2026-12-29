@@ -33,7 +33,8 @@ const grouped = [[0, 1, 2, 3, 8, 9, 10, 11, 16, 17, 18, 19], [4, 5, 6, 7, 12, 13
 async function check(ds: MaterializedDataset, folds: number[][], score: number, alpha = 10, pipeline = recipe) {
   for (const fromFile of ds.originIds ? [false] : [true, false]) {
     const input = structuredClone(fromFile ? ds : { ...ds, fileInput: undefined })
-    expect((await recipeInput(input, pipeline)).fromFile).toBe(fromFile)
+    // Equal scans are units: the ranking and the scores count samples.
+    expect((await recipeInput(input, pipeline)).fromFile).toBe(fromFile && !ds.repetition)
     const view = await preview(input, pipeline)
     expect(view.folds?.folds.map(f => f.test)).toEqual(folds)
     const run = await engine.run(input, pipeline)
@@ -113,6 +114,18 @@ it('scores classes on the same groups', async () => {
   const { dataset } = await ingestFiles([X, labels, both], 'upload')
   await check(dataset, grouped, 0.6, 10, { ...recipe,
     model: { id: 'cl', type: 'n4m:models.classification.pls_logistic', params: { n_components: 1 } } })
+})
+
+it.each([false, true])('ranks classes by sample, with an unused target=%s', async unused => {
+  const label = (i: number) => 'c' + '0001101001'[i >> 1]
+  const Y = csv('Ycal.csv', unused ? ['y;z', ...ii.map(i => label(i) + ';' + (i + 0.42))] : ['y', ...ii.map(label)])
+  const { dataset } = await ingestFiles([X, Y, both], 'upload')
+  const run = await engine.run(dataset, { ...recipe, model: { id: 'cl', type: 'n4m:models.classification.pls_logistic',
+    params: { n_components: 1 }, sweeps: { n_components: { type: 'or', choices: [1, 2] } } } })
+  const best = Math.max(...run.variants!.map(v => v.metrics.balanced_accuracy!))
+  expect(run.cv!.metrics.balanced_accuracy).toBe(best)
+  expect(best).toBe(0.5)
+  if (!unused) expect(run.warnings?.join()).toContain('IO identified "sample_id"')
 })
 
 it('obeys sample folds with a warning and refuses missing group labels', async () => {

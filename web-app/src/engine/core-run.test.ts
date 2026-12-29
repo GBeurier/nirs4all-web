@@ -100,13 +100,14 @@ describe('Core page recipes', () => {
     const run = await engine.run(ds, { ...base, model: step('n4m:models.classification.pls_logistic', { n_components: 1 }) })
     const samples = run.cv!.predictions
     expect(samples).toHaveLength(unequal ? 11 : 10)
-    expect(samples.every(p => p.probabilities?.length === 2)).toBe(true)
+    // Equal scans vote, and a vote has no probabilities. The mean of the scans can name another class.
+    expect(samples.every(p => p.probabilities?.length === (unequal ? 2 : undefined))).toBe(true)
     expect(run.cv!.metrics.accuracy).toBe(samples.filter(p => p.actualLabel === p.predictedLabel).length / samples.length)
     const heldout = run.rawObservationPredictions!.heldout
     const replay = await engine.predict(run.model, rows.X.slice(60), 4, 3)
     expect(heldout.labels).toEqual(replay.labels)
     expect(heldout.probabilities).toEqual(replay.probabilities)
-    for (const [i, sample] of run.refit.predictions.entries()) {
+    if (unequal) for (const [i, sample] of run.refit.predictions.entries()) {
       for (const [j, probability] of sample.probabilities!.entries()) {
         expect(probability).toBeCloseTo((replay.probabilities![2*i][j] + replay.probabilities![2*i+1][j]) / 2, 12)
       }
@@ -133,14 +134,14 @@ describe('Core page recipes', () => {
     const full = (id: string, type: string): Required<PipelineStep> => ({
       id, type, params: {}, finetune_params: tuning,
       variants: [{ label: 'alternative', type, params: {} } satisfies Required<StepVariant>],
-      sweeps: { alpha: { type: 'range', from: 1, to: 5, step: 2, count: 3, choices: [true, 'a', 1] } satisfies Required<ParamSweep> },
+      sweeps: { alpha: { type: 'log_range', from: 1, to: 5, step: 2, count: 3, choices: [true, 'a', 1] } satisfies Required<ParamSweep> },
     })
     const branch: Required<PipelineBranch> = { id: 'a', optional: true, steps: [full('inner', ridge.type)] }
     const container: Required<ContainerNode> = {
       id: 'c', container: 'generator', mode: 'cartesian', count: 1, output: 'features', branches: [branch],
     }
     const pipeline: Required<Omit<PipelineDSL, 'finetune' | 'branch'>> = {
-      name: 'All fields', split: full('split', 'n4m:splitters.kennard_stone'), steps: [full('pre', snv.type)],
+      name: 'All fields', split: step('n4m:splitters.kennard_stone', { test_size: 0.25 }), steps: [full('pre', snv.type)],
       model: full('model', ridge.type), containers: [container], finetune_params: { ...tuning, n_trials: 8 },
       generation: { strategy: 'zip', maxVariants: 12 } satisfies Required<NonNullable<PipelineDSL['generation']>>,
       cv: { folds: 12, seed: 7, strategy: 'sample' } satisfies Required<NonNullable<PipelineDSL['cv']>>,
@@ -251,6 +252,14 @@ describe('Core page recipes', () => {
     expect(result.cv!.metrics.rmse).toBeCloseTo(6.80309429, 7)
   })
   const many = { ...base, steps: [snv], model: { ...ridge, sweeps: { alpha: sweep(...Array.from({ length: 65 }, (_, i) => i + 1)) } } }
+  it('zips the parameters of a step that has variants', async () => {
+    const unscaled = { label: 'unscaled', type: pls.type, params: { scale_x: false } }
+    const zip = { ...base, generation: { strategy: 'zip' as const }, model: { ...pls, variants: [unscaled], sweeps: { n_components: sweep(1, 2) } } }
+    const run = await engine.run(rows, zip)
+    const plain = await engine.run(rows, { ...base, model: { ...pls, params: { scale_x: false }, sweeps: { n_components: sweep(1, 2) } } })
+    expect(run.variants!.map(v => v.metrics.rmse)).toEqual(plain.variants!.map(v => v.metrics.rmse))
+    expect(new Set(run.variants!.map(v => v.metrics.rmse)).size).toBe(2)
+  })
   it('allows more than 64 zipped choices', async () => {
     expect(await countVariants({ ...many, generation: { strategy: 'zip' } })).toBe(65)
   })

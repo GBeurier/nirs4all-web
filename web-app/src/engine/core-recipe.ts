@@ -99,12 +99,14 @@ export async function recipeInput(ds: MaterializedDataset, dsl: PipelineDSL) {
   if (!train.length) throw new Error('This run has no train sample left with a target. Held-out test samples are never used for fitting.')
   const folds = holdout ? undefined : declaredFolds(ds, ids, train)
   const cut = ungrouped ? new Set(train.map(i => ds.groupIds![i])).size : 0
-  const source = !holdout && !ungrouped && await fileInput(ds)
+  // The record of a file names its repetitions, and Core then ranks every scan.
+  // Equal scans are declared as units instead, so that the ranking counts samples.
+  const source = !holdout && !ungrouped && (!identity.repeated || aggregate) && await fileInput(ds)
   if (source) {
     const rowsOf = new Map([...identity.rowsOf.values()].map(rows => [identity.physicalLabel[rows[0]]!, rows]))
     return { data: source.data, holdout, split, ds, positions, key: ds.repetition,
       identity: { ...identity, observationHandle: source.ids, ...(identity.repeated && { rowsOf }) },
-      aggregate: identity.repeated, countScans: identity.repeated && counts.size > 1, fromFile: true, replaced, cut }
+      aggregate, fromFile: true, replaced, cut }
   }
   const metadata = Object.fromEntries((ds.metadata ?? []).filter(c => !/^(origin_id|group_id|augmented|repetition_id)$/i.test(c.name)).map(c => [c.name, c.values]))
   let key = 'physical_sample'
@@ -136,7 +138,7 @@ export async function recipeInput(ds: MaterializedDataset, dsl: PipelineDSL) {
     const validation = new Set(view.folds[0].validation_sample_ids)
     data = await dataset(matrix, targets, { ...options, partition: options.partition.map((p, i) => validation.has(ids[i]) ? 'val' : p) })
   }
-  return { data, holdout, split, identity: { ...identity, observationHandle: ids }, aggregate, key, ds, positions, countScans: aggregate, fromFile: false, replaced, cut }
+  return { data, holdout, split, identity: { ...identity, observationHandle: ids }, aggregate, key, ds, positions, fromFile: false, replaced, cut }
 }
 
 export function sweepChoice(s: ParamSweep) {
@@ -195,7 +197,11 @@ export async function recipe(dsl: PipelineDSL, split: unknown[]) {
   const pairs = await generate(choices, { strategy: 'zip', max_variants: variantLimit(dsl) })
   return [...prefix, { _or_: pairs.map(pair => {
     const fixed = steps.map(s => ({ ...s, params: { ...s.params }, sweeps: undefined }))
-    dimensions.forEach(({ i, name }, j) => { fixed[i].params[name] = pair.choices['d' + j].value })
+    dimensions.forEach(({ i, name }, j) => {
+      const value = pair.choices['d' + j].value
+      fixed[i].params[name] = value
+      fixed[i].variants = fixed[i].variants?.map(v => ({ ...v, params: { ...v.params, [name]: value } }))
+    })
     return chain(dsl, new Map(steps.map((s, i) => [s, fixed[i]])))
   }) }]
 }

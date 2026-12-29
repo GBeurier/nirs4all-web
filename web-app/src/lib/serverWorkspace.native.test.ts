@@ -36,6 +36,8 @@ it('rejects another internally valid same-size Core workspace before applying re
 
 it('reopens a single Core file record with the edited task, name and partitions', async () => {
   const dataset = renameTarget(setTargetTask(await loadSampleDataset('beer'), 'multiclass'), 'renamed')
+  // The page can hold out rows that the files declare for training.
+  dataset.partitions = dataset.partitions.map((p, i) => i % 5 ? p : 'test')
   const record = ioRetainedOf(dataset)!.record
   expect(typeof record).toBe('string')
   const archive = await createWebWorkspaceArchive({

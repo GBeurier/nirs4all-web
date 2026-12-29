@@ -34,6 +34,8 @@ describe('normalizeImportedPipeline', () => {
     [{ generation: { strategy: 'unknown' } }, /generation.strategy/],
     [{ branch: {} }, /branch/],
     [{ finetune: {} }, /finetune/],
+    [{ model: { ...model, sweeps: { a: { type: 'range', from: 1, to: 9, count: 2 } } } }, /sweeps.a.count.*range/],
+    [{ split: { id: 'ks', type: 'n4m:splitters.kennard_stone', params: {}, sweeps: { test_size: { type: 'or', choices: [0.5] } } } }, /split.sweeps/],
     [{ extra: true }, /extra/],
   ] as const)('names the unreadable part of %j', (patch, reason) => {
     expect(() => normalizeImportedPipeline({ ...pipeline, ...patch })).toThrow(reason)

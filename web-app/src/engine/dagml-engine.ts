@@ -17,7 +17,7 @@ import {
   compositeModelPlan, OWNER, PHYSICAL_CLASSIFICATION_REFUSAL, PHYSICAL_SAMPLE_POLICY, physicalShapePlan, predictionResult, refitWithDagMl, replayWithDagMl,
   requireObservationScoringRuntime, sameJson, validateCarrierBinding, type NativeRefitState, type PhysicalSampleScore, type RegressionReport, type SampleBlock,
 } from './dagml-refit'
-import { buildNativeFolds, expandFoldRows, foldLabel, handlesOf, nonAugmentedScoreRows, validatePartitionGroups } from './grouped-cv'
+import { buildNativeFolds, expandFoldRows, foldLabel, handlesOf, nonAugmentedScoreRows, ungroupedWarning, validatePartitionGroups } from './grouped-cv'
 import { physicalIdentity, type PhysicalIdentity } from './relations'
 import { applySplit, isSplitType } from './split'
 import type { Fold } from './kfold'
@@ -660,6 +660,7 @@ export class DagMlEngine implements Omit<Engine, 'explain' | 'explainBatch' | 'i
       createdAt: new Date().toISOString(),
       variantCount: variants.length,
       variants: variantSummaries,
+      ...(cv.strategy === 'sample' && ds.groupIds && !ds.folds?.length ? { warnings: [ungroupedWarning(new Set(trainIdx.map(i => ds.groupIds![i])).size)] } : {}),
       ...(missingTargets ? { missingTargets } : {}),
       ...(diagnostics.length ? { diagnostics } : {}),
     }

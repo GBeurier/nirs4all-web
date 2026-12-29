@@ -315,7 +315,8 @@ export function sweepVariantCount(sweep: ParamSweep): number {
   if (sweep.from === undefined || sweep.to === undefined) return 0
   const step = sweep.step ?? 1
   if (step === 0) return 0
-  return Math.max(1, Math.floor((sweep.to - sweep.from) / step) + 1)
+  // 0.1 to 0.3 by 0.1 has three values.
+  return Math.max(1, Math.floor((sweep.to - sweep.from) / step + 1e-9) + 1)
 }
 
 /** Number of variants ONE generator container contributes: OR gives one per branch,

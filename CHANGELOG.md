@@ -5,6 +5,8 @@
 - Core runs the pipelines of the page, as in Python, R, Octave and Node.js: files, folds, searches, stacks, predictions and explanations. The default folds are those of Core, so the cross-validation scores of some models move; the final model and its test predictions stay the same.
 - The page uses the folds in an uploaded `folds.csv` and the sample column that IO identifies in metadata. It shows IO warnings about columns left out of the dataset.
 - The groups of an uploaded file stay in one fold, also when the file names repeated scans. Folds that you choose against the groups (`folds.csv`, or Samples as the validation unit) are used, with a warning.
+- A search on repeated scans ranks the samples, as the page displays them, for numbers and for classes. The class of a sample is the vote of its scans, so its probabilities are not shown.
+- A workspace saved from uploaded files keeps the test rows chosen in the page.
 - An exported pipeline opens again with every setting: no cross-validation, optional branches and the search of a model inside a branch included. A file that the page cannot read completely is refused, and the message names the part.
 - Search results show the parameters of the final fit and identify parameters chosen separately in each fold.
 - The editor counts the combinations Core runs, including sweeps inside branches. Searches support up to 1,000 combinations by default, including zipped choices.

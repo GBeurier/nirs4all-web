@@ -38,6 +38,14 @@ const CLASSES: Record<string, { type: string; defaults?: Obj; rename?: Record<st
   'sklearn.linear_model._ridge.RidgeClassifier': { type: RIDGE, defaults: { scale_x: false } },
 }
 
+// The presets center X before Ridge, so `fit_intercept` is the centering of y.
+// The solvers of scikit-learn give the same coefficients.
+function searchOf(tune: Obj, type: string): Obj {
+  if (type !== RIDGE) return tune
+  const { fit_intercept, solver: _, ...params } = obj(tune.model_params) ?? {}
+  return { ...tune, model_params: { ...params, ...(fit_intercept !== undefined && { center_y: fit_intercept }) } }
+}
+
 /** The browser step of a recipe class; null when the class or one of its parameters has no browser equivalent. */
 export function operatorStep(value: unknown, id: string, category: 'preprocessing' | 'model'): PipelineStep | null {
   const item = typeof value === 'string' ? { class: value } : obj(value)
@@ -108,7 +116,12 @@ export function buildWebPresets(presetId: string, presetName: string, descriptio
       if (Array.isArray(item._range_) && typeof item.param === 'string') {
         const [from, to, s] = item._range_ as number[]
         step.sweeps = { [item.param]: { type: 'range', from, to, step: s ?? 1 } }
-      } else if (tune) step.finetune_params = tune
+      } else if (tune && task === 'classification' && node?.native?.role === 'regressor') {
+        // A regressor used for classes runs outside Core, with a grid in place of the trials.
+        const alpha = obj(tune.model_params)?.alpha
+        if (!Array.isArray(alpha)) continue
+        step.sweeps = { alpha: { type: 'log_range', from: Number(alpha[1]), to: Number(alpha[2]), count: 4 } }
+      } else if (tune) step.finetune_params = searchOf(tune, step.type)
       // Steps written after a model apply only to the models that follow them.
       models.push({ name: typeof item.name === 'string' ? item.name : step.type, step, before: [...trailing] })
     } else if (typeof item?.class === 'string' && item.class.startsWith('sklearn.model_selection.')) {
