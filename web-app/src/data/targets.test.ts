@@ -328,3 +328,10 @@ it('uses IO’s task for a short integer column and keeps a quantitative overrid
   expect([...dataset.y]).toEqual([1, 2, 3, 4])
   expect(dataset.classes).toBeUndefined()
 })
+
+it('keeps decimal grades as different classes', () => {
+  const values = Float64Array.from([0.1, 0.2, 0.6, NaN, 0.1])
+  const view = projectTarget({ name: 'grade', kind: 'numeric', values, missing: 1 }, 'multiclass')
+  expect(view.classes).toEqual(['0.1', '0.2', '0.6', '', '0.1'])
+  expect(Array.from(view.y)).toEqual([0, 1, 2, NaN, 0])
+})

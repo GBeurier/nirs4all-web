@@ -35,7 +35,7 @@ export function projectTarget(target: DatasetTarget, task: TaskType): Pick<Mater
   const labelsRaw = text ? [...(target.labels ?? [])] : Array.from(target.values, (v) => (Number.isFinite(v) ? String(v) : ''))
   const yRaw = Float64Array.from(target.values)
   if (task === 'regression') return { y: Float64Array.from(target.values), yRaw, labelsRaw, classes: undefined }
-  const classes = text ? labelsRaw : Array.from(target.values, (v) => (Number.isFinite(v) ? String(Math.round(v)) : ''))
+  const classes = text ? labelsRaw : Array.from(target.values, (v) => (Number.isFinite(v) ? String(v) : ''))
   return { ...classProjection(classes), yRaw, labelsRaw }
 }
 
@@ -62,7 +62,7 @@ export function setTargetTask(ds: MaterializedDataset, task: TaskType): Material
     const classes = Array.from(raw, (v, i) => {
       const label = ds.labelsRaw?.[i]
       if (label?.trim() && Number.isNaN(Number(label))) return label
-      return Number.isFinite(v) ? String(Math.round(v)) : ''
+      return Number.isFinite(v) ? String(v) : ''
     })
     return { ...ds, taskType: task, ...classProjection(classes) }
   }
