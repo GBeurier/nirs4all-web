@@ -3,7 +3,6 @@ import { keepRows } from '@/data/targets'
 import { chart, dataset, expand_recipe, generate, generate_variants, operator, type Answer } from 'nirs4all'
 import { nodeByType } from '@/catalog/nodes'
 import manifest from '@/catalog/n4m-manifest.json'
-import { effectiveContainers } from './dagml'
 import { datasetFeatureIdentity } from './feature-identity'
 import { declaredFolds, validatePartitionGroups } from './grouped-cv'
 import { hasTarget } from './partition'
@@ -24,7 +23,7 @@ const jsKeys: Record<string, string> = {
 }
 
 export function allSteps(dsl: PipelineDSL) {
-  return [...dsl.steps, ...effectiveContainers(dsl).flatMap(c => c.branches.flatMap(b => b.steps)), ...(dsl.model ? [dsl.model] : [])]
+  return [...dsl.steps, ...(dsl.containers ?? []).flatMap(c => c.branches.flatMap(b => b.steps)), ...(dsl.model ? [dsl.model] : [])]
 }
 
 function operators(dsl: PipelineDSL) {
@@ -42,7 +41,7 @@ export function retainedSteps(dsl: PipelineDSL) {
 export const variantLimit = (dsl: PipelineDSL) => dsl.generation?.maxVariants ?? 1000
 
 export function hasSearch(dsl: PipelineDSL): boolean {
-  return !!dsl.finetune_params || effectiveContainers(dsl).some(c => c.container === 'generator')
+  return !!dsl.finetune_params || (dsl.containers ?? []).some(c => c.container === 'generator')
     || allSteps(dsl).some(s => s.finetune_params || s.variants?.length || Object.keys(s.sweeps ?? {}).length)
 }
 
@@ -78,14 +77,15 @@ export async function recipeInput(ds: MaterializedDataset, dsl: PipelineDSL) {
   const identity = physicalIdentity(ds)
   const ids = positions.map(i => 's' + i)
   const originalId = new Map(identity.observationHandle.map((id, i) => [id, ids[i]]))
-  const grouped = cv?.strategy === 'group' || (cv?.strategy !== 'sample' && !!ds.groupIds)
-  const groups = grouped && ds.groupIds ? identity.repeated ? datasetRelations(ds, identity).map(r => r.group_id) : ds.groupIds
-    : identity.repeated ? identity.sampleHandle : undefined
-  if (grouped && !groups) throw new Error('Grouped CV requires a nonempty group_id for every training row')
+  // GroupKFold uses the labels to break ties. Component numbers depend on
+  // display order (held-out rows first), so preserve IO's labels verbatim.
+  const ungrouped = cv?.strategy === 'sample' && !ds.folds?.length && !!ds.groupIds
+  const groups = !ungrouped && ds.groupIds || (identity.repeated ? identity.physicalLabel : undefined)
+  if (cv?.strategy === 'group' && !groups && !ds.folds?.length) throw new Error('Grouped CV requires groups or repetitions. Upload group_id in metadata or choose a repetition column.')
   const relations = datasetRelations(ds, identity)
   const copies = relations.map(r => r.origin_id === null ? null : originalId.get(r.origin_id)!)
-  if (dsl.split && (ds.groupIds || copies.some(Boolean))) throw new Error('A row-wise split cannot override declared groups/origins.')
-  if (dsl.split && identity.repeated) throw new Error('A row-wise split cannot separate the repeated scans of one physical sample.')
+  if (dsl.split && (ds.groupIds || copies.some(Boolean))) throw new Error('A row-wise split cannot override declared groups/origins. Remove the split step and upload group-safe Train/Test files.')
+  if (dsl.split && identity.repeated) throw new Error('A row-wise split cannot separate the repeated scans of one physical sample. Remove the split step and upload separate Train/Test files.')
   const counts = new Set([...identity.rowsOf.values()].filter(([i]) => ds.partitions[i] === 'train' && hasTarget(ds, i) && !ds.augmented?.[i]).map(r => r.length))
   const aggregate = counts.size > 1 && operators(dsl).some(type => {
     const m = methods.get(type)
@@ -95,20 +95,21 @@ export async function recipeInput(ds: MaterializedDataset, dsl: PipelineDSL) {
   const classification = ds.taskType !== 'regression'
   const split = validationSteps(ds, cv, identity.repeated)
   const holdout = !cv && !!dsl.split
-  const source = !holdout && await fileInput(ds)
+  const train = positions.flatMap((_, i) => !copies[i] && ds.partitions[i] === 'train' && hasTarget(ds, i) ? [i] : [])
+  if (!train.length) throw new Error('This run has no train sample left with a target. Held-out test samples are never used for fitting.')
+  const folds = holdout ? undefined : declaredFolds(ds, ids, train)
+  const cut = ungrouped ? new Set(train.map(i => ds.groupIds![i])).size : 0
+  const source = !holdout && !ungrouped && await fileInput(ds)
   if (source) {
     const rowsOf = new Map([...identity.rowsOf.values()].map(rows => [identity.physicalLabel[rows[0]]!, rows]))
     return { data: source.data, holdout, split, ds, positions, key: ds.repetition,
       identity: { ...identity, observationHandle: source.ids, ...(identity.repeated && { rowsOf }) },
-      aggregate: identity.repeated, countScans: identity.repeated && counts.size > 1, fromFile: true, replaced }
+      aggregate: identity.repeated, countScans: identity.repeated && counts.size > 1, fromFile: true, replaced, cut }
   }
   const metadata = Object.fromEntries((ds.metadata ?? []).filter(c => !/^(origin_id|group_id|augmented|repetition_id)$/i.test(c.name)).map(c => [c.name, c.values]))
   let key = 'physical_sample'
   while (Object.hasOwn(metadata, key)) key += '_'
   if (identity.repeated) metadata[key] = identity.sampleHandle
-  const train = positions.flatMap((_, i) => !copies[i] && ds.partitions[i] === 'train' && hasTarget(ds, i) ? [i] : [])
-  if (!train.length) throw new Error('This run has no train sample left with a target. Held-out test samples are never used for fitting.')
-  const folds = holdout ? undefined : declaredFolds(ds, ids, train)
   const targets = classification && ds.classes ? ds.classes.map((label, i) => {
     if (!hasTarget(ds, i)) return null
     return ds.yRaw && String(ds.yRaw[i]) === label ? ds.yRaw[i] : label
@@ -135,7 +136,7 @@ export async function recipeInput(ds: MaterializedDataset, dsl: PipelineDSL) {
     const validation = new Set(view.folds[0].validation_sample_ids)
     data = await dataset(matrix, targets, { ...options, partition: options.partition.map((p, i) => validation.has(ids[i]) ? 'val' : p) })
   }
-  return { data, holdout, split, identity: { ...identity, observationHandle: ids }, aggregate, key, ds, positions, countScans: aggregate, fromFile: false, replaced }
+  return { data, holdout, split, identity: { ...identity, observationHandle: ids }, aggregate, key, ds, positions, countScans: aggregate, fromFile: false, replaced, cut }
 }
 
 export function sweepChoice(s: ParamSweep) {
@@ -164,7 +165,7 @@ function stepEntry(s: PipelineStep): unknown {
 function chain(dsl: PipelineDSL, fixed = new Map<PipelineStep, PipelineStep>()): unknown[] {
   const entry = (s: PipelineStep) => stepEntry(fixed.get(s) ?? s)
   const steps = dsl.steps.map(entry)
-  for (const c of effectiveContainers(dsl)) {
+  for (const c of dsl.containers ?? []) {
     const branches = c.branches.map(b => b.steps.map(entry))
     if (c.container === 'generator') {
       steps.push(c.mode === 'cartesian' ? {
@@ -242,7 +243,7 @@ export function expandedPipeline(dsl: PipelineDSL, value: Answer[], best?: Answe
   let pos = 0
   const steps = dsl.steps.map(() => read(entries[pos++]))
   const containers = []
-  for (const c of effectiveContainers(dsl)) {
+  for (const c of dsl.containers ?? []) {
     if (c.container === 'generator') {
       const chosen = entries[pos++].filter(Boolean).map((op: Answer) => read(op))
       if (chosen.length) containers.push({ id: c.id, container: c.container, branches: [{ id: c.id + '-chosen', steps: chosen }] })

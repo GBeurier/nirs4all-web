@@ -1,4 +1,4 @@
-import type { FittedPipeline, PipelineDSL, RunResult } from '@/engine/types'
+import type { FittedPipeline, PipelineDSL, RunResult, ScoreNode } from '@/engine/types'
 import { csvCell } from './prediction-csv'
 import { exportN4aContainer } from './n4a'
 
@@ -29,7 +29,10 @@ export function downloadPredictionsCsv(sourceName: string, csv: string): void {
 export function downloadRunCsv(run: RunResult): void {
   const rows = [['scope', 'sampleId', 'actual', 'predicted', 'residual']]
   const push = (scope: string, preds: RunResult['refit']['predictions']) => {
-    for (const p of preds) rows.push([scope, p.sampleId, p.actualLabel ?? String(p.actual), p.predictedLabel ?? String(p.predicted), String(p.residual)])
+    for (const p of preds) rows.push([
+      scope, p.sampleId, p.actualLabel ?? String(p.actual), p.predictedLabel ?? String(p.predicted),
+      run.taskType === 'regression' ? String(p.residual) : '',
+    ])
   }
   push('refit', run.refit.predictions)
   if (run.cv) push('cv', run.cv.predictions) // refit-only run has no CV predictions
@@ -38,8 +41,15 @@ export function downloadRunCsv(run: RunResult): void {
 
 export function downloadRunJson(run: RunResult): void {
   // strip the (large, non-portable) fitted model state from the exported bundle
-  const { model, ...rest } = run
-  downloadJson(`${slug(run.pipelineName)}.results.json`, { ...rest, modelSummary: { engine: model.dsl ? run.engine : run.engine, nFeatures: model.nFeatures } })
+  const { model, refit, cv, folds, ...rest } = run
+  // Fixed refits on the adapter can also carry numeric class positions.
+  const score = (node: ScoreNode) => run.taskType === 'regression' ? node : {
+    ...node, predictions: node.predictions.map(row => ({ ...row, residual: null })),
+  }
+  downloadJson(`${slug(run.pipelineName)}.results.json`, {
+    ...rest, refit: score(refit), cv: cv && score(cv), folds: folds.map(score),
+    modelSummary: { engine: run.engine, nFeatures: model.nFeatures },
+  })
 }
 
 /** Export a re-importable Core V1 `.n4a` container carrying the Web host bundle

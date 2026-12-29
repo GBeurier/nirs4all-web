@@ -21,8 +21,11 @@ function canonical(value: unknown): string {
 }
 
 export function findStudioPresetRecipe(value: unknown): { preset: PipelinePreset; variant: PipelinePresetVariantId } | null {
-  const pipeline = record(value)?.pipeline
-  if (!Array.isArray(pipeline)) return null
+  const file = record(value)
+  if (!file || !Array.isArray(file.pipeline)) return null
+  const extra = Object.keys(file).find(key => key !== 'pipeline')
+  if (extra) throw new Error(`The Studio recipe cannot include a separate ${extra} field.`)
+  const pipeline = file.pipeline
   const recipe = canonical(pipeline)
   for (const preset of PRESETS) {
     for (const variant of preset.available_variants ?? []) {

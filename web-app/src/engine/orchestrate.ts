@@ -215,13 +215,11 @@ export function trainAndPredict(
 }
 
 /** All feature-fusion sub-chains the pipeline concatenates before the model: the
- *  branches of every branch/concat_transform/merge container (≥2 branches), plus
- *  a migrated legacy `branch` block. Generator containers are NOT fused here —
+ *  branches of every branch/concat_transform/merge container (≥2 branches). Generator containers are NOT fused here —
  *  the engine expands them into per-variant DSLs upstream (expandGeneratorVariants).
  *  Returns undefined when nothing fuses (the model sees the main chain directly). */
 function activeBranches(dsl: PipelineDSL): PipelineBranch[] | undefined {
   const lanes: PipelineBranch[] = []
-  if (dsl.branch && dsl.branch.branches.length >= 2) lanes.push(...dsl.branch.branches)
   for (const c of dsl.containers ?? []) {
     if (c.container === 'generator') continue // expanded into variants, not fused
     if (c.branches.length >= 2) lanes.push(...c.branches)

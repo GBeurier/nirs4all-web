@@ -7,13 +7,15 @@ import { dataset as openDataset, export as exportCore, load_model, operator, pre
 import { fileView, ingestFiles } from '@/data/wasm-io'
 import { backgroundFor, rowSourceOptions, modelTargetNames } from '@/components/explain/explainView'
 import { exportN4aContainer, parseN4aFile } from '@/lib/n4a'
-import { downloadRunCsv } from '@/lib/download'
+import { normalizeImportedPipeline } from '@/components/pipeline/_helpers'
+import { downloadPipeline, downloadRunCsv, downloadRunJson } from '@/lib/download'
+import { loadSession, saveSession } from '@/lib/persist'
 import { DagMlEngine } from './dagml-engine'
 import { runResultToRtResultEnvelope } from './rt-result'
 import { countVariants, recipeInput, usesCoreRun, validationSteps } from './core-recipe'
 import { isCoreModel } from './core-run'
 import { MainEngine } from './main-engine'
-import type { MaterializedDataset, PipelineDSL, PipelineStep } from './types'
+import type { ContainerNode, MaterializedDataset, ParamSweep, PipelineBranch, PipelineDSL, PipelineStep, StepVariant } from './types'
 import { initSync as initDagMl } from './wasm/dagml/dag_ml_wasm.js'
 import { initSync as initData } from './wasm/dagml-data/dag_ml_data_wasm.js'
 import { initSync as initDatasets } from './wasm/datasets/nirs4all_datasets_wasm.js'
@@ -39,6 +41,17 @@ const ridge = step('n4m:models.regularized.ridge', { alpha: 0.1 })
 const pls = step('n4m:models.pls.pls_regression', { n_components: 2 })
 const snv = step('n4m:preprocessing.scatter.snv')
 const base: PipelineDSL = { name: 'recipe', cv: { folds: 3, seed: 7 }, steps: [], model: ridge }
+
+async function download(save: () => void) {
+  let blob: Blob | undefined
+  vi.stubGlobal('document', { createElement: () => ({ click(this: { href: string }) { blob = resolveObjectURL(this.href) } }) })
+  try { save() } finally { vi.unstubAllGlobals() }
+  return blob!.text()
+}
+
+async function reopen(pipeline: PipelineDSL) {
+  return normalizeImportedPipeline(JSON.parse(await download(() => downloadPipeline(pipeline))))
+}
 
 describe('Core page recipes', () => {
   it.each(['numeric', 'text'])('retains %s classes and probability column identities across the host container', async kind => {
@@ -116,6 +129,58 @@ describe('Core page recipes', () => {
   const sweep = (...choices: number[]) => ({ type: 'or' as const, choices })
   const settings = { ...ridge, sweeps: { alpha: sweep(0.1, 10, 1000) } }
   const tuning = { n_trials: 3, model_params: { alpha: ['float', 0.1, 10] } }
+  it('retains every current DSL field through download and browser storage', async () => {
+    const full = (id: string, type: string): Required<PipelineStep> => ({
+      id, type, params: {}, finetune_params: tuning,
+      variants: [{ label: 'alternative', type, params: {} } satisfies Required<StepVariant>],
+      sweeps: { alpha: { type: 'range', from: 1, to: 5, step: 2, count: 3, choices: [true, 'a', 1] } satisfies Required<ParamSweep> },
+    })
+    const branch: Required<PipelineBranch> = { id: 'a', optional: true, steps: [full('inner', ridge.type)] }
+    const container: Required<ContainerNode> = {
+      id: 'c', container: 'generator', mode: 'cartesian', count: 1, output: 'features', branches: [branch],
+    }
+    const pipeline: Required<Omit<PipelineDSL, 'finetune' | 'branch'>> = {
+      name: 'All fields', split: full('split', 'n4m:splitters.kennard_stone'), steps: [full('pre', snv.type)],
+      model: full('model', ridge.type), containers: [container], finetune_params: { ...tuning, n_trials: 8 },
+      generation: { strategy: 'zip', maxVariants: 12 } satisfies Required<NonNullable<PipelineDSL['generation']>>,
+      cv: { folds: 12, seed: 7, strategy: 'sample' } satisfies Required<NonNullable<PipelineDSL['cv']>>,
+    }
+    expect(await reopen(pipeline)).toStrictEqual(pipeline)
+    let saved: string
+    vi.stubGlobal('localStorage', { getItem: () => saved, setItem: (_: string, value: string) => { saved = value } })
+    try {
+      saveSession({ pipeline })
+      expect(loadSession().pipeline).toStrictEqual(pipeline)
+    } finally { vi.unstubAllGlobals() }
+  })
+  it('keeps Core’s two search folds when the saved pipeline has no CV step', async () => {
+    const ds = { ...rows, y: Float64Array.from(indices, i => (i * i + 5 * i) % 17) }
+    const result = await engine.run(ds, await reopen({ ...base, cv: undefined, model: settings }))
+    expect(result.folds).toHaveLength(2)
+    expect(result.model.dsl.model!.params.alpha).toBe(10)
+    expect(result.refit.metrics.rmse).toBeCloseTo(6.225065, 6)
+    const lines = (await download(() => downloadRunCsv(result))).split('\n')
+    expect(lines[1].split(',').at(-1)).toBe(String(result.refit.predictions[0].residual))
+    const bytes = await exportN4aContainer(result, await engine.exportModel(result.model, { allowTrainingRows: false }))
+    const loaded = await parseN4aFile(new File([Uint8Array.from(bytes)], 'model.n4a'))
+    expect(loaded.model.dsl).toEqual(result.model.dsl)
+  })
+  it('reopens both optional axes of a Cartesian search', async () => {
+    const spec = await reopen({ ...base, containers: [{ ...generator, mode: 'cartesian', branches: [
+      { id: 'a', optional: true, steps: [snv] },
+      { id: 'b', optional: true, steps: [step('n4m:preprocessing.derivatives.first_derivative')] },
+    ] }] })
+    const result = await engine.run(rows, spec)
+    expect(result.variantCount).toBe(4)
+    expect(result.cv?.metrics.rmse).toBeCloseTo(8.480780, 6)
+  })
+  it('reopens a stack with three Ridge tuning trials inside a branch', async () => {
+    const spec = await reopen({ ...base, containers: [{ ...stack, branches: [
+      { id: 'a', steps: [{ ...ridge, finetune_params: tuning }] }, stack.branches[1],
+    ] }] })
+    const result = await engine.run(rows, spec)
+    expect(result.cv?.metrics.rmse).toBeCloseTo(6.980330, 6)
+  })
   const tuned = { ...base, finetune_params: tuning, containers: [
     { id: 'c', container: 'concat_transform' as const, branches: [branches[1], { id: 'd', steps: [step('n4m:preprocessing.derivatives.first_derivative')] }] }, generator,
   ] }
@@ -161,14 +226,16 @@ describe('Core page recipes', () => {
     const ds = { ...rows, taskType: 'binary' as const, classes: indices.map(i => String(i % 2)), y: Float64Array.from(indices, i => i % 2) }
     await expect(engine.run(ds, { ...base, model: { ...pls, finetune_params: { n_trials: 2, model_params: { n_components: ['int', 1, 2] } } } })).rejects.toThrow(/remove|choose/i)
   })
-  it('downloads the class labels instead of positions', async () => {
-    const yRaw = Float64Array.from(indices, i => [2, 10, 5][i % 3])
+  it.each([base.cv, undefined])('downloads class labels without residuals with CV %j', async cv => {
+    const yRaw = Float64Array.from(indices, i => [2, 10, 5][(i + Number(i >= 20)) % 3])
     const ds = { ...rows, taskType: 'multiclass' as const, yRaw, classes: Array.from(yRaw, String), y: Float64Array.from(yRaw, v => [10, 2, 5].indexOf(v)) }
-    const result = await engine.run(ds, { ...base, model: step('n4m:models.classification.pls_logistic', { n_components: 1 }) })
-    let blob: Blob | undefined
-    vi.stubGlobal('document', { createElement: () => ({ click(this: { href: string }) { blob = resolveObjectURL(this.href) } }) })
-    try { downloadRunCsv(result) } finally { vi.unstubAllGlobals() }
-    expect((await blob!.text()).split('\n')[1]).toMatch(/^refit,é-20,5,5,/)
+    const result = await engine.run(ds, { ...base, cv, model: step('n4m:models.classification.pls_logistic', { n_components: 1 }) })
+    const lines = (await download(() => downloadRunCsv(result))).split('\n')
+    const json = JSON.parse(await download(() => downloadRunJson(result)))
+    expect(json.refit.predictions[1].residual).toBeNull()
+    if (cv) expect(lines[2]).toBe('refit,é-21,10,5,')
+    expect(lines.slice(1).every(line => line.endsWith(','))).toBe(true)
+    if (cv) expect(result.refit.predictions.every(p => !Number.isFinite(p.residual))).toBe(true)
   })
   it('exports source positions for a fixed refit', async () => {
     const result = await engine.run(rows, { ...base, cv: undefined })

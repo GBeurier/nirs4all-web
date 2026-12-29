@@ -79,26 +79,23 @@ export function ExecutionLog({ runLog }: { runLog: RunLogEntry[] }) {
   )
 }
 
-/** Display-only count of the variants one element contributes (dag-ml is authoritative). */
-function elementVariants(step: PipelineStep): number {
-  const dims: number[] = []
-  if (step.sweeps) for (const s of Object.values(step.sweeps)) {
-    const n = sweepVariantCount(s)
-    if (n > 1) dims.push(n)
-  }
-  if (step.variants && step.variants.length > 1) dims.push(step.variants.length)
-  return dims.length ? dims.reduce((a, b) => a * b, 1) : 1
+/** Display-only count of the choices one element holds; the toolbar has the total of Core. */
+function elementVariants(step: PipelineStep, zip: boolean): number {
+  const sweeps = Object.values(step.sweeps ?? {}).map(sweepVariantCount).filter(n => n > 1)
+  // Zipped parameters advance together.
+  const n = zip ? Math.max(1, ...sweeps) : sweeps.reduce((a, b) => a * b, 1)
+  return n * Math.max(1, step.variants?.length ?? 1)
 }
 
 /** Orange ×N chip shown on a node that defines sweeps/variants. */
-function VariantBadge({ step }: { step: PipelineStep }) {
-  const n = elementVariants(step)
+function VariantBadge({ step, zip }: { step: PipelineStep; zip: boolean }) {
+  const n = elementVariants(step, zip)
   if (n <= 1) return null
   return (
     <span
       className="inline-flex items-center gap-0.5 rounded bg-orange-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-orange-600"
       data-node-variant-badge
-      title={`${n} variants from this node`}
+      title={`${n} choices on this node`}
     >
       <GitBranch className="size-3" />×{n}
     </span>
@@ -288,6 +285,7 @@ export function CanvasFlow({
   onCancel,
 }: CanvasFlowProps) {
   const model = pipeline.model
+  const zip = pipeline.generation?.strategy === 'zip'
   const modelDef = model ? nodeByType(model.type) : undefined
   const ModelIcon = iconByName(modelDef?.icon ?? 'Boxes')
   const split = pipeline.split
@@ -431,7 +429,7 @@ export function CanvasFlow({
                 badge={
                   <span className="flex items-center gap-1">
                     <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">{index + 1}</span>
-                    <VariantBadge step={step} />
+                    <VariantBadge step={step} zip={zip} />
                   </span>
                 }
                 onClick={() => onSelect({ kind: 'step', id: step.id })}
@@ -527,7 +525,7 @@ export function CanvasFlow({
                     </span>
                   )}
                   <Boxes className="size-3.5 text-brand-teal/70" />
-                  <VariantBadge step={model} />
+                  <VariantBadge step={model} zip={zip} />
                 </span>
               }
               onClick={() => onSelect({ kind: 'model' })}

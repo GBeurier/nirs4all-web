@@ -22,7 +22,6 @@ import { inheritPlaygroundDatasetKey, playgroundDatasetKey } from '@/components/
 import { PlaygroundPanel } from '@/components/dataset/PlaygroundPanel'
 import { ExecutionLog, PipelineBuilder } from '@/components/pipeline'
 import { RunSettings } from '@/components/pipeline/RunSettings'
-import { migrateLegacyBranch } from '@/components/pipeline/_helpers'
 import { PredictionPanel } from '@/components/results/PredictionPanel'
 import { ExplainPanel } from '@/components/explain/ExplainPanel'
 import { ModelPicker, type ModelChoice } from '@/components/results/ModelPicker'
@@ -85,11 +84,7 @@ export default function App() {
   const [summary, setSummary] = useState<DatasetSummary | null>(null)
   const [datasetInfo, setDatasetInfo] = useState<DatasetSessionInfo | null>(null)
   // session restore: the user's edited pipeline + an imported model survive reload.
-  // A restored legacy `branch` block is migrated to the `containers` tree model.
-  const [pipeline, setPipeline] = useState<PipelineDSL>(() => {
-    const restored = loadSession().pipeline
-    return restored ? migrateLegacyBranch(restored) : defaultPipeline('regression')
-  })
+  const [pipeline, setPipeline] = useState<PipelineDSL>(() => loadSession().pipeline ?? defaultPipeline('regression'))
   const [sampleId, setSampleId] = useState<SampleId | null>(null)
   // Launch choices of the next run (the target is the dataset's projected target, shown and changeable
   // in the run settings): what it does with samples without a target value, and — asked only when the
@@ -430,9 +425,8 @@ export default function App() {
         setError(null)
         return { runId: run.id, selectedScoreId: score?.id ?? null, scoreCount: 1 + (run.cv ? 1 : 0) + run.folds.length }
       },
-      runDatasetPipeline: async ({ dataset: payload, pipeline: rawPipeline }) => {
+      runDatasetPipeline: async ({ dataset: payload, pipeline: dsl }) => {
         const ds = await materializeArrays(payload)
-        const dsl = migrateLegacyBranch(rawPipeline)
         abortRef.current?.abort()
         abortRef.current = null
         runTokenRef.current++

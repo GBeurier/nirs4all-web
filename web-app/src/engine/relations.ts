@@ -5,7 +5,11 @@ import type { MaterializedDataset } from './types'
 export const isRelationColumn = (name: string): boolean =>
   /^(group_id|origin_id|repetition_id|augmented)$/i.test(name)
 
-export function metadataRelations(metadata: MaterializedDataset['metadata']): Pick<MaterializedDataset, 'groupIds' | 'originIds' | 'repetitionIds' | 'augmented'> {
+// The upload convention is case-insensitive. Give IO the actual column name.
+export const groupColumnOf = (columns: readonly { name: string }[]) =>
+  columns.find(c => c.name.toLowerCase() === 'group_id')?.name
+
+export function metadataRelations(metadata: MaterializedDataset['metadata']): Pick<MaterializedDataset, 'originIds' | 'repetitionIds' | 'augmented'> {
   const column = (name: string) => metadata?.find((c) => c.name.toLowerCase() === name)
   const identity = (name: string) => column(name)?.values.map((v) => v === null || v === '' ? null : String(v))
   const augmented = column('augmented')?.values.map((v) => {
@@ -13,7 +17,7 @@ export function metadataRelations(metadata: MaterializedDataset['metadata']): Pi
     if (v === null || v === 0 || v === '0' || v === 'false' || v === '') return false
     throw new Error('augmented must contain true/false or 1/0 values')
   })
-  return { groupIds: identity('group_id'), originIds: identity('origin_id'), repetitionIds: identity('repetition_id'), augmented }
+  return { originIds: identity('origin_id'), repetitionIds: identity('repetition_id'), augmented }
 }
 
 /** Metadata columns named `column`, including nirs4all-io's source-prefixed

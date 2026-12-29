@@ -43,10 +43,8 @@ export function validatePartitionGroups(ds: MaterializedDataset): void {
     if (originPartition && originPartition !== ds.partitions[i]) throw new Error('An augmentation origin crosses Train/Test partitions; provide an origin-safe holdout')
     originPartitions.set(family, ds.partitions[i])
     const group = relations[i].group_id
-    if (!group) {
-      if (ds.groupIds !== undefined) throw new Error('Declared group_id must be nonempty for every Train/Test observation')
-      continue
-    }
+    if (ds.groupIds && ds.groupIds[i] === null) throw new Error('Declared group_id must be nonempty for every Train/Test observation. Fill in the group column and use the same spelling in each metadata file.')
+    if (!group) continue
     const prior = partitions.get(group)
     if (prior && prior !== ds.partitions[i]) throw new Error('A declared group or repetition crosses Train/Test partitions; provide a group-safe holdout (keys are dataset-wide, never partition-scoped)')
     partitions.set(group, ds.partitions[i])

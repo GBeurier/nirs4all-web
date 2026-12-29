@@ -1,7 +1,7 @@
 // Formats decodes instrument files. IO reads delimited tables and owns inference,
 // joins and assembly. Keep the original bytes, plan and record for the workspace.
 import { bands, dataset as openDataset, dataset_summary, metadata as readMetadata, rows, x, y, type Dataset } from 'nirs4all'
-import { isRelationColumn, metadataRelations } from '@/engine/relations'
+import { groupColumnOf, isRelationColumn, metadataRelations } from '@/engine/relations'
 import { IO_RECORD, type DatasetTarget, type MaterializedDataset, type Partition } from '@/engine/types'
 import { load_data_io_wasm } from 'nirs4all'
 import { columnName } from '@/engine/feature-identity'
@@ -421,11 +421,12 @@ export function mapAssembledToMaterialized(full: AssembledFull, choice: IoProjec
         return metadataColumn(nameCol, vals)
       })
     : undefined
-  const relations = metadataRelations(metadata)
-  const groupColumn = provenance?.group_id ?? undefined
-  const declaredGroups = groupColumn !== undefined && !relations.groupIds
-    ? metadata?.find((c) => c.name === groupColumn)?.values.map((v) => cellId(v))
-    : undefined
+  const groupColumn = provenance?.group_id ?? groupColumnOf(metadata ?? [])
+  const groupIds = groupColumn && used.flatMap(p => {
+    const block = full.blocks[p]
+    const cells = valuesOf(block, groupColumn)
+    return Array.from({ length: block.x[0].n_rows }, (_, row) => cellId(cells?.[row]))
+  })
 
   // targetless spectra are allowed (explore / predict-only); the engine refuses
   // to train without targets, so an all-NaN y never silently produces a model.
@@ -445,7 +446,7 @@ export function mapAssembledToMaterialized(full: AssembledFull, choice: IoProjec
       ...(declaredObservation ? { observationIdColumn: observationColumn } : {}),
       ...(groupColumn !== undefined ? { groupColumn } : {}),
     },
-    metadata, ...relations, ...(declaredGroups ? { groupIds: declaredGroups } : {}),
+    metadata, ...metadataRelations(metadata), ...(groupIds && { groupIds }),
   }
   // the view target: the requested column, else the first usable owner target (visible and changeable in every view)
   return targets.length ? selectDatasetTarget(dataset, choice.target ?? (targets.find((target) => !target.issue) ?? targets[0]).name) : dataset
@@ -493,7 +494,8 @@ async function readFiles(spec: DatasetSpec, decoded: DecodedFile[], files: Named
     // must survive ingestion, while the Core file record reserves origin_id.
     const copies = tables.some(t => t.columns.some(c => c.name.toLowerCase() === 'origin_id'))
     if (!copies && layouts('targets').size <= 1 && layouts('features').size <= 1 && layouts('mixed').size <= 1) {
-      return openDataset(spec, null, { files })
+      const metadata = tables.filter(t => sources.some(s => s.role === 'metadata' && s.input === t.name))
+      return openDataset(spec, null, { files, groups: groupColumnOf(metadata.flatMap(t => t.columns)) })
     }
   }
   const records = recordSets(decoded)
@@ -555,19 +557,28 @@ export async function fileView(source: Dataset | AssembledFull, choice: IoProjec
   const metadata = Object.entries(columns).map(([name, cells]) => {
     return metadataColumn(name, order.map(i => cells[i] ?? null))
   })
+  // The record holds the actual groups, including explicit row labels and
+  // reserved names. Keep missing cells visible for Train/Test validation.
+  const groups: string[] | undefined = source.toJSON().dataset.groups?.values
+  const groupColumn: string | undefined = info.groups_column ?? (groups ? undefined : groupColumnOf(metadata))
+  const labels = groupColumn ? columns[groupColumn] : undefined
+  const values = groups ?? labels
+  const groupIds = values && order.map(i => labels && cellId(labels[i]) === null ? null : cellId(values[i]))
   const ds: MaterializedDataset = {
     X, nSamples, nFeatures, axis, axisUnit, featureNames,
     y: new Float64Array(nSamples).fill(NaN), yRaw: new Float64Array(nSamples).fill(NaN), labelsRaw: Array(nSamples).fill(''),
     targetName: 'target', taskType: 'regression', sampleIds, partitions, partitionNames, heldOutName: held[0],
-    identity: { basis: 'positional', reason: 'nirs4all-io declared no sample-id key (sample_index): each row is its own sample, identified by partition and row position' },
+    identity: { basis: 'positional', ...(groupColumn && { groupColumn }), reason: 'nirs4all-io declared no sample-id key (sample_index): each row is its own sample, identified by partition and row position' },
     ...(metadata.length && { metadata, ...metadataRelations(metadata) }),
+    ...(groupIds && { groupIds }),
     ...(targets.length && { targets }),
     ...(missing.cells && { missingFeatures: { cells: missing.cells, rows: missing.nRows, columns: missing.nColumns } }),
   }
   const view = targets.length ? selectDatasetTarget(ds, choice.target ?? targets[0].name) : ds
   if (folds?.length) view.folds = folds
   if (options.repetition) view.repetition = options.repetition
-  if (targets.length === 1 && partitions.every((p, i) => p === partitionNames[i])) {
+  // A record saved without its group declaration cannot be reused for a grouped run.
+  if ((!groupIds || groups) && targets.length === 1 && partitions.every((p, i) => p === partitionNames[i])) {
     rememberInput(view, source, options, ids)
   }
   return view

@@ -1,101 +1,51 @@
 import { describe, expect, it } from 'vitest'
 import { normalizeImportedPipeline, pipelineWarnings, sanitizeAutonomousPipeline } from './_helpers'
+import repositoryPipeline from '../../../tests/fixtures/pipeline-repository/repository-pls-snv.pipeline.json'
 import type { PipelineDSL } from '@/engine/types'
 
-// Validates the pipeline-JSON import path (Import button + future .n4a re-import).
-// A foreign/hand-edited payload must never crash the editor: unknown node types,
-// non-preprocessing steps, or a missing model are rejected; ids/params/cv are
-// filled from the catalog defaults.
 describe('normalizeImportedPipeline', () => {
-  it('normalizes a valid pipeline, filling ids/params/cv', () => {
-    const p = normalizeImportedPipeline({
-      name: 'My pipe',
-      steps: [{ type: 'n4m:preprocessing.scatter.snv' }, { type: 'n4m:preprocessing.derivatives.savitzky_golay', params: { window_length: 15 } }],
-      model: { type: 'n4m:models.pls.pls_regression', params: { n_components: 8 } },
-    })
-    expect(p).not.toBeNull()
-    expect(p!.name).toBe('My pipe')
-    expect(p!.steps).toHaveLength(2)
-    expect(p!.steps.every((s) => typeof s.id === 'string' && s.id.length > 0)).toBe(true)
-    // catalog defaults merged for SavitzkyGolay (polyorder/deriv) + provided window_length kept
-    expect(p!.steps[1].params.window_length).toBe(15)
-    expect(p!.steps[1].params).toHaveProperty('polyorder')
-    expect(p!.model!.type).toBe('n4m:models.pls.pls_regression')
-    expect(p!.model!.params.n_components).toBe(8)
-    // cv defaults (missing cv → legacy 5-fold default, back-compatible)
-    expect(p!.cv!.folds).toBe(5)
-    expect(p!.cv!.seed).toBe(42)
+  const snv = { id: 's', type: 'n4m:preprocessing.scatter.snv', params: {} }
+  const model = { id: 'm', type: 'n4m:models.pls.pls_regression', params: { n_components: 8 } }
+  const pipeline = { name: 'My pipe', steps: [snv], model }
+
+  it('keeps a preprocessing-only pipeline with no CV step', () => {
+    const preview = { name: '', steps: [snv] }
+    expect(normalizeImportedPipeline(preview)).toStrictEqual(preview)
   })
 
-  it('clamps cv folds into [2,10] and keeps a provided seed', () => {
-    const p = normalizeImportedPipeline({
-      steps: [],
-      model: { type: 'n4m:models.pls.pls_regression' },
-      cv: { folds: 99, seed: 7 },
-    })
-    expect(p!.cv!.folds).toBe(10)
-    expect(p!.cv!.seed).toBe(7)
+  it.each([
+    [{ steps: 'bad' }, /steps/],
+    [{ steps: [null] }, /steps\[0\]/],
+    [{ steps: [{ ...snv, type: 'UnknownStep' }] }, /steps.*UnknownStep/],
+    [{ model: snv }, /model.*snv/],
+    [{ steps: [model] }, /steps.*pls/],
+    [{ split: { ...snv, type: 'UnknownSplit' } }, /split.*UnknownSplit/],
+    [{ containers: {} }, /containers/],
+    [{ containers: [null] }, /containers\[0\]/],
+    [{ containers: [{ id: 'c', container: 'merge', branches: [{ id: 'a', steps: [] }] }] }, /branches/],
+    [{ containers: [{ id: 'c', container: 'generator', branches: [{ id: 'a', steps: [{ ...snv, type: 'Bad' }] }] }] }, /branches.*steps.*Bad/],
+    [{ containers: [{ id: 'c', container: 'generator', mode: 'bad', branches: [{ id: 'a', steps: [] }] }] }, /mode/],
+    [{ model: { ...model, params: [] } }, /model.params/],
+    [{ model: { ...model, sweeps: { n_components: { type: 'or', choices: [1, null] } } } }, /sweeps.n_components.choices/],
+    [{ model: { ...model, sweeps: { a: { type: 'range', from: 2 } } } }, /sweeps.a.to/],
+    [{ model: { ...model, variants: [{ type: 'Unknown', label: 'bad', params: {} }] } }, /variants.*Unknown/],
+    [{ finetune_params: [] }, /finetune_params/],
+    [{ cv: { folds: 5, seed: 7, strategy: 'bad' } }, /cv.strategy/],
+    [{ generation: { strategy: 'unknown' } }, /generation.strategy/],
+    [{ branch: {} }, /branch/],
+    [{ finetune: {} }, /finetune/],
+    [{ extra: true }, /extra/],
+  ] as const)('names the unreadable part of %j', (patch, reason) => {
+    expect(() => normalizeImportedPipeline({ ...pipeline, ...patch })).toThrow(reason)
   })
 
-  it('rejects an unknown preprocessing node type', () => {
-    expect(normalizeImportedPipeline({ steps: [{ type: 'NotARealOp' }], model: { type: 'n4m:models.pls.pls_regression' } })).toBeNull()
+  it('keeps the repository pipeline, including its four folds', () => {
+    expect(normalizeImportedPipeline(repositoryPipeline)).toStrictEqual(repositoryPipeline)
   })
 
-  it('rejects a model node that is not a catalog model', () => {
-    // SNV is a preprocessing op, not a model → invalid in the model slot
-    expect(normalizeImportedPipeline({ steps: [], model: { type: 'n4m:preprocessing.scatter.snv' } })).toBeNull()
-  })
-
-  it('rejects a preprocessing slot holding a model type', () => {
-    expect(normalizeImportedPipeline({ steps: [{ type: 'n4m:models.pls.pls_regression' }], model: { type: 'n4m:models.pls.pls_regression' } })).toBeNull()
-  })
-
-  it('rejects malformed payloads', () => {
-    expect(normalizeImportedPipeline(null)).toBeNull()
-    expect(normalizeImportedPipeline({})).toBeNull()
-    expect(normalizeImportedPipeline({ steps: 'nope', model: { type: 'n4m:models.pls.pls_regression' } })).toBeNull()
-    expect(normalizeImportedPipeline({ steps: [], model: {} })).toBeNull()
-    expect(normalizeImportedPipeline({ steps: [null], model: { type: 'n4m:models.pls.pls_regression' } })).toBeNull()
-  })
-
-  it('carries per-step sweeps and variants through import (not dropped)', () => {
-    const p = normalizeImportedPipeline({
-      steps: [{ type: 'n4m:preprocessing.derivatives.savitzky_golay', params: { window_length: 11 }, sweeps: { window_length: { type: 'range', from: 7, to: 15, step: 2 } } }],
-      model: { type: 'n4m:models.pls.pls_regression', sweeps: { n_components: { type: 'or', choices: [5, 10, 20] } } },
-    })
-    expect(p).not.toBeNull()
-    expect(p!.steps[0].sweeps?.window_length).toEqual({ type: 'range', from: 7, to: 15, step: 2 })
-    expect(p!.model!.sweeps?.n_components).toEqual({ type: 'or', choices: [5, 10, 20] })
-  })
-
-  it('drops malformed sweeps but keeps the step', () => {
-    const p = normalizeImportedPipeline({
-      steps: [{ type: 'n4m:preprocessing.scatter.snv', sweeps: { foo: { type: 'bogus' }, bar: { type: 'or', choices: [] } } }],
-      model: { type: 'n4m:models.pls.pls_regression' },
-    })
-    expect(p).not.toBeNull()
-    expect(p!.steps[0].sweeps).toBeUndefined()
-  })
-
-  it('migrates legacy float_log finetune params to model sweeps on import', () => {
-    const p = normalizeImportedPipeline({
-      steps: [],
-      model: { type: 'n4m:models.pls.pls_regression' },
-      finetune: { enabled: true, n_trials: 30, params: [{ name: 'alpha', type: 'float_log', low: 1e-3, high: 100, count: 6 }] },
-    })
-    expect(p).not.toBeNull()
-    expect(p!.finetune).toBeUndefined()
-    expect(p!.model!.sweeps?.alpha).toEqual({ type: 'log_range', from: 1e-3, to: 100, count: 6 })
-  })
-
-  it('drops a legacy finetune with no lowerable params', () => {
-    const p = normalizeImportedPipeline({
-      steps: [],
-      model: { type: 'n4m:models.pls.pls_regression' },
-      finetune: { enabled: true, params: [{ name: 'x', type: 'not-a-type' }] },
-    })
-    expect(p!.finetune).toBeUndefined()
-    expect(p!.model!.sweeps).toBeUndefined()
+  it('refuses a second model beside the repository recipe', () => {
+    const reopened_recipe = { pipeline: [{ model: { class: 'sklearn.cross_decomposition.PLSRegression' } }], model }
+    expect(() => normalizeImportedPipeline({ repository_handoff: { reopened_recipe } })).toThrow(/model/)
   })
 
   it('lowers a papers/repository best-pipeline handoff into an executable Web DSL', () => {
@@ -123,11 +73,12 @@ describe('normalizeImportedPipeline', () => {
     expect(p!.name).toBe('Paper PLS NIRS refit handoff')
     expect(p!.steps).toMatchObject([{ id: 'repo-n4m-preprocessing-scatter-snv-1', type: 'n4m:preprocessing.scatter.snv' }])
     expect(p!.model).toMatchObject({ id: 'repo-n4m-models-pls-pls-regression-2', type: 'n4m:models.pls.pls_regression', params: { n_components: 5 } })
-    expect(p!.cv).toEqual({ folds: 5, seed: 42 })
+    expect(p.cv).toEqual({ folds: 5, seed: 42 })
+    expect(normalizeImportedPipeline(JSON.parse(JSON.stringify(p)))).toStrictEqual(p)
   })
 
   it('rejects unsupported repository handoff classes instead of silently dropping them', () => {
-    expect(
+    expect(() =>
       normalizeImportedPipeline({
         refit: { force_best_refit: true },
         repository_handoff: {
@@ -136,7 +87,7 @@ describe('normalizeImportedPipeline', () => {
           },
         },
       }),
-    ).toBeNull()
+    ).toThrow(/pipeline.*UnknownTransform/)
   })
 })
 
@@ -200,11 +151,9 @@ describe('sanitizeAutonomousPipeline', () => {
       split: { id: 'sp', type: 'RandomSplit', params: {} },
       cv: { folds: 5, seed: 42 },
       containers: [{ id: 'c1', container: 'branch', branches: [{ id: 'b1', steps: [] }, { id: 'b2', steps: [] }] }],
-      finetune: { enabled: true, n_trials: 10, params: [{ name: 'n_components', type: 'int', low: 1, high: 8 }] },
     })
     expect(p.steps).toEqual([])
     expect(p.containers).toBeUndefined()
-    expect(p.finetune).toBeUndefined()
     expect(p.split?.type).toBe('RandomSplit')
     expect(p.cv?.folds).toBe(5)
     expect(p.model?.type).toBe('n4m:aom_pop.aom_pls')

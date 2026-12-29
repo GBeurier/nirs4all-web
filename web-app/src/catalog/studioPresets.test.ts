@@ -22,6 +22,11 @@ describe('Studio preset parity', () => {
     expect(findStudioPresetRecipe({ pipeline: [...getPresetPipeline(PRESETS[0], 'regression'), 'changed'] })).toBeNull()
   })
 
+  it('refuses extra settings beside a matching Studio recipe', () => {
+    const pipeline = getPresetPipeline(PRESETS[0], 'regression')
+    expect(() => findStudioPresetRecipe({ pipeline, split: { type: 'UnknownSplit' } })).toThrow(/split/)
+  })
+
   it('preserves every Simple PLS alternative, CV setting and parameter sweep', async () => {
     const result = importStudioPreset(PRESETS[0], 'regression')
     expect(result.kind).toBe('ready')

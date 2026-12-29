@@ -128,7 +128,7 @@ export function PipelineBuilder({ dataset, pipeline, taskType, datasetLabel, run
   }
   // Model is optional; opening the chooser must leave the pipeline unchanged.
   const removeModel = () => {
-    onChange({ ...pipeline, model: undefined, finetune: undefined })
+    onChange({ ...pipeline, model: undefined, finetune_params: undefined })
     if (selected.kind === 'model') setSelected(pipeline.steps.length ? { kind: 'step', id: pipeline.steps[pipeline.steps.length - 1].id } : { kind: 'cv' })
   }
   const addModel = () => setChoosingModel(true)
@@ -278,16 +278,12 @@ export function PipelineBuilder({ dataset, pipeline, taskType, datasetLabel, run
           }
           return
         }
-        const normalized = normalizeImportedPipeline(parsed)
-        if (normalized) {
-          onChange(sanitizeAutonomousPipeline(normalized))
-          setBlockedNotice(null)
-          setSelected({ kind: 'model' })
-        } else window.alert('Invalid pipeline file: needs a `steps` array and a `model`, all with catalog node types.')
-      } catch {
-        window.alert('Could not parse the file as JSON.')
+        applyPreset(normalizeImportedPipeline(parsed))
+      } catch (error) {
+        window.alert(error instanceof SyntaxError ? 'Could not parse the file as JSON.' : `Invalid pipeline file. ${error instanceof Error ? error.message : error}`)
       }
     }
+    reader.onerror = () => window.alert(`Could not read ${file.name}.`)
     reader.readAsText(file)
   }
 

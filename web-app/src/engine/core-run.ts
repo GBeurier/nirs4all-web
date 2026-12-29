@@ -140,7 +140,8 @@ export async function runCore(ds: MaterializedDataset, dsl: PipelineDSL, opts: R
         const actual = classes.indexOf(actualLabel), predicted = classes.indexOf(predictedLabel)
         if (actual < 0 || predicted < 0 || (ds.classes && ds.classes[i] !== actualLabel)) throw new Error(`Unmatched class label for ${sampleId}.`)
         confusion.matrix[actual][predicted]++
-        predictions.push({ sampleId, observationId, sourceIndex: input.positions[i], actual, predicted, actualLabel, predictedLabel, residual: predicted - actual,
+        // Class positions index the confusion matrix. They have no numeric distance.
+        predictions.push({ sampleId, observationId, sourceIndex: input.positions[i], actual, predicted, actualLabel, predictedLabel, residual: NaN,
           probabilities: probabilities(proba.y_proba?.[probabilityRows ? probabilityRows.get(key)! : j], proba.class_names, classes) })
       } else predictions.push({ sampleId, observationId, sourceIndex: input.positions[i], actual: truth, predicted: value, residual: value - truth })
     })
@@ -184,6 +185,7 @@ export async function runCore(ds: MaterializedDataset, dsl: PipelineDSL, opts: R
   const warnings = [...(fit.run?.warnings ?? []), ...(fit.run?.notices ?? [])]
   if (input.fromFile && identity.repeated) warnings.push(`IO identified "${ds.repetition}" as the sample of each scan. The folds keep each sample together and the scores count it once.`)
   if (input.replaced) warnings.push(`The split step replaces the test rows of the dataset: its ${input.replaced} test rows join the training rows before the split.`)
+  if (input.cut) warnings.push(`The validation unit is Samples: the ${input.cut} declared groups are not used, and one group can be in both the training and the validation part of a fold. For a new group, the validation scores are too good.`)
   if (input.countScans) warnings.push('Scan counts differ. Fitting and ranking count every scan. The displayed scores count each sample once.')
   const choices: Answer[] = fitted.model?.type.startsWith('n4m:aom_pop.') ? await results(fit, 'choices') : []
   const choice = choices.find(c => c.node_id === output && c.variant_id === selected)

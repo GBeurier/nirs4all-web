@@ -4,11 +4,13 @@
 
 - Core runs the pipelines of the page, as in Python, R, Octave and Node.js: files, folds, searches, stacks, predictions and explanations. The default folds are those of Core, so the cross-validation scores of some models move; the final model and its test predictions stay the same.
 - The page uses the folds in an uploaded `folds.csv` and the sample column that IO identifies in metadata. It shows IO warnings about columns left out of the dataset.
+- The groups of an uploaded file stay in one fold, also when the file names repeated scans. Folds that you choose against the groups (`folds.csv`, or Samples as the validation unit) are used, with a warning.
+- An exported pipeline opens again with every setting: no cross-validation, optional branches and the search of a model inside a branch included. A file that the page cannot read completely is refused, and the message names the part.
 - Search results show the parameters of the final fit and identify parameters chosen separately in each fold.
 - The editor counts the combinations Core runs, including sweeps inside branches. Searches support up to 1,000 combinations by default, including zipped choices.
 - Without a split or a cross-validation step, Core uses two folds to choose between pipelines or parameter values. The test rows stay out of that choice. A fixed pipeline still fits once.
 - A split step replaces the dataset's test rows. The run says how many it replaces, and Explain uses the new test and training rows.
-- The results CSV shows class labels. Exported predictions keep the original row numbers even when the pipeline fits only once.
+- The results CSV shows class labels, and no residual between classes. Exported predictions keep the original row numbers even when the pipeline fits only once.
 - The starting pipeline limits the number of components to what the bands and the smallest training fold allow. An excessive setting now gives an error. Earlier fits silently used fewer components.
 - Runs and models kept in the browser by an earlier version are not read. The page says so and deletes nothing.
 - Use the 1.11 series: Methods 1.11, DAG-ML 0.13, DMD 0.3.3, IO 0.8, Formats 0.6.0, Core 0.11, UI 0.4 and Datasets 0.5. The node forms show the parameters and defaults of Methods 1.11.

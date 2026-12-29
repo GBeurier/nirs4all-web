@@ -1,3 +1,4 @@
+import { normalizeImportedPipeline } from '@/components/pipeline/_helpers'
 import * as methods from '@/engine/wasm/methods/index.js'
 import { buildPresetCardModel, getPresetPipeline } from 'nirs4all-ui/pipelines'
 import { expect, it } from 'vitest'
@@ -133,5 +134,11 @@ it('counts the models of the shown task on the gallery card', () => {
     const preset = PRESETS.find((candidate) => candidate.id === presetId)!
     expect(buildPresetCardModel(browserPreset(preset, task)).stats.models, `${presetId} ${task}`)
       .toBe(WEB_PRESETS.filter((entry) => entry.presetId === presetId && entry.task === task).length)
+  }
+})
+
+it('reopens every gallery entry without changing its pipeline', () => {
+  for (const { id, pipeline } of WEB_PRESETS) {
+    expect(normalizeImportedPipeline(JSON.parse(JSON.stringify(pipeline))), id).toEqual(pipeline)
   }
 })

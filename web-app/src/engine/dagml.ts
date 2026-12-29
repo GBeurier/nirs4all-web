@@ -161,22 +161,10 @@ function compatStepEntry(s: PipelineStep): unknown {
   return step
 }
 
-/** Migrate the legacy single inline `branch` block (v1) to a `branch` ContainerNode,
- *  and concatenate it with any explicit `containers`. The editor only writes
- *  `containers`; this keeps old .n4a / persisted sessions runnable. */
-export function effectiveContainers(dsl: PipelineDSL): ContainerNode[] {
-  const out: ContainerNode[] = []
-  if (dsl.branch && dsl.branch.branches.length >= 2) {
-    out.push({ id: 'legacy-branch', container: 'branch', branches: dsl.branch.branches })
-  }
-  if (dsl.containers) out.push(...dsl.containers)
-  return out
-}
-
 /** The single OR-generator container in a pipeline, if exactly one runnable one is
  *  present (one or more alternatives). v1 executes one generator per pipeline. */
 export function activeOrGenerator(dsl: PipelineDSL): ContainerNode | undefined {
-  const gens = effectiveContainers(dsl).filter(isRunnableGenerator)
+  const gens = (dsl.containers ?? []).filter(isRunnableGenerator)
   return gens.length === 1 ? gens[0] : undefined
 }
 
@@ -205,7 +193,7 @@ export function cartesianCombinations(axes: PipelineStep[][][], count?: number):
 /** True when the pipeline contains a generator the host can't yet execute
  *  (more than one generator). The engine surfaces a clear guard. */
 export function hasUnsupportedGenerator(dsl: PipelineDSL): boolean {
-  return effectiveContainers(dsl).filter(isRunnableGenerator).length > 1
+  return (dsl.containers ?? []).filter(isRunnableGenerator).length > 1
 }
 
 /** Expand a generator-OR container into one effective PipelineDSL per alternative.
@@ -219,8 +207,6 @@ export function expandGeneratorVariants(dsl: PipelineDSL): { label: string; dsl:
   const gen = activeOrGenerator(dsl)
   if (!gen) return [{ label: 'base', dsl }]
   const others = (dsl.containers ?? []).filter((c) => c.id !== gen.id)
-  // also fold a migrated legacy branch back in (it lives outside `containers`)
-  const keepLegacyBranch = dsl.branch
   const alternatives = gen.mode === 'cartesian' ? cartesianCombinations(gen.branches.map((axis) => [...(axis.optional ? [[]] : []), ...axis.steps.map((step) => [step])]), gen.count) : gen.branches.map((b) => b.steps)
   return alternatives.map((steps, i) => {
     const b = { steps }
@@ -228,7 +214,7 @@ export function expandGeneratorVariants(dsl: PipelineDSL): { label: string; dsl:
     const label = b.steps.length ? b.steps.map((s) => s.type).join('+') : `option ${i + 1}`
     return {
       label,
-      dsl: { ...dsl, steps: [...dsl.steps, ...altSteps], containers: others.length ? others : undefined, branch: keepLegacyBranch },
+      dsl: { ...dsl, steps: [...dsl.steps, ...altSteps], containers: others.length ? others : undefined },
     }
   })
 }
@@ -288,7 +274,7 @@ export function toCompatDsl(dsl: PipelineDSL): object {
   // (nirs4all-compat concat_transform); generator OR/Cartesian → a `_or_`/
   // `_cartesian_` generator. Containers with <2 branches are skipped (nothing to
   // fuse / no alternatives). Containers carry into dag-ml's graph/lineage.
-  for (const c of effectiveContainers(dsl)) {
+  for (const c of dsl.containers ?? []) {
     if (c.branches.length < 2) continue
     steps.push(compatContainerEntry(c))
   }

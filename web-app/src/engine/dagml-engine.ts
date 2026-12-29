@@ -11,7 +11,7 @@ import { nativePlanForVariant } from './native-plan'
 import { loadLibn4mBackend } from './backends'
 import { isMlJsModelType, loadMlJsBackend } from './mljs-backend'
 import { create_dag_ml_model_manifest, create_dag_ml_node_result } from 'nirs4all'
-import { activeOrGenerator, effectiveContainers, compileWithDagMl, dagMlAvailable, dagMlRtSmokeForcedFailure, expandGeneratorVariants, hasUnsupportedGenerator, loadDagMl, toCompatDsl, type DagMlMod } from './dagml'
+import { activeOrGenerator, compileWithDagMl, dagMlAvailable, dagMlRtSmokeForcedFailure, expandGeneratorVariants, hasUnsupportedGenerator, loadDagMl, toCompatDsl, type DagMlMod } from './dagml'
 import { materializeViaProvider } from './dagml-data'
 import {
   compositeModelPlan, OWNER, PHYSICAL_CLASSIFICATION_REFUSAL, PHYSICAL_SAMPLE_POLICY, physicalShapePlan, predictionResult, refitWithDagMl, replayWithDagMl,
@@ -151,7 +151,7 @@ export class DagMlEngine implements Omit<Engine, 'explain' | 'explainBatch' | 'i
     const modelType = dsl.model.type
     if (hasSearch(dsl)) {
       if (dsl.finetune_params || allSteps(dsl).some(s => s.finetune_params || s.variants?.length)
-        || effectiveContainers(dsl).some(c => c.branches.some(b => b.steps.some(s => s.sweeps)))) {
+        || (dsl.containers ?? []).some(c => c.branches.some(b => b.steps.some(s => s.sweeps)))) {
         throw new Error('This fit cannot tune models or vary branch steps. Remove tuning and step alternatives, or use a sweep on the main pipeline with cross-validation.')
       }
       if (!dsl.cv && [...dsl.steps, dsl.model].some(s => s.sweeps)) {
@@ -352,7 +352,7 @@ export class DagMlEngine implements Omit<Engine, 'explain' | 'explainBatch' | 'i
     // multi-node pipeline we skip both build_execution_plan_json AND the scheduler,
     // and run dag-ml's folds through the leakage-honest libn4m chain below. The
     // scheduler is reserved for model-only (single-node) graphs, which it runs cleanly.
-    const multiNodeGraph = dsl.steps.length > 0 || (dsl.containers?.some((c) => c.container !== 'generator' && c.branches.length >= 2) ?? false) || !!dsl.branch
+    const multiNodeGraph = dsl.steps.length > 0 || (dsl.containers?.some((c) => c.container !== 'generator' && c.branches.length >= 2) ?? false)
     let nativePlanJson: string | undefined
     let variants: VariantPlan[]
     if (multiNodeGraph) {
@@ -748,7 +748,7 @@ export class DagMlEngine implements Omit<Engine, 'explain' | 'explainBatch' | 'i
     // Variant enumeration as on the observation-per-sample lane (native plan for a
     // model-only graph; the existing sweep grid for a multi-node pipeline).
     const baseVariant: VariantPlan = { variant_id: 'variant:base', choices: {}, fingerprint: 'base' }
-    const multiNodeGraph = dsl.steps.length > 0 || (dsl.containers?.some((c) => c.container !== 'generator' && c.branches.length >= 2) ?? false) || !!dsl.branch
+    const multiNodeGraph = dsl.steps.length > 0 || (dsl.containers?.some((c) => c.container !== 'generator' && c.branches.length >= 2) ?? false)
     let variants: VariantPlan[]
     if (multiNodeGraph) variants = await expandSweepVariants(dsl)
     else {

@@ -187,28 +187,6 @@ export interface StepVariant {
   type: string;
   params: Record<string, unknown>;
 }
-export type FinetuneParamType = 'int' | 'float' | 'log_float' | 'categorical';
-export interface FinetuneParam {
-  name: string;
-  type: FinetuneParamType;
-  low?: number;
-  high?: number;
-  /** discretizing step for `float` (and override for `int`) → lowers to a `range` generator */
-  step?: number;
-  /** sample count for `log_float` → lowers to a `log_range` generator */
-  count?: number;
-  choices?: (string | number)[];
-}
-/** @deprecated Legacy import-only shape. normalizeImportedPipeline migrates this
- *  to explicit model sweeps because the browser build does not ship Optuna. */
-export interface FinetuneSpec {
-  enabled: boolean;
-  n_trials: number;
-  approach?: 'grouped' | 'individual';
-  eval_mode?: 'best' | 'mean';
-  params: FinetuneParam[];
-}
-
 export interface PipelineStep {
   id: string; // unique instance id
   type: string; // node catalog `type` token (e.g. 'n4m:preprocessing.scatter.snv', 'n4m:models.pls.pls_regression')
@@ -272,13 +250,6 @@ export interface ContainerNode {
   count?: number;
 }
 
-/** v1 back-compat shim: the old single inline feature-union block (one branch
- *  array). normalizeImportedPipeline / loadSession migrate it to a `branch`
- *  ContainerNode so old .n4a / persisted sessions still restore. */
-export interface BranchBlock {
-  branches: PipelineBranch[];
-}
-
 export interface PipelineDSL {
   name: string;
   /** optional train/test split operator applied BEFORE cross-validation: it
@@ -294,9 +265,6 @@ export interface PipelineDSL {
    *  generator), applied AFTER `steps` and BEFORE the model. Each container holds
    *  nested sub-pipelines and renders as a foldable tree node. */
   containers?: ContainerNode[];
-  /** DEPRECATED — the old single inline feature-union block. Read on restore and
-   *  migrated to `containers`; never written by the editor. */
-  branch?: BranchBlock;
   /** terminal estimator — OPTIONAL: a pipeline can be preprocessing-only
    *  (transform preview) or split+preproc with no model. The engine refuses to
    *  score/run a no-model pipeline; the editor surfaces a clear guard. */
@@ -305,8 +273,6 @@ export interface PipelineDSL {
    *  A search without either split uses Core's default validation folds.
    *  A fixed pipeline without either split fits once on the training rows. */
   cv?: { folds: number; seed: number; strategy?: 'auto' | 'sample' | 'group' };
-  /** @deprecated Legacy import-only field; runtime ignores it. */
-  finetune?: FinetuneSpec;
   finetune_params?: Record<string, unknown>;
   /** DSL-level cartesian/zip expansion → `generation_strategy` / `max_variants` */
   generation?: { strategy: 'cartesian' | 'zip'; maxVariants?: number };

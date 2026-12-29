@@ -71,16 +71,6 @@ describe('toCompatDsl generator DSL', () => {
     ])
   })
 
-  it('ignores legacy finetune fields; web search is explicit sweeps only', () => {
-    const out = toCompatDsl(basePipeline({
-      model: { id: 'm', type: 'n4m:models.pls.pls_regression', params: {}, sweeps: { n_components: { type: 'or', choices: [5, 10] } } },
-      finetune: { enabled: true, n_trials: 10, params: [{ name: 'scale', type: 'categorical', choices: ['a', 'b', 'c'] }] },
-    }))
-    const gens = modelStep(out).generators as Record<string, unknown>[]
-    expect(gens).toEqual([{ kind: 'or', param: 'n_components', values: [5, 10] }])
-    expect(modelStep(out).tuning).toBeUndefined()
-  })
-
   it('emits DSL-level generation_strategy + max_variants (dsl.rs:39/41)', () => {
     const out = toCompatDsl(basePipeline({ generation: { strategy: 'cartesian', maxVariants: 64 } })) as Record<string, unknown>
     expect(out.generation_strategy).toBe('cartesian')
@@ -104,10 +94,10 @@ describe('toCompatDsl generator DSL', () => {
     // dag-ml lower_concat_transform_step (dsl.rs:1742) → PipelineDslConcatTransformStep
     // { branches:[PipelineDslConcatBranch{id,steps}] } (dsl.rs:379-403).
     const out = toCompatDsl(basePipeline({
-      branch: { branches: [
+      containers: [{ id: 'union', container: 'branch', branches: [
         { id: 'snv', steps: [{ id: 'a', type: 'n4m:preprocessing.scatter.snv', params: {} }] },
         { id: 'd1', steps: [{ id: 'b', type: 'n4m:preprocessing.derivatives.savitzky_golay', params: { deriv: 1 } }] },
-      ] },
+      ] }],
     })) as { pipeline: Record<string, unknown>[] }
     const ct = out.pipeline.find((s) => 'concat_transform' in s) as { concat_transform: Record<string, unknown[]> }
     expect(ct).toBeDefined()
@@ -115,11 +105,6 @@ describe('toCompatDsl generator DSL', () => {
     // bare SNV lowers to the "SNV" string sugar; SG carries preprocessing+params
     expect(ct.concat_transform.snv).toEqual(['SNV'])
     expect(ct.concat_transform.d1).toEqual([{ preprocessing: 'n4m:preprocessing.derivatives.savitzky_golay', params: { deriv: 1 } }])
-  })
-
-  it('skips the branch block when fewer than 2 branches (FEATURE 2)', () => {
-    const out = toCompatDsl(basePipeline({ branch: { branches: [{ id: 'only', steps: [] }] } })) as { pipeline: Record<string, unknown>[] }
-    expect(out.pipeline.some((s) => 'concat_transform' in s)).toBe(false)
   })
 })
 
@@ -251,11 +236,6 @@ describe('countVariants (Core recipe expansion)', () => {
       model: { id: 'm', type: 'n4m:models.pls.pls_regression', params: {}, sweeps: { n_components: { type: 'or', choices: [5, 10, 20] } } },
       generation: { strategy: 'zip' },
     }))).rejects.toThrow(/same number of choices/)
-  })
-  it('does not count legacy finetune fields', async () => {
-    expect(await countVariants(basePipeline({
-      finetune: { enabled: true, n_trials: 25, params: [{ name: 'alpha', type: 'float', low: 0, high: 1 }] },
-    }))).toBe(1)
   })
 })
 

@@ -5,7 +5,7 @@
 // matrices are intentionally NOT persisted (localStorage is small) — only the
 // bundled-sample id is, so demo sessions restore in full and uploads are
 // re-dropped. Typed arrays in the fitted model round-trip via the n4a codec.
-import { MAIN_CHAIN_CATEGORIES, nodeByType } from '@/catalog/nodes'
+import { normalizeImportedPipeline } from '@/components/pipeline/_helpers'
 import { SAMPLES, type SampleId } from '@/data/samples'
 import { trainingRowSteps } from '@/engine/orchestrate'
 import { parseFeatureIdentity } from '@/engine/feature-identity'
@@ -33,55 +33,14 @@ export interface Session {
 }
 
 // Restored data is untrusted (manual edits, a catalog that dropped an operator
-// between versions, a half-written value): validate shape + catalog membership
+// between versions, a half-written value): the reader of pipeline files checks it
 // before it reaches the editor/run/predict, else fall back to defaults.
 function validPipeline(p: unknown): PipelineDSL | undefined {
-  if (!p || typeof p !== 'object') return undefined
-  const dsl = p as PipelineDSL
-  if (!Array.isArray(dsl.steps)) return undefined
-  // cv is OPTIONAL (refit-only run); if present it must be well-formed.
-  if (dsl.cv !== undefined && (typeof dsl.cv.folds !== 'number' || typeof dsl.cv.seed !== 'number')) return undefined
-  if (!dsl.steps.every((s) => s && typeof s.type === 'string' && MAIN_CHAIN_CATEGORIES.includes(nodeByType(s.type)?.category ?? ''))) return undefined
-  // containers are OPTIONAL (the recursive DAG tree); if present, validate each
-  // against the catalog. branch/concat/merge branches hold preprocessing nodes;
-  // generator branches hold preprocessing nodes too (the alternative sub-chains).
-  // A malformed container fails the whole restore.
-  if (dsl.containers !== undefined) {
-    if (!Array.isArray(dsl.containers)) return undefined
-    const okContainer = (c: unknown): boolean => {
-      if (!c || typeof c !== 'object') return false
-      const cn = c as { container?: unknown; branches?: unknown; mode?: unknown }
-      if (!['branch', 'concat_transform', 'merge', 'generator'].includes(String(cn.container))) return false
-      if (!Array.isArray(cn.branches)) return false
-      return cn.branches.every(
-        (b) => b && typeof b === 'object' && Array.isArray((b as { steps?: unknown }).steps) &&
-          (b as { steps: unknown[] }).steps.every((s) => s && typeof (s as { type?: unknown }).type === 'string' && ['preprocessing', 'model'].includes(nodeByType((s as { type: string }).type)?.category ?? '')),
-      )
-    }
-    if (!dsl.containers.every(okContainer)) return undefined
+  try {
+    return normalizeImportedPipeline(p)
+  } catch {
+    return undefined
   }
-  // legacy `branch` block (v1) — if present, every branch step must be a known
-  // preprocessing node. (Migrated to `containers` at load by migrateLegacyBranch.)
-  if (dsl.branch !== undefined) {
-    if (!dsl.branch || !Array.isArray(dsl.branch.branches)) return undefined
-    const branchesOk = dsl.branch.branches.every(
-      (b) => b && Array.isArray(b.steps) && b.steps.every((s) => s && typeof s.type === 'string' && nodeByType(s.type)?.category === 'preprocessing'),
-    )
-    if (!branchesOk) return undefined
-  }
-  // model is OPTIONAL (preprocessing-only pipelines persist too); but if present
-  // it must be a known catalog model. A malformed/unknown model is dropped to
-  // undefined rather than failing the whole restore.
-  if (dsl.model !== undefined) {
-    if (typeof dsl.model.type !== 'string' || !nodeByType(dsl.model.type)) return undefined
-  }
-  // split is OPTIONAL; if present it must be a known split-category catalog node.
-  if (dsl.split !== undefined) {
-    if (typeof dsl.split.type !== 'string') return undefined
-    const sdef = nodeByType(dsl.split.type)
-    if (!sdef || sdef.category !== 'split') return undefined
-  }
-  return dsl
 }
 function sessionOnly(model: LoadedModel['model']) {
   return (model.state as { external?: boolean } | null)?.external || trainingRowSteps(model).length > 0
