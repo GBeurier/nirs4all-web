@@ -246,7 +246,10 @@ import numpy as np
 from sklearn.cross_decomposition import PLSRegression
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
-from nirs4all.operators.transforms import StandardNormalVariate
+
+def snv(spectra):
+    return (spectra - spectra.mean(axis=1, keepdims=True)) / spectra.std(axis=1, keepdims=True)
+
 
 fixture_dir = Path(sys.argv[1])
 artifact_path = Path(sys.argv[2])
@@ -301,9 +304,8 @@ if seen_validation != set(range(X.shape[0])):
 
 predictions_by_index = {}
 for train_idx, val_idx in fold_indices:
-    transform = StandardNormalVariate()
-    X_train = transform.fit_transform(X[train_idx], y[train_idx])
-    X_val = transform.transform(X[val_idx])
+    X_train = snv(X[train_idx])
+    X_val = snv(X[val_idx])
     regressor = PLSRegression(n_components=n_components)
     regressor.fit(X_train, y[train_idx])
     pred = np.asarray(regressor.predict(X_val), dtype=np.float64).reshape(-1)
@@ -314,7 +316,7 @@ predicted = np.asarray([predictions_by_index[index] for index in range(X.shape[0
 residual = predicted - y
 payload = {
     "status": "available",
-    "source": "full Python nirs4all StandardNormalVariate + sklearn.cross_decomposition.PLSRegression over Web/WASM emitted folds",
+    "source": "NumPy SNV + sklearn.cross_decomposition.PLSRegression over Web/WASM emitted folds",
     "python": platform.python_version(),
     "repository_artifact_sha256": __import__("hashlib").sha256(artifact_path.read_bytes()).hexdigest(),
     "dataset": {

@@ -391,7 +391,10 @@ import numpy as np
 from sklearn.cross_decomposition import PLSRegression
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
-from nirs4all.operators.transforms import StandardNormalVariate
+
+def snv(spectra):
+    return (spectra - spectra.mean(axis=1, keepdims=True)) / spectra.std(axis=1, keepdims=True)
+
 
 fixture_dir = Path(sys.argv[1])
 pipeline_path = Path(sys.argv[2])
@@ -468,9 +471,8 @@ fold_assignment_sha256 = hashlib.sha256(
 
 predictions_by_index = {}
 for train_idx, val_idx in fold_indices:
-    transform = StandardNormalVariate()
-    X_train = transform.fit_transform(X[train_idx], y[train_idx])
-    X_val = transform.transform(X[val_idx])
+    X_train = snv(X[train_idx])
+    X_val = snv(X[val_idx])
     regressor = PLSRegression(n_components=n_components)
     regressor.fit(X_train, y[train_idx])
     pred = np.asarray(regressor.predict(X_val), dtype=np.float64).reshape(-1)
@@ -482,7 +484,7 @@ residual = predicted - y
 rmse = float(math.sqrt(mean_squared_error(y, predicted)))
 payload = {
     "status": "available",
-    "source": "full Python nirs4all StandardNormalVariate + sklearn.cross_decomposition.PLSRegression over dag-ml emitted folds",
+    "source": "NumPy SNV + sklearn.cross_decomposition.PLSRegression over dag-ml emitted folds",
     "python": platform.python_version(),
     "open_pipeline": {
         "status": "passed",
@@ -575,7 +577,7 @@ async function computePythonOracle(repository, foldAssignments) {
   return {
     status: 'not_available',
     reason: 'python_oracle_harness_unavailable',
-    detail: 'The browser app remains client-side only; Python is only a test-harness oracle. This environment could not run the Python 3.11 + nirs4all/sklearn oracle.',
+    detail: 'The browser app remains client-side only; Python is only a test-harness oracle. This environment could not run the NumPy and scikit-learn oracle.',
     attempted,
   }
 }

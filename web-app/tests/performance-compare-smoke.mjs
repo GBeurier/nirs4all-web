@@ -223,7 +223,7 @@ function assertDagMlRun(value, dataset, pipeline) {
   assertRegressionScore(refit, 'REFIT Test')
   const nativeRefit = assertRecord(run.nativeRefit, 'fitted native REFIT state')
   const pkg = assertRecord(JSON.parse(nativeRefit.packageJson), 'native REFIT package')
-  if (nativeRefit.schemaVersion !== 1 || pkg.schema_version !== 1 || !/^[a-f0-9]{64}$/.test(pkg.package_fingerprint) || pkg.package_fingerprint !== lineage.packageFingerprint) throw new Error('native package fingerprint differs from REFIT lineage')
+  if (nativeRefit.schemaVersion !== 1 || pkg.schema_version !== 2 || !/^[a-f0-9]{64}$/.test(pkg.package_fingerprint) || pkg.package_fingerprint !== lineage.packageFingerprint) throw new Error('native package fingerprint differs from REFIT lineage')
   const trainingRelations = assertRecord(pkg.training_relations, 'native REFIT training relations')
   if (!Array.isArray(pkg.training_sample_ids) || !Array.isArray(trainingRelations.records)) throw new Error('native REFIT package has no training sample identities or relations')
   const packageIds = pkg.training_sample_ids
