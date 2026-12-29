@@ -22,7 +22,7 @@ npm run dev             # Vite dev server
 npm run build           # served static site → dist/  (WASM lazy-loaded; primary deliverable)
 npm run build:single    # single offline HTML → dist-single/index.html (file://; ALL wasm inlined, ~17 MB)
 npm run typecheck       # tsc --noEmit — part of the green gate; `vite build` does NOT typecheck
-npm run test            # vitest (node env) — engine numerics, materializer, CSV builder
+npm run test            # vitest (node env) — engine numerics, materializer, IO integration
 npm run validate:catalog# fail if any node claims a libn4m ABI symbol that isn't exported upstream
 npm run wasm            # scripts/build-wasm.sh — rebuild & stage all WASM (formats, io, methods, dag-ml)
 
@@ -162,8 +162,9 @@ Load-bearing concepts (require reading several files):
   new-spectra file (and a separate reference file) through io too (`readPredictionFile`,
   `readReferenceFile`): io decides delimiter, header row and column roles, Web checks the owner output
   against the model's feature count and reports header vs positional from io's header unit.
-  `src/data/dataset.ts` (`buildDataset`) survives only as a TEST ORACLE for the io-vs-CSV parity
-  test and fixtures, never a runtime fallback. Target-less datasets are allowed (explore/
+  The array host reads its projected values, metadata, row names, partitions and bands through Core.
+  IO supplies the automatic task for a single usable target. Older workspaces and individual
+  columns without an IO decision keep their previous defaults. Target-less datasets are allowed (explore/
   predict), and the *engine* refuses to train without targets. `src/data/samples.ts` bundles four
   real demos via `?raw`; they are assembled by io like any upload.
 
@@ -225,8 +226,8 @@ Load-bearing concepts (require reading several files):
 - `vite build` succeeds even with type errors — always run `npm run typecheck` separately.
 - libn4m does **not** clamp `n_components`; `orchestrate.ts` clamps it to `min(n_components, n, p)`
   per fit. Keep that clamp when touching the run loop.
-- Classification class vocabulary must be sorted **consistently** between `dataset.ts`/`samples.ts`
-  (`encodeTarget`) and `orchestrate.ts` (`classInfo`) — both `.sort()` — or PLS-DA labels mislabel.
+- Classification class vocabulary must be sorted **consistently** between `targets.ts`
+  (`classProjection`) and `orchestrate.ts` (`classInfo`) — both `.sort()` — or PLS-DA labels mislabel.
 - Smoke selectors depend on exact strings: `"Run pipeline"`, `"CV Scores"`, the
   `"{n} samples × {n} wavelengths"` badge, the sample-button text (`Fruit purée`, `NIR protein`,
   `7 classes`), and `"compiled by dag-ml"`. Don't rename these without updating `tests/*.mjs`.

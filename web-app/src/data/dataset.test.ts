@@ -1,188 +1,30 @@
-import { describe, expect, it } from 'vitest'
-import { classInfo } from '@/engine/orchestrate'
-import { buildDataset, datasetInputName, encodeTarget, inferTaskType, isTestName, reencodeTarget, summarize, type RawFile } from './dataset'
+import { expect, it } from 'vitest'
+import { materializeArrays, summarize } from './dataset'
+import { setTargetTask } from './targets'
 
-const xTrain = '1000;1010;1020;1030\n0.10;0.12;0.15;0.14\n0.11;0.13;0.16;0.15\n0.09;0.11;0.14;0.13\n0.12;0.14;0.17;0.16'
-const yTrain = 'protein\n11.2\n10.7\n14.1\n9.8'
-const xTest = '1000;1010;1020;1030\n0.10;0.12;0.15;0.14\n0.11;0.13;0.16;0.15'
-const yTest = 'protein\n11.0\n10.9'
-
-describe('buildDataset', () => {
-  it.each(['Mtrain.csv', 'M_train.csv', 'metadata.csv', 'M_features_train.csv', 'M_reference_train.csv'])('names and reads X when %s and targets precede spectra', (metadataName) => {
-    const files: RawFile[] = [
-      { name: metadataName, text: 'sample_id;batch\nS1;1\nS2;2\nS3;1\nS4;2' },
-      { name: 'Ytrain.csv', text: yTrain },
-      { name: 'Xtest.csv', text: xTest },
-      { name: 'Xtrain.csv', text: xTrain },
-      { name: 'Ytest.csv', text: yTest },
-    ]
-    const ds = buildDataset(files)
-    expect(datasetInputName(files)).toBe('Xtrain.csv')
-    expect(ds.nFeatures).toBe(4)
-    expect(ds.axis).toEqual([1000, 1010, 1020, 1030])
-    expect(Array.from(ds.X.slice(0, 4))).toEqual([0.10, 0.12, 0.15, 0.14])
-    expect(Array.from(ds.y)).toEqual([11.2, 10.7, 14.1, 9.8, 11.0, 10.9])
-    expect(ds.sampleIds.slice(0, 4)).toEqual(['S1', 'S2', 'S3', 'S4'])
-    expect(ds.metadata).toEqual([{ name: 'batch', kind: 'numeric', values: [1, 2, 1, 2, null, null] }])
+it('keeps array row order, named observations, bands and masks with a declared quantitative target', async () => {
+  const ds = await materializeArrays({
+    nSamples: 4, nFeatures: 2, X: [1, 2, NaN, 4, 5, 6, 7, 8], axis: [1100, 1000], axisUnit: 'nm',
+    y: [10, NaN, 30, 40], targetName: 'protein', taskType: 'regression',
+    metadata: [{ name: 'site', kind: 'categorical', values: ['001', '002', null, 'A'] }],
+    sampleIds: ['β', '001', 'α', '3'], partitions: ['test', 'train', 'train', 'train'],
   })
-
-  it.each(['Mango_spectra.csv', 'Mixture_spectra.csv'])('keeps %s as a feature file', (name) => {
-    expect(datasetInputName([{ name }])).toBe(name)
-    expect(buildDataset([{ name, text: xTrain }]).nFeatures).toBe(4)
-  })
-
-  it('assembles train/test from the X/y convention with a wavelength axis', () => {
-    const files: RawFile[] = [
-      { name: 'X_train.csv', text: xTrain },
-      { name: 'y_train.csv', text: yTrain },
-      { name: 'X_test.csv', text: xTest },
-      { name: 'y_test.csv', text: yTest },
-    ]
-    const ds = buildDataset(files, 'fruit')
-    expect(ds.nFeatures).toBe(4)
-    expect(ds.nSamples).toBe(6)
-    expect(ds.partitions.filter((p) => p === 'train').length).toBe(4)
-    expect(ds.partitions.filter((p) => p === 'test').length).toBe(2)
-    expect(ds.axis).toEqual([1000, 1010, 1020, 1030])
-    expect(ds.axisUnit).toBe('nm')
-    expect(ds.taskType).toBe('regression')
-    expect(ds.X[0]).toBeCloseTo(0.1)
-    expect(ds.y[0]).toBeCloseTo(11.2)
-    const s = summarize(ds)
-    expect(s.nTrain).toBe(4)
-    expect(s.yStats?.max).toBeCloseTo(14.1)
-  })
-
-  it.each([['Xcal', 'Ycal', 'Xval', 'Yval'], ['Xval', 'Yval', 'Xcal', 'Ycal'], ['X_cal', 'Y_cal', 'X_val', 'Y_val']])('reads %s/%s as train and the val files as test, in any upload order', (x, y, xv, yv) => {
-    const ds = buildDataset([
-      { name: `${x}.csv`, text: x.includes('val') ? xTest : xTrain },
-      { name: `${y}.csv`, text: y.includes('val') ? yTest : yTrain },
-      { name: `${xv}.csv`, text: xv.includes('val') ? xTest : xTrain },
-      { name: `${yv}.csv`, text: yv.includes('val') ? yTest : yTrain },
-    ])
-    expect(ds.partitions.filter((p) => p === 'train')).toHaveLength(4)
-    expect(ds.partitions.filter((p) => p === 'test')).toHaveLength(2)
-    expect(Array.from(ds.y)).toEqual([11.2, 10.7, 14.1, 9.8, 11.0, 10.9])
-  })
-
-  it('treats `val` as a partition token only', () => {
-    for (const name of ['Xval', 'Yval', 'Mval', 'X_val', 'val_spectra', 'Xtest', 'validation', 'holdout']) expect(isTestName(name.toLowerCase())).toBe(true)
-    for (const name of ['interval', 'xcal', 'mcal', 'x_train', 'evaluated', 'xvalue']) expect(isTestName(name)).toBe(false)
-  })
-
-  it('keeps empty targets missing instead of a value or a class', () => {
-    const ds = buildDataset([{ name: 'X_train.csv', text: xTrain }, { name: 'y_train.csv', text: 'protein\n11.2\n\n14.1\n10' }])
-    expect(ds.taskType).toBe('regression')
-    expect(Array.from(ds.y).map(Number.isNaN)).toEqual([false, true, false, false])
-    expect(inferTaskType([NaN, NaN, NaN], ['A', '', 'B'])).toBe('binary')
-    const { y, classes } = encodeTarget(Float64Array.from([NaN, NaN, NaN, 1, NaN]), ['A', '', 'B', '1', ''], 'multiclass')
-    expect(classes).toEqual(['A', '', 'B', '1', ''])
-    expect(Array.from(y)).toEqual([1, NaN, 2, 0, NaN])
-  })
-
-  it('infers classification from few-valued integer / label targets', () => {
-    expect(inferTaskType([0, 1, 0, 1, 1, 0], undefined)).toBe('binary')
-    expect(inferTaskType([], ['A', 'B', 'C', 'A'])).toBe('multiclass')
-    expect(inferTaskType([11.2, 10.7, 14.1, 9.8, 12.3], undefined)).toBe('regression')
-  })
+  expect(ds.metadata?.[0].values).toEqual(['001', '002', null, 'A'])
+  expect(ds.axis).toEqual([1100, 1000])
+  expect(ds.sampleIds).toEqual(['β', '001', 'α', '3'])
+  expect(ds.partitions).toEqual(['test', 'train', 'train', 'train'])
+  expect([...ds.X]).toEqual([1, 2, NaN, 4, 5, 6, 7, 8])
+  expect([...ds.y]).toEqual([10, NaN, 30, 40])
+  expect(summarize(ds)).toMatchObject({ nTrain: 3, nTest: 1, yStats: { max: 40 } })
+  expect(setTargetTask(ds, 'multiclass').classes).toEqual(['10', '', '30', '40'])
 })
 
-const x5 = '1000;1010;1020\n0.10;0.12;0.15\n0.11;0.13;0.16\n0.09;0.11;0.14\n0.12;0.14;0.17\n0.13;0.15;0.18'
-
-describe('missing values in the target', () => {
-  it('does not make a blank label a class of a multiclass target', () => {
-    const ds = buildDataset([{ name: 'X.csv', text: x5 }, { name: 'y.csv', text: 'A\n\nB\nA\nC' }])
-    expect(ds.taskType).toBe('multiclass')
-    expect(ds.classes).toEqual(['A', '', 'B', 'A', 'C'])
-    expect(Array.from(ds.y)).toEqual([0, NaN, 1, 0, 2])
-    expect(summarize(ds).classes).toEqual([{ label: 'A', count: 2 }, { label: 'B', count: 1 }, { label: 'C', count: 1 }])
+it('keeps projected class codes when the first row is held out', async () => {
+  const ds = await materializeArrays({
+    nSamples: 3, nFeatures: 1, X: [0, 1, 2], axis: [0], axisUnit: 'index',
+    y: [0, 1, 1], classes: ['10', '2', '2'], targetName: 'grade', taskType: 'binary',
+    partitions: ['test', 'train', 'train'], sampleIds: ['x', 'y', 'z'],
   })
-
-  it('does not count a missing label toward the number of classes', () => {
-    const ds = buildDataset([{ name: 'X.csv', text: x5 }, { name: 'y.csv', text: 'A\n\nB\nA\nB' }])
-    expect(ds.taskType).toBe('binary')
-    expect(Array.from(ds.y)).toEqual([0, NaN, 1, 0, 1])
-  })
-
-  it('keeps a missing integer class label missing instead of mapping it to a class', () => {
-    const x = Array.from({ length: 12 }, (_, i) => `0.${i + 10};0.${i + 20};0.${i + 30}`).join('\n')
-    const y = '1\n2\n\n1\n2\n1\n2\n1\n2\n2\n1\n1'
-    const ds = buildDataset([{ name: 'X.csv', text: `1000;1010;1020\n${x}` }, { name: 'y.csv', text: y }])
-    expect(ds.taskType).toBe('binary')
-    expect(ds.classes).toEqual(['1', '2', '', '1', '2', '1', '2', '1', '2', '2', '1', '1'])
-    expect(Array.from(ds.y)).toEqual([0, 1, NaN, 0, 1, 0, 1, 0, 1, 1, 0, 0])
-    expect(classInfo(ds).classNames).toEqual(['1', '2'])
-  })
-
-  it('leaves a missing label out of the class vocabulary and index of the engine', () => {
-    const ds = buildDataset([{ name: 'X.csv', text: x5 }, { name: 'y.csv', text: 'A\n\nB\nA\nC' }])
-    const { classNames, classIdx } = classInfo(ds)
-    expect(classNames).toEqual(['A', 'B', 'C'])
-    expect(Array.from(classIdx)).toEqual([0, -1, 1, 0, 2])
-  })
-
-  it('keeps a missing label missing when the task type is overridden', () => {
-    const ds = buildDataset([{ name: 'X.csv', text: x5 }, { name: 'y.csv', text: 'y\n10\n\n30\n40\n50' }])
-    const enc = reencodeTarget(ds, 'multiclass')
-    expect(enc.classes).toEqual(['10', '', '30', '40', '50'])
-    expect(Array.from(enc.y)).toEqual([0, NaN, 1, 2, 3])
-    expect(Array.from(reencodeTarget({ ...ds, taskType: 'multiclass', ...enc }, 'regression').y)).toEqual([10, NaN, 30, 40, 50])
-  })
-
-  it('keeps a missing value missing when the dataset has no raw labels', () => {
-    const ds = buildDataset([{ name: 'X.csv', text: x5 }, { name: 'y.csv', text: 'y\n10\n\n30\n40\n50' }])
-    expect(reencodeTarget({ ...ds, labelsRaw: undefined }, 'multiclass').classes).toEqual(['10', '', '30', '40', '50'])
-  })
-
-  it('ignores missing labels when inferring the task type', () => {
-    expect(inferTaskType([10, NaN, 30, 40, 50], ['10', '', '30', '40', '50'])).toBe('regression')
-    expect(inferTaskType([NaN, NaN], ['', ''])).toBe('regression')
-    expect(inferTaskType([], ['A', '', 'B', ''])).toBe('binary')
-  })
-})
-
-describe('blank lines in a single-column target', () => {
-  it('keeps every target on its own spectrum around an interior blank line', () => {
-    const ds = buildDataset([{ name: 'X.csv', text: x5 }, { name: 'y.csv', text: 'protein\n11.2\n\n14.1\n9.8\n12.0' }])
-    expect(ds.taskType).toBe('regression')
-    expect(Array.from(ds.y)).toEqual([11.2, NaN, 14.1, 9.8, 12.0])
-  })
-
-  it('keeps a leading blank value in a headerless target aligned', () => {
-    const ds = buildDataset([{ name: 'X.csv', text: x5 }, { name: 'y.csv', text: '\n11.2\n14.1\n9.8\n12.0' }])
-    expect(Array.from(ds.y)).toEqual([NaN, 11.2, 14.1, 9.8, 12.0])
-  })
-
-  it('keeps a blank value that is followed by more values and a final newline', () => {
-    const ds = buildDataset([{ name: 'X.csv', text: x5 }, { name: 'y.csv', text: 'protein\n11.2\n14.1\n9.8\n\n12.0\n' }])
-    expect(Array.from(ds.y)).toEqual([11.2, 14.1, 9.8, NaN, 12.0])
-  })
-
-  it('does not turn trailing newlines of the spectra and target files into samples', () => {
-    const ds = buildDataset([{ name: 'X.csv', text: `${x5}\n\n` }, { name: 'y.csv', text: 'protein\n11.2\n10.7\n14.1\n9.8\n12.0\n\n\n' }])
-    expect(ds.nSamples).toBe(5)
-    expect(Array.from(ds.y)).toEqual([11.2, 10.7, 14.1, 9.8, 12.0])
-  })
-})
-
-describe('missing values in the spectra', () => {
-  it('reads a text cell in a spectrum as NaN without shifting the sample', () => {
-    const x = '1000;1010;1020\n0.10;NA;0.15\nNA;0.13;0.16\n0.09;0.11;0.14'
-    const ds = buildDataset([{ name: 'X.csv', text: x }, { name: 'y.csv', text: 'y\n1.5\n2.5\n3.5' }])
-    expect(ds.nSamples).toBe(3)
-    expect(ds.axis).toEqual([1000, 1010, 1020])
-    expect(Array.from(ds.X)).toEqual([0.10, NaN, 0.15, NaN, 0.13, 0.16, 0.09, 0.11, 0.14])
-    expect(Array.from(ds.y)).toEqual([1.5, 2.5, 3.5])
-  })
-
-  it('reads an empty spectra cell as NaN', () => {
-    const ds = buildDataset([{ name: 'X.csv', text: '1000;1010;1020\n0.10;;0.15\n0.11;0.13;0.16' }])
-    expect(Array.from(ds.X)).toEqual([0.10, NaN, 0.15, 0.11, 0.13, 0.16])
-  })
-
-  it('does not take a headerless first spectrum that starts with a missing value for a header', () => {
-    const ds = buildDataset([{ name: 'X.csv', text: ';0.12;0.15\n0.11;0.13;0.16\n0.09;0.11;0.14' }])
-    expect(ds.nSamples).toBe(3)
-    expect(Array.from(ds.X.slice(0, 3))).toEqual([NaN, 0.12, 0.15])
-  })
+  expect([...ds.y]).toEqual([0, 1, 1])
+  expect(ds.classes).toEqual(['10', '2', '2'])
 })

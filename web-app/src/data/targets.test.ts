@@ -9,7 +9,8 @@ import { initSync as initDagMl } from '@/engine/wasm/dagml/dag_ml_wasm.js'
 import { initSync as initData } from '@/engine/wasm/dagml-data/dag_ml_data_wasm.js'
 import { initSync as initDatasets } from '@/engine/wasm/datasets/nirs4all_datasets_wasm.js'
 import type { DatasetTarget, MaterializedDataset, PipelineDSL } from '@/engine/types'
-import { analyzeFiles, assembleDataset, ingestFiles, ioRetainedOf, replaceMissingSpectra } from './wasm-io'
+import { load_data_io_wasm } from '@/engine/nirs4all-core'
+import { analyzeFiles, mapAssembledToMaterialized, ingestFiles, ioRetainedOf, replaceMissingSpectra } from './wasm-io'
 import {
   inferTargetTask, keptMissingSpectraNotice, prepareRunDataset, projectTarget, renameTarget, runSelectionEffect, selectDatasetTarget,
   setTargetTask, textLabelsAmongNumbers,
@@ -259,7 +260,8 @@ async function withFeatureNa(files: { name: string; bytes: Uint8Array }[], na: R
   const analysis = await analyzeFiles(files)
   const spec = structuredClone(analysis.plan!.resolved_spec!)
   for (const source of spec.sources!) if (source.role === 'features') source.params = { ...source.params, na }
-  return assembleDataset(analysis.decoded, { ...analysis.plan, resolved_spec: spec }, files)
+  const { io } = await load_data_io_wasm()
+  return mapAssembledToMaterialized(io.assembleDataset(files, [], JSON.stringify(spec)))
 }
 
 describe('target projection (pure)', () => {
@@ -315,4 +317,14 @@ describe('target projection (pure)', () => {
     expect([0, 1, 2].map((row) => hasTarget(view, row))).toEqual([true, false, true])
     expect(withIds.nSamples).toBe(4) // the loaded dataset is not modified
   })
+})
+
+it('uses IO’s task for a short integer column and keeps a quantitative override for a run', async () => {
+  const ds = await ingest([csv('Xtrain.csv', ['a;b', '1;2', '3;4', '5;6', '7;8']), csv('Ytrain.csv', ['t', '1', '2', '3', '4'])])
+  expect(ioRetainedOf(ds)?.analysis.plan?.task_type?.value).toBe('multiclass')
+  expect(ds.taskType).toBe('multiclass')
+  expect([...ds.y]).toEqual([0, 1, 2, 3])
+  const { dataset } = prepareRunDataset(setTargetTask(ds, 'regression'), { target: 't', missingValues: 'exclude_samples' })
+  expect([...dataset.y]).toEqual([1, 2, 3, 4])
+  expect(dataset.classes).toBeUndefined()
 })

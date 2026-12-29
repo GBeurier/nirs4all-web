@@ -50,7 +50,7 @@ export function DatasetConfigDialog({ open, ds, analysis, onOpenChange, onApply 
   const chooseTarget = (name: string) => {
     setTargetName(name)
     const target = ds.targets?.find((candidate) => candidate.name === name)
-    if (target) setTaskType(name === ds.targetName ? ds.taskType : target.taskType ?? inferTargetTask(target))
+    if (target) setTaskType(name === ds.targetName ? ds.taskType : inferTargetTask(target))
   }
   const [testFraction, setTestFraction] = useState(0.2)
   const [repetition, setRepetition] = useState(ds.repetition ?? NO_REPETITION)

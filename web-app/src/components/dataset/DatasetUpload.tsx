@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react'
 import { Upload, FileText, FileUp, Loader2, ShieldCheck, Sparkles, AlertTriangle } from 'lucide-react'
-import { datasetInputName } from '@/data/dataset'
 import { SAMPLES } from '@/data/samples'
 import { ingestFiles } from '@/data/wasm-io'
 import type { DatasetUploadProps } from '@/components/contracts'
@@ -26,7 +25,6 @@ export function DatasetUpload({ onDataset, onLoadSample, onImportModel, busy: bu
     setLocalError(null)
     const files = Array.from(fileList)
     if (files.length === 0) return
-    const name = datasetInputName(files)
     setBusyLocal(true)
     try {
       // Every upload — delimited text and vendor formats alike — goes through the
@@ -36,7 +34,7 @@ export function DatasetUpload({ onDataset, onLoadSample, onImportModel, busy: bu
       // the target to model is chosen when a run is launched. When io cannot assemble the
       // files, the refusal is shown as is; there is no local assembler to fall back on.
       const withBytes = await Promise.all(files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })))
-      const { dataset, name: datasetName, analysis } = await ingestFiles(withBytes, name)
+      const { dataset, name: datasetName, analysis } = await ingestFiles(withBytes, 'Uploaded dataset')
       onDataset(dataset, datasetName, analysis)
     } catch (e) {
       setLocalError(e instanceof Error ? e.message : 'Could not read the selected files.')

@@ -5,7 +5,6 @@
 // DAG-ML ScoreSet/REFIT provenance and the absence of host metrics — no fitted oracle.
 import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import type { RawFile } from '@/data/dataset'
 import { mapAssembledToMaterialized, type AssembledFull } from '@/data/wasm-io'
 import type { AssembledAxis, AssembledDataset } from './wasm/io/types/nirs4all-io'
 import { initSync as initDagMl } from './wasm/dagml/dag_ml_wasm.js'
@@ -43,7 +42,7 @@ const spectrum = (i: number) => Array.from({ length: P }, (_, j) => (Math.sin(i 
 const reference = (sample: number) => (2 * Math.sin(sample * 1.7) + (sample % 4) * 0.4 + 10).toFixed(4)
 const axis = Array.from({ length: P }, (_, j) => 1000 + 10 * j).join(';')
 /** `rows` scans; scan `i` belongs to physical sample `sampleOf(i)` and carries its reference. */
-function files(prefix: string, rows: number[], sampleOf: (i: number) => number, code: (sample: number) => string): RawFile[] {
+function files(prefix: string, rows: number[], sampleOf: (i: number) => number, code: (sample: number) => string): { name: string; text: string }[] {
   return [
     { name: `X${prefix}.csv`, text: [axis, ...rows.map((i) => spectrum(i).join(';'))].join('\n') },
     { name: `Y${prefix}.csv`, text: ['y', ...rows.map((i) => reference(sampleOf(i)))].join('\n') },
@@ -52,8 +51,7 @@ function files(prefix: string, rows: number[], sampleOf: (i: number) => number, 
 }
 const range = (from: number, to: number) => Array.from({ length: to - from }, (_, k) => from + k)
 // 24 cal scans = 8 physical samples x 3; 8 val scans = 4 OTHER physical samples x 2.
-// Retain the original CSV bytes as fixture provenance. The test-only CSV oracle
-// cannot recognize the all-text metadata header; engine input uses IO's DTO seam.
+// Retain the original CSV bytes as fixture provenance. Engine input uses IO's DTO seam.
 const physicalCsvProvenance = [
   ...files('cal', range(0, 24), (i) => Math.floor(i / 3), (s) => `CAL${s}`),
   ...files('val', range(24, 32), (i) => 100 + Math.floor((i - 24) / 2), (s) => `VAL${s}`),

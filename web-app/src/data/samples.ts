@@ -1,5 +1,4 @@
 import type { MaterializedDataset } from '@/engine/types'
-import { buildDataset, type RawFile } from './dataset'
 
 // The bundled demo datasets (real NIRS/FTIR corpora — see ./demo/SOURCES.md for
 // provenance + licences). Each is shipped as-is with its own train/test split.
@@ -26,7 +25,7 @@ interface DemoMeta {
   /** human target label (overrides the raw Y header) */
   targetName: string
   /** lazy loader → the four shipped CSV files (X/Y train+test) */
-  load: () => Promise<RawFile[]>
+  load: () => Promise<{ name: string; text: string }[]>
 }
 
 const DEMOS: Record<SampleId, DemoMeta> = {
@@ -72,25 +71,14 @@ const DEMOS: Record<SampleId, DemoMeta> = {
   },
 }
 
-/** The bundled sample, assembled by nirs4all-io (Formats + IO WASM) from its shipped CSV bytes.
- *  Task type (regression vs binary/multiclass) is inferred from the targets by the shared
- *  `inferTaskType`. io's refusals (`IoIngestionRefusal`) propagate; there is no local fallback. */
+/** The bundled sample, assembled by nirs4all-io (Formats + IO WASM) from its shipped CSV bytes. */
 export async function loadSampleDataset(id: SampleId = 'corn'): Promise<MaterializedDataset> {
   const meta = DEMOS[id]
   const encoder = new TextEncoder()
   const files = (await meta.load()).map((f) => ({ name: f.name, bytes: encoder.encode(f.text) }))
   const { ingestFiles } = await import('./wasm-io')
   const { dataset } = await ingestFiles(files, meta.name)
-  // the bundled target files have no header: the sample's display name names its (single) target
+  // The sample display name overrides the raw target header.
   const { renameTarget } = await import('./targets')
   return renameTarget(dataset, meta.targetName)
-}
-
-/** TEST ORACLE ONLY: the former local CSV builder output of a bundled sample, kept for the
- *  io-vs-CSV parity check until that parity is established. Never an application fallback. */
-export async function loadSampleDatasetOracle(id: SampleId = 'corn'): Promise<MaterializedDataset> {
-  const meta = DEMOS[id]
-  const ds = buildDataset(await meta.load(), meta.name)
-  ds.targetName = meta.targetName
-  return ds
 }

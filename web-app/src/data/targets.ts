@@ -3,18 +3,28 @@
 // the owner reports; nothing is dropped at load. One target is projected onto `y` for the views
 // and for a run. When the spectra hold missing values a run removes the affected samples from ITS
 // OWN view, uses the spectra nirs4all-io replaced, or keeps them, on the user's explicit launch
-// choice. No value is parsed, imputed or computed here: rows are selected on the owner's values and
-// masks only.
+// choice. IO supplies all replacement values and masks.
 import type { DatasetTarget, MaterializedDataset, MissingSpectraChoice, MissingValuePolicy, RunDataSelection, TaskType } from '@/engine/types'
-import { inferTaskType } from './dataset'
 
-/** The default task of a target: an owner text-label column is a classification target; a numeric
- *  column follows the shared numeric heuristic (`inferTaskType`). */
+/** A plan has one task. Older workspaces and individual columns of a mixed
+ * table can lack a task of their own. Keep their existing defaults. */
 export function inferTargetTask(target: DatasetTarget): TaskType {
+  if (target.taskType) return target.taskType
   if (target.kind === 'classification_string') {
     return new Set(target.labels?.filter((label) => label !== '')).size <= 2 ? 'binary' : 'multiclass'
   }
-  return inferTaskType(Array.from(target.values), undefined)
+  const vals = target.values.filter(Number.isFinite)
+  if (vals.length === 0 || !vals.every(Number.isInteger)) return 'regression'
+  const count = new Set(vals.map(v => Math.round(v * 1e6) / 1e6)).size
+  return count > Math.max(2, Math.min(10, vals.length / 5)) ? 'regression' : count <= 2 ? 'binary' : 'multiclass'
+}
+
+// Stored Web models use the same sorted label vocabulary as classInfo. Core
+// numbers numeric classes numerically and numbers unseen test classes last.
+function classProjection(classes: string[]) {
+  const vocab = [...new Set(classes)].filter((label) => label !== '').sort()
+  const index = new Map(vocab.map((label, i) => [label, i]))
+  return { y: Float64Array.from(classes, (label) => index.get(label) ?? NaN), classes }
 }
 
 /** Project one owner target onto the engine's single-target view for a task type. A missing value
@@ -26,9 +36,7 @@ export function projectTarget(target: DatasetTarget, task: TaskType): Pick<Mater
   const yRaw = Float64Array.from(target.values)
   if (task === 'regression') return { y: Float64Array.from(target.values), yRaw, labelsRaw, classes: undefined }
   const classes = text ? labelsRaw : Array.from(target.values, (v) => (Number.isFinite(v) ? String(Math.round(v)) : ''))
-  const vocab = [...new Set(classes)].filter((label) => label !== '').sort()
-  const index = new Map(vocab.map((label, i) => [label, i]))
-  return { y: Float64Array.from(classes, (label) => index.get(label) ?? NaN), yRaw, labelsRaw, classes }
+  return { ...classProjection(classes), yRaw, labelsRaw }
 }
 
 /** The dataset's targets by name (a dataset that did not come from io has only its projected one). */
@@ -41,13 +49,24 @@ export function selectDatasetTarget(ds: MaterializedDataset, name: string): Mate
     if (!ds.targets && name === ds.targetName) return ds
     throw new Error(`"${name}" is not a target of this dataset (${targetNames(ds).join(', ')}).`)
   }
-  const taskType = target.taskType ?? inferTargetTask(target)
+  const taskType = inferTargetTask(target)
   return { ...ds, ...projectTarget(target, taskType), targetName: name, taskType }
 }
 
 /** Record the user's task type for the projected target and re-project it. */
 export function setTargetTask(ds: MaterializedDataset, task: TaskType): MaterializedDataset {
-  if (!ds.targets?.some((target) => target.name === ds.targetName)) return ds
+  if (!ds.targets) {
+    // Older workspaces store only the projected column and optional raw labels.
+    const raw = ds.yRaw ?? ds.y
+    if (task === 'regression') return { ...ds, taskType: task, y: raw.slice(), classes: undefined }
+    const classes = Array.from(raw, (v, i) => {
+      const label = ds.labelsRaw?.[i]
+      if (label?.trim() && Number.isNaN(Number(label))) return label
+      return Number.isFinite(v) ? String(Math.round(v)) : ''
+    })
+    return { ...ds, taskType: task, ...classProjection(classes) }
+  }
+  if (!ds.targets.some((target) => target.name === ds.targetName)) return ds
   const targets = ds.targets.map((target) => (target.name === ds.targetName ? { ...target, taskType: task } : target))
   return selectDatasetTarget({ ...ds, targets }, ds.targetName)
 }
@@ -79,7 +98,7 @@ interface Incomplete { rows: boolean[]; columns: boolean[]; nRows: number; nColu
 const incompleteCache = new WeakMap<Float64Array, Incomplete>()
 /** Rows and columns of X with a missing cell (NaN under the owner mask; an infinite value is not a
  *  missing value and is left to the engine's own refusal). Cached per X buffer: X is never mutated. */
-function incompleteOf(ds: MaterializedDataset): Incomplete {
+export function incompleteOf(ds: Pick<MaterializedDataset, 'X' | 'nSamples' | 'nFeatures'>): Incomplete {
   const cached = incompleteCache.get(ds.X)
   if (cached) return cached
   const rows = new Array<boolean>(ds.nSamples).fill(false)
@@ -94,9 +113,6 @@ function incompleteOf(ds: MaterializedDataset): Incomplete {
   incompleteCache.set(ds.X, found)
   return found
 }
-
-/** Rows with a missing spectral value (true = incomplete), aligned with the dataset rows. */
-export const incompleteRows = (ds: MaterializedDataset): boolean[] => incompleteOf(ds).rows
 
 const pick = <T,>(values: readonly T[], keep: readonly boolean[]): T[] => values.filter((_, i) => keep[i])
 const pickFloat = (values: Float64Array, keep: readonly boolean[]): Float64Array => Float64Array.from(Array.from(values).filter((_, i) => keep[i]))
@@ -196,7 +212,7 @@ export function prepareRunDataset(ds: MaterializedDataset, selection: RunSelecti
     }
     view = { ...view, X: replaced }
   }
-  view = selectDatasetTarget(view, selection.target)
+  if (effect.excludedSamples || view.targetName !== selection.target) view = selectDatasetTarget(view, selection.target)
   if (view.targets || view.missingFeatures) {
     // the run view is a single-target projection: the engine worker does not need the other targets
     const { targets: _targets, missingFeatures: _missing, ...projection } = view

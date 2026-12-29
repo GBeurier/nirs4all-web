@@ -1,17 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
-import { buildDataset } from '@/data/dataset'
+import type { MaterializedDataset } from './types'
 import { datasetRelations, hasCvGroups } from './relations'
 import { buildNativeFolds, nonAugmentedScoreRows, validatePartitionGroups } from './grouped-cv'
 import { refitWithDagMl, requireRefitRuntime } from './dagml-refit'
 import type { DagMlMod } from './dagml'
 import type { ModelBackend } from './orchestrate'
 
-function cohort() {
-  return buildDataset([
-    { name: 'X_train.csv', text: 'a;b\n1;2\n3;4\n5;6\n7;8' },
-    { name: 'y_train.csv', text: 'y\n1.2\n2.4\n3.6\n4.8' },
-    { name: 'metadata_train.csv', text: 'sample_id;group_id;repetition_id;origin_id;augmented\nα;001;baseline;;false\nβ;001;followup;;false\nγ;002;baseline;;false\nδ;002;aug;γ;true' },
-  ])
+function cohort(): MaterializedDataset {
+  return {
+    nSamples: 4, nFeatures: 2, X: Float64Array.of(1, 2, 3, 4, 5, 6, 7, 8), axis: [0, 1], axisUnit: 'index',
+    y: Float64Array.of(1.2, 2.4, 3.6, 4.8), taskType: 'regression', targetName: 'y', partitions: Array(4).fill('train'),
+    sampleIdColumn: 'sample_id', sampleIds: ['α', 'β', 'γ', 'δ'], groupIds: ['001', '001', '002', '002'],
+    repetitionIds: ['baseline', 'followup', 'baseline', 'aug'], originIds: [null, null, null, 'γ'], augmented: [false, false, false, true],
+  }
 }
 describe('declared browser relation identities', () => {
   it('keeps textual groups, real repetitions and explicit augmentation origins', () => {
@@ -22,11 +23,6 @@ describe('declared browser relation identities', () => {
     expect(records[3]).toMatchObject({ observation_id: 's3', sample_id: 'p3', origin_id: 's2', augmented: true, metadata: { original_sample_id: 'δ', original_origin_id: 'γ', original_group_id: '002', identity_basis: 'declared' } })
     expect(records[0].group_id).toBe(records[1].group_id)
     expect(records[0].repetition_id).not.toBe(records[1].repetition_id)
-  })
-  it('never chooses group_id as the sample identity column', () => {
-    const ds = buildDataset([{ name: 'X_train.csv', text: 'a;b\n1;2\n3;4' }, { name: 'metadata_train.csv', text: 'group_id\n001\n001' }])
-    expect(ds.sampleIds).toEqual(['train-0', 'train-1'])
-    expect(ds.groupIds).toEqual(['001', '001'])
   })
   it('leaves undeclared repetitions absent', () => {
     const ds = cohort(); delete ds.repetitionIds
@@ -145,14 +141,12 @@ describe('declared browser relation identities', () => {
     expect(native).toHaveBeenCalledWith('{"n_splits":3}', JSON.stringify(['p0', 'p1', 'p2', 'p3']), JSON.stringify({ p0: 'g0', p1: 'g0', p2: 'g1', p3: 'g1' }), 'outer', undefined)
   })
   it('passes a target-missing scan with a blank declared key as a candidate without inventing a group', () => {
-    // Numeric-looking subject codes let the CSV header detection apply to the metadata file.
-    // r5 has no reference and no Sample_ID-like key: it stays its own row unit (p3), is never fitted or scored,
-    // and is declared target-missing; the observed samples keep their real groups.
-    const ds = buildDataset([
-      { name: 'X_train.csv', text: 'a;b\n1;2\n3;4\n5;6\n7;8\n9;10' },
-      { name: 'y_train.csv', text: 'n;y\n1;1.2\n2;1.2\n3;2.4\n4;3.6\n5;' },
-      { name: 'metadata_train.csv', text: 'sample_id;subject\nr1;1\nr2;1\nr3;2\nr4;3\nr5;' },
-    ])
+    const ds: MaterializedDataset = {
+      ...cohort(), nSamples: 5, X: Float64Array.of(1, 2, 3, 4, 5, 6, 7, 8, 9, 10), y: Float64Array.of(1.2, 1.2, 2.4, 3.6, NaN),
+      partitions: Array(5).fill('train'), sampleIds: ['r1', 'r2', 'r3', 'r4', 'r5'],
+      groupIds: undefined, repetitionIds: undefined, originIds: undefined, augmented: undefined,
+      metadata: [{ name: 'subject', kind: 'numeric', values: [1, 1, 2, 3, null] }],
+    }
     ds.repetition = 'subject'
     const native = vi.fn(() => JSON.stringify({ id: 'outer', sample_ids: [], folds: [], sample_groups: {} }))
     buildNativeFolds({ group_kfold_split_json: native } as unknown as DagMlMod, ds, { folds: 3, seed: 42 }, [0, 1, 2, 3])

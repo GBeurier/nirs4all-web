@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest'
 import { IO_RECORD } from '@/engine/types'
 import {
   type AssembledFull,
-  assembleDataset,
   classifyIoPartition,
   datasetSpecInputName,
   ingestFiles,
@@ -291,7 +290,8 @@ describe('owner logical fields: values, masks and targets', () => {
     } } }), assembled_schema_version: 3 }
     const before = structuredClone(record)
     io.record = record
-    const ds = await assembleDataset([], { resolved_spec: { sources: [] } }, [])
+    io.plan = { resolved_spec: { sources: [] } }
+    const { dataset: ds } = await ingestFiles([], 'test')
     expect(ds.partitionNames).toEqual(['test', 'train', 'train'])
     expect(ds.partitions).toEqual(['test', 'train', 'train'])
     expect(Array.from(ds.X)).toEqual([11, NaN, 21, 22, 31, 32])
@@ -462,10 +462,11 @@ const replicateRecord = (): AssembledFull => full({
 }, { identity: { provenance: { source_ids: ['x'], sample_id: 'Sample_ID', observation_id: 'Rep', repetition_id: 'Rep', group_id: null } } })
 const resolvedPlan = { resolved_spec: { sources: [], repetition: 'Rep', sample_index: { by: 'id', key: 'Sample_ID', observation_id: 'Rep', repetition_id: 'Rep' } } }
 
-describe('assembleDataset and the retained owner record', () => {
+describe('ingestFiles and the retained owner record', () => {
   it('never lets an io-inferred per-scan repetition reach assembly; repeated ids carry the declared observation ids and the val hold-out', async () => {
     io.record = replicateRecord()
-    const ds = await assembleDataset([], resolvedPlan, [])
+    io.plan = resolvedPlan
+    const { dataset: ds } = await ingestFiles([], 'test')
     const spec = JSON.parse(io.specs[io.specs.length - 1])
     expect(spec.repetition).toBeUndefined()
     expect(spec.sample_index).toEqual({ by: 'id', key: 'Sample_ID', observation_id: 'Rep' })
@@ -481,7 +482,8 @@ describe('assembleDataset and the retained owner record', () => {
   it('keeps the complete original record by reference, through a spread, and out of the worker clone', async () => {
     const record = replicateRecord()
     io.record = record
-    const ds = await assembleDataset([], resolvedPlan, [])
+    io.plan = resolvedPlan
+    const { dataset: ds } = await ingestFiles([], 'test')
     expect(ioRetainedOf(ds)!.record).toBe(record) // same object: no copy
     expect(ioRetainedOf({ ...ds })!.record).toBe(record)
     expect(ioRetainedOf(structuredClone(ds))).toBeUndefined()
@@ -490,7 +492,8 @@ describe('assembleDataset and the retained owner record', () => {
   })
 
   it('refuses a blocked or missing spec without assembling locally, keeping the input bytes', async () => {
-    await expect(assembleDataset([], { resolved_spec: { sources: [] }, blocked: true, warnings: ['ambiguous roles'] }, [])).rejects.toThrow(/blocked.*ambiguous roles/)
+    io.plan = { resolved_spec: { sources: [] }, blocked: true, warnings: ['ambiguous roles'] }
+    await expect(ingestFiles([], 'test')).rejects.toThrow(/blocked.*ambiguous roles/)
     io.plan = { warnings: ['io says no'], resolved_spec: null }
     const inputs = [{ name: 'Xtrain.csv', bytes: Uint8Array.from([49, 10]) }]
     const refusal = await ingestFiles(inputs, 'Xtrain.csv').catch((e: unknown) => e)
@@ -503,14 +506,15 @@ describe('assembleDataset and the retained owner record', () => {
 
   it('asks io to keep missing values at load (auto becomes ignore) and leaves an explicit NA policy as declared', async () => {
     io.record = full({ train: part(2) })
-    await assembleDataset([], { resolved_spec: {
+    io.plan = { resolved_spec: {
       params: { na: { policy: 'auto', fill: { per_column: true } } },
       sources: [
         { id: 'x', role: 'features', input: 'X.csv', params: { delimiter: ',', na: { policy: 'auto', fill: { per_column: true } } } },
         { id: 'y', role: 'targets', input: 'Y.csv', params: { na: { policy: 'remove_sample' } } },
         { id: 'm', role: 'metadata', input: 'M.csv' },
       ],
-    } }, [])
+    } }
+    await ingestFiles([], 'test')
     const spec = JSON.parse(io.specs[io.specs.length - 1])
     expect(spec.params.na).toEqual({ policy: 'ignore', fill: { per_column: true } })
     expect(spec.sources[0].params).toEqual({ delimiter: ',', na: { policy: 'ignore', fill: { per_column: true } } })

@@ -45,7 +45,7 @@ export interface DatasetTarget {
   /** why the target cannot be used as it is (e.g. the owner read it as numbers in one partition and
    *  as text labels in another). The dataset still loads; this target then carries no value. */
   issue?: string;
-  /** the user's task-type choice for this target (absent: inferred) */
+  /** IO's task or the user's override for this target, when available */
   taskType?: TaskType;
 }
 

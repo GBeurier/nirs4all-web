@@ -36,7 +36,7 @@ import { ResultsWorkbench } from '@/components/results/ResultsWorkbench'
 import { defaultPipeline } from '@/catalog/build'
 import { engine } from '@/engine/client'
 import { rtResultEnvelopeToDisplayRunResult, type RtResultWire } from '@/engine/rt-result'
-import { type DatasetSummary, reencodeTarget, summarize } from '@/data/dataset'
+import { type ArrayDataset, type DatasetSummary, materializeArrays, summarize } from '@/data/dataset'
 import { keptMissingSpectraNotice, prepareRunDataset, renameTarget, selectDatasetTarget, setTargetTask } from '@/data/targets'
 import { loadSampleDataset, SAMPLES, type SampleId } from '@/data/samples'
 import { type LoadedModel, parseN4aFile } from '@/lib/n4a'
@@ -53,14 +53,13 @@ import type { DagMlLineage } from '@/engine/dagml'
 import type { MaterializedDataset, MissingSpectraChoice, MissingValuePolicy, PipelineDSL, Partition, RunLogEntry, RunProgress, RunResult, ScoreNode, TaskType } from '@/engine/types'
 
 type DatasetSourceKind = 'upload' | 'sample' | 'server'
-type E2EDatasetPayload = Omit<MaterializedDataset, 'X' | 'y'> & { X: number[]; y: number[] }
 
 declare global {
   interface Window {
     __n4aE2E?: {
       getSessionIdentity: () => { datasetKey: string | null; runCalls: number; datasetLoads: number; lastRunId: string | null }
       importRtResult: (wire: RtResultWire) => { runId: string; selectedScoreId: string | null; scoreCount: number }
-      runDatasetPipeline: (payload: { dataset: E2EDatasetPayload; pipeline: PipelineDSL }) => Promise<{ runId: string; selectedScoreId: string | null; scoreCount: number; engine: string; refitRows: number; cvRows: number }>
+      runDatasetPipeline: (payload: { dataset: ArrayDataset; pipeline: PipelineDSL }) => Promise<{ runId: string; selectedScoreId: string | null; scoreCount: number; engine: string; refitRows: number; cvRows: number }>
     }
     __n4aLastRun?: RunResult
   }
@@ -308,13 +307,7 @@ export default function App() {
         let next: MaterializedDataset = patch.target && patch.target !== prev.targetName ? selectDatasetTarget(prev, patch.target) : { ...prev }
         if (patch.targetName) next = renameTarget(next, patch.targetName)
         if (patch.taskType && patch.taskType !== next.taskType) {
-          if (next.targets) next = setTargetTask(next, patch.taskType)
-          else {
-            next.taskType = patch.taskType
-            const enc = reencodeTarget(prev, patch.taskType)
-            next.y = enc.y
-            next.classes = enc.classes
-          }
+          next = setTargetTask(next, patch.taskType)
         }
         if (next.taskType !== prev.taskType) setPipeline(defaultPipeline(next.taskType))
         if (patch.testFraction != null && !prev.partitions.includes('test')) {
@@ -437,11 +430,7 @@ export default function App() {
         return { runId: run.id, selectedScoreId: score?.id ?? null, scoreCount: 1 + (run.cv ? 1 : 0) + run.folds.length }
       },
       runDatasetPipeline: async ({ dataset: payload, pipeline: rawPipeline }) => {
-        const ds: MaterializedDataset = {
-          ...payload,
-          X: Float64Array.from(payload.X),
-          y: Float64Array.from(payload.y),
-        }
+        const ds = await materializeArrays(payload)
         const dsl = migrateLegacyBranch(rawPipeline)
         abortRef.current?.abort()
         abortRef.current = null

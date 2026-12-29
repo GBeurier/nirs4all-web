@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { buildDataset } from './dataset'
 import { columnContract, readPredictionFile, readReferenceFile } from './prediction-input'
 import { IoIngestionRefusal } from './wasm-io'
 
@@ -260,25 +259,5 @@ describe('columnContract', () => {
     const c = columnContract({ nFeatures: 3 }, ['1000', '1010', '1020'])
     expect(c.checked).toBe(false)
     expect(c.message).toMatch(/records no column names.*taken by position/)
-  })
-})
-
-// The former local CSV builder is a TEST ORACLE only (never a runtime path).
-describe('oracle dataset column names', () => {
-  const y = 'y\n1\n2\n3'
-  it('keeps a text header as the feature names', () => {
-    const ds = buildDataset([{ name: 'X_train.csv', text: 'a;b;c\n0.1;0.2;0.3\n0.2;0.3;0.4\n0.3;0.4;0.5' }, { name: 'y_train.csv', text: y }])
-    expect(ds.featureNames).toEqual(['a', 'b', 'c'])
-    expect(ds.axisUnit).toBe('index')
-  })
-
-  it('refuses test spectra whose columns differ from the training spectra', () => {
-    const files = [
-      { name: 'X_train.csv', text: '1000;1010;1020\n0.1;0.2;0.3\n0.2;0.3;0.4\n0.3;0.4;0.5' },
-      { name: 'y_train.csv', text: y },
-      { name: 'X_test.csv', text: '1020;1010;1000\n0.1;0.2;0.3\n0.2;0.3;0.4\n0.3;0.4;0.5' },
-      { name: 'y_test.csv', text: y },
-    ]
-    expect(() => buildDataset(files)).toThrow(/test spectra columns do not match.*different order/)
   })
 })

@@ -56,7 +56,7 @@ export function playgroundDataset(ds: MaterializedDataset, name: string): Playgr
   const targets = [
     displayTarget(ds.targetName, ds.taskType, ds.y, ds.classes),
     ...(ds.targets ?? []).filter((target) => target.name !== ds.targetName).map((target) => {
-      const task = target.taskType ?? inferTargetTask(target)
+      const task = inferTargetTask(target)
       const projected = projectTarget(target, task)
       return displayTarget(target.name, task, projected.y, projected.classes)
     }),

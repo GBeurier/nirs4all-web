@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { buildDataset } from '@/data/dataset'
+import { materializeArrays } from '@/data/dataset'
 import { MainEngine } from './main-engine'
 import type { MaterializedDataset, PipelineDSL } from './types'
 
@@ -27,10 +27,10 @@ describe('MainEngine relation-aware routing before numerical FIT', () => {
     calls.portable.mockReset()
     calls.fit.mockReset()
     calls.provider.mockReset()
-    const ds = buildDataset([
-      { name: 'X_train.csv', text: 'a;b\n1;2\n3;4\n5;6\n7;8' },
-      { name: 'y_train.csv', text: 'y\n1\n2\n3\n4' },
-    ])
+    const ds = await materializeArrays({
+      nSamples: 4, nFeatures: 2, X: [1, 2, 3, 4, 5, 6, 7, 8], axis: [0, 1], axisUnit: 'index', featureNames: ['a', 'b'],
+      y: [1, 2, 3, 4], targetName: 'y', taskType: 'regression', sampleIds: ['a', 'b', 'c', 'd'], partitions: Array(4).fill('train'),
+    })
     let error: RegExp
     if (kind === 'augmentation-only') {
       ds.augmented = [false, true, false, false]
