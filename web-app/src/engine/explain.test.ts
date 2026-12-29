@@ -1,4 +1,4 @@
-import { backgroundRows, loadModule } from './wasm/methods/index.js'
+import { backgroundRows, groupsFixedWidth, groupsFromRanges, loadModule } from './wasm/methods/index.js'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   axisRangesToFeatureRanges,
@@ -9,7 +9,7 @@ import {
   validateExplainRequest,
 } from './explain'
 import { isRtErrorException } from './rt'
-import type { AttributionResult, ExplainModelInput, FeatureGrouping } from './wasm/methods/index.js'
+import type { AttributionResult, ExplainModelInput } from './wasm/methods/index.js'
 import type { ExplainRequest, FittedPipeline } from './types'
 
 const P = 6
@@ -25,26 +25,6 @@ function rows(n: number, offset = 0) {
 const request = (over: Partial<ExplainRequest> = {}): ExplainRequest => ({
   model, nFeatures: P, rows: rows(10), background: rows(10), ...over,
 })
-
-/** Group bookkeeping mirrors the Methods contract (contiguous fixed width; ranges + uncovered runs). */
-const groupsFixedWidth = (n: number, w: number): FeatureGrouping => {
-  const nGroups = Math.ceil(n / w)
-  return { featureGroup: Int32Array.from({ length: n }, (_, j) => Math.floor(j / w)), nGroups }
-}
-const groupsFromRanges = (n: number, ranges: ReadonlyArray<readonly [number, number]>): FeatureGrouping => {
-  const fg = new Int32Array(n).fill(-1)
-  ranges.forEach(([a, b], r) => fg.fill(r, a, b))
-  const rangeOfGroup = ranges.map((_, r) => r)
-  let g = ranges.length
-  for (let j = 0; j < n; j++) {
-    if (fg[j] !== -1) continue
-    while (j < n && fg[j] === -1) fg[j++] = g
-    rangeOfGroup.push(-1)
-    g++
-    j--
-  }
-  return { featureGroup: fg, nGroups: g, rangeOfGroup: Int32Array.from(rangeOfGroup) }
-}
 
 /** A fake Methods session: predicts X once through the host callback, attributes it all to group 0. */
 function fakeBinding(): ExplainBinding & { inputs: ExplainModelInput[] } {
@@ -167,6 +147,23 @@ describe('axis and groups', () => {
       { label: 'a', axisStart: 1000, axisEnd: 1030 },
       { label: 'none', axisStart: 2000, axisEnd: 2100 },
     ])).toEqual([{ start: 0, end: 4, label: 'a' }, { start: 4, end: 5, label: 'b' }])
+  })
+
+  it.each([
+    { unit: 'nm', values: [1000, 1010, 1020, 1030, 1040, 1050, 1060, 1070], first: 'Low', last: 'High' },
+    { unit: 'cm-1', values: [1070, 1060, 1050, 1040, 1030, 1020, 1010, 1000], first: 'High', last: 'Low' },
+  ])('keeps names and all three uncovered runs aligned in feature order on a $unit axis', ({ unit, values, first, last }) => {
+    const axis = resolveExplainAxis({ unit, values }, values.length)
+    const ranges = [
+      { label: 'High', axisStart: 1050, axisEnd: 1050 },
+      { label: 'Low', axisStart: 1020, axisEnd: 1020 },
+    ]
+    const { groups, grouping } = buildGrouping({ groupsFixedWidth, groupsFromRanges }, { kind: 'ranges', ranges }, axis, values.length)
+    expect(groups.map(g => [g.feature_start, g.feature_end, g.source === 'remainder' ? null : g.label])).toEqual([
+      [0, 2, null], [2, 3, first], [3, 5, null], [5, 6, last], [6, 8, null],
+    ])
+    expect(Array.from(grouping.featureGroup)).toEqual([0, 0, 1, 2, 2, 3, 4, 4])
+    expect(Array.from(grouping.rangeOfGroup!)).toEqual([-1, 0, -1, 1, -1])
   })
 
   it('describes fixed-width and band groups with axis ranges and remainder sources', () => {

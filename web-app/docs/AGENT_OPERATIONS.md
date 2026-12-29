@@ -44,6 +44,15 @@ SMOKE_URL="file://$PWD/dist-single/index.html" node tests/smoke.mjs   # offline 
 
 Stop the preview server only by its own recorded PID/process group: use the `PREVIEW_PID` recorded at launch, verify that it is still your process, and signal only that PID/group; never use broad pattern kills such as `pkill -f`.
 
+Run `npm run smoke -- --out-dir dist --profile strict-wasm demo-explain-smoke.mjs`
+for a first visit to each bundled sample. Keep the default pipeline and Explain
+settings unchanged. Corn and Beer must return all recommended results with the
+same spectral groups and source rows, and SHAP must reconstruct each prediction.
+Meat and Anopheles must explicitly decline classifier explanations. Also run
+`SMOKE_URL="file://$PWD/dist-single/index.html" node tests/demo-explain-smoke.mjs`
+for the offline build. The separate `explain-smoke.mjs` covers prediction files,
+additional methods and grouping changes.
+
 The suite covers the **core path** — `smoke` (load→run→results→predict with dag-ml & libn4m),
 `classification` (PLS-LDA → confusion), `wasm-upload` (vendor SPC decode, uses
 `../../nirs4all-formats/samples`), `amylose-folder` (the nirs4all-io CSV `X*`/`Y*` train/test folder

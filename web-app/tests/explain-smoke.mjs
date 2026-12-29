@@ -31,6 +31,14 @@ try {
   await page.getByRole('button', { name: 'Export predictions', exact: true }).waitFor()
   await page.waitForFunction(() => !document.body.textContent.includes('Predicting…'))
 
+  // Compare to the separate Predict export, indexed by source row, so a
+  // self-consistent explanation of a different spectrum cannot pass.
+  const predictionFile = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Export predictions', exact: true }).click()
+  const csv = await readFile(await (await predictionFile).path(), 'utf8')
+  const predictions = csv.trimEnd().split('\r\n').slice(1).map(line => Number(line.split(',')[1]))
+  assert.equal(predictions.length, 20)
+
   await page.locator('[data-step="explain"]').click()
   await page.getByText('Explain predictions', { exact: false }).first().waitFor()
   // The model picker lists the run's refit model and keeps it selected.
@@ -94,6 +102,8 @@ try {
   assert.equal(envelope.engine.name, 'nirs4all-methods')
   assert.equal(envelope.additive, true)
   assert.equal(envelope.attribution_space, 'raw_input')
+  assert.equal(envelope.rows.source, 'predicted_rows')
+  assert.equal(envelope.rows.count, predictions.length)
   assert.equal(envelope.rows.count, envelope.rows.sample_indices.length)
   assert.equal(envelope.attributions.length, envelope.rows.count)
   assert.equal(new Set(envelope.rows.sample_indices).size, envelope.rows.count, 'source indices are distinct')
@@ -101,6 +111,8 @@ try {
   for (let r = 0; r < envelope.rows.count; r += 1) {
     const total = envelope.attributions[r].reduce((sum, group) => sum + group[0], 0)
     assert.ok(Math.abs(envelope.expected_value[r][0] + total - envelope.prediction[r][0]) < 1e-8)
+    const source = envelope.rows.sample_indices[r]
+    assert.ok(Math.abs(envelope.prediction[r][0] - predictions[source]) < 1e-8, `Predict and Explain disagree at row ${source}`)
   }
   assert.equal(envelope.groups.length, envelope.attributions[0].length)
   assert.ok(envelope.groups.some(g => g.source === 'ranges'))
@@ -143,6 +155,23 @@ try {
   assert.equal(full.rows.source, 'dataset_rows')
   assert.ok(full.additivity_max_abs_error < 1e-8)
   console.log(`✓ per-wavelength SHAP: ${full.rows.count} rows (test + train) x ${full.groups.length} wavelengths in ${fullSeconds.toFixed(1)}s, mean baseline; estimate "${estimate?.trim()}"; additive to ${full.additivity_max_abs_error.toExponential(1)}`)
+  // Switch presets after a custom full-resolution run. Each must produce fresh
+  // results using its own settings, without inheriting the previous selection.
+  for (const [preset, count, label, rows] of [
+    ['Quick look', 3, 'Occlusion', 10],
+    ['Thorough comparison', 5, 'Kernel SHAP', 50],
+  ]) {
+    await page.getByRole('button', { name: /Edit settings/ }).click()
+    await page.getByRole('radio', { name: new RegExp(preset) }).click()
+    await page.getByRole('button', { name: `Run ${count} analyses` }).click()
+    await page.getByRole('button', { name: /Run again/ }).waitFor({ timeout: 600000 })
+    assert.deepEqual(await page.locator('[data-explain-progress]').allInnerTexts(), [])
+    const result = await envelopeOf(label)
+    assert.equal(result.rows.count, rows)
+    assert.deepEqual(result.groups, fixed.groups)
+    assert.equal(result.attributions.length, rows)
+    console.log(`✓ ${preset}: ${count} analyses, ${label} on ${rows} rows`)
+  }
   assert.deepEqual(errors, [])
   await page.close()
 } finally {

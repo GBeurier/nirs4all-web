@@ -52,6 +52,8 @@ jobs:
       - run: npm run typecheck
       - name: Frozen native Package2 import and prediction
         run: npx vitest run src/lib/n4a-native.test.ts src/engine/package2-cohort.test.ts
+      - name: Check explanation groups and contributions against a fitted linear model
+        run: npx vitest run src/engine/explain.test.ts src/engine/main-engine.explain.test.ts
       - run: NIRS4ALL_METHODS_ABI_REQUIRED=1 NIRS4ALL_STUDIO_REGISTRY_REQUIRED=1 npm run validate:catalog
       - name: Vendored nirs4all-ui tarball is exact
         run: npm run check:ui-package
@@ -61,6 +63,8 @@ jobs:
       - run: npm run build
       - name: Built UI starts in the browser
         run: npm run smoke -- --out-dir dist --profile strict-wasm ui-startup-smoke.mjs
+      - name: Run every bundled demo with default pipeline and Explain settings
+        run: npm run smoke -- --out-dir dist --profile strict-wasm demo-explain-smoke.mjs
       - name: Multi-target dataset with missing values loads, explores and runs the chosen target
         run: npm run smoke -- --out-dir dist --profile strict-wasm multi-target-missing-smoke.mjs
       - name: Multimodal laboratory executes all three native comparisons
