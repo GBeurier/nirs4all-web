@@ -331,11 +331,15 @@ export function normalizeImportedPipeline(value: unknown): PipelineDSL | null {
   if (!modelDef || modelDef.category !== 'model') return null
   const legacyFinetuneSweeps = parseLegacyFinetuneSweeps(v.finetune)
   const modelSweeps = parseSweeps(m.sweeps)
+  const tune = m.finetune_params ?? v.finetune_params
+  const generation = v.generation as Partial<NonNullable<PipelineDSL['generation']>> | undefined
   const model: PipelineStep = {
     id: typeof m.id === 'string' ? m.id : newStepId(m.type),
     type: m.type,
     params: cleanParams(m.params, m.type),
     sweeps: mergeSweeps(legacyFinetuneSweeps, modelSweeps),
+    variants: parseVariants(m.variants),
+    ...(tune != null && typeof tune === 'object' && !Array.isArray(tune) && { finetune_params: tune as Record<string, unknown> }),
   }
 
   // optional split operator (a split-category catalog node); dropped if unknown.
@@ -354,7 +358,7 @@ export function normalizeImportedPipeline(value: unknown): PipelineDSL | null {
     for (const bb of arr) {
       if (!bb || typeof bb !== 'object') return null
       const b = bb as Record<string, unknown>
-      const bsteps = parsePreprocChain(b.steps)
+      const bsteps = parsePreprocChain(b.steps, ['preprocessing', 'model'])
       if (bsteps === null) return null
       parsed.push({ id: typeof b.id === 'string' ? b.id : newBranchId(), steps: bsteps })
     }
@@ -376,6 +380,7 @@ export function normalizeImportedPipeline(value: unknown): PipelineDSL | null {
       containers.push({
         id: typeof c.id === 'string' ? c.id : newContainerId(),
         container: kind as ContainerType,
+        ...(kind === 'generator' && typeof c.count === 'number' && { count: c.count }),
         mode: kind === 'generator' ? (c.mode === 'cartesian' ? 'cartesian' : 'or') : undefined,
         output: kind === 'merge' ? (c.output === 'predictions' ? 'predictions' : 'features') : undefined,
         branches,
@@ -404,6 +409,9 @@ export function normalizeImportedPipeline(value: unknown): PipelineDSL | null {
     split,
     steps,
     containers: containers.length ? containers : undefined,
+    ...((generation?.strategy === 'zip' || generation?.strategy === 'cartesian') && {
+      generation: { strategy: generation.strategy, maxVariants: generation.maxVariants },
+    }),
     model,
     cv,
   }

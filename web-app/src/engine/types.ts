@@ -213,6 +213,7 @@ export interface PipelineStep {
   sweeps?: Record<string, ParamSweep>;
   /** labelled alternatives → dag-ml per-step `variants` */
   variants?: StepVariant[];
+  finetune_params?: Record<string, unknown>;
 }
 
 // ---------------------------------------------------------------------------
@@ -303,6 +304,7 @@ export interface PipelineDSL {
   cv?: { folds: number; seed: number; strategy?: 'auto' | 'sample' | 'group' };
   /** @deprecated Legacy import-only field; runtime ignores it. */
   finetune?: FinetuneSpec;
+  finetune_params?: Record<string, unknown>;
   /** DSL-level cartesian/zip expansion → `generation_strategy` / `max_variants` */
   generation?: { strategy: 'cartesian' | 'zip'; maxVariants?: number };
 }
@@ -320,6 +322,7 @@ export interface Metrics {
   rpiq?: number;
   // classification
   accuracy?: number;
+  balanced_accuracy?: number;
   f1?: number;
   // common
   n?: number;
@@ -334,6 +337,7 @@ export interface PredRow {
   residual: number;
   actualLabel?: string;
   predictedLabel?: string;
+  probabilities?: number[]; // columns in model.classes order
 }
 /** What a score node's metrics are computed over, and by whom. */
 export interface ScoreContext {
@@ -350,7 +354,7 @@ export interface ScoreContext {
   nPhysicalSamples: number | null;
   /** `host-rows`: existing host metric over rows (one observation per sample);
    *  `dag:sample:<method>`: DAG-ML aggregated scans to physical samples and scored them */
-  aggregation: 'host-rows' | 'dag:single-holdout' | `dag:sample:${string}`;
+  aggregation: 'core' | 'host-rows' | 'dag:single-holdout' | `dag:sample:${string}`;
   /** observation-level (raw scan) metrics: `not-computed` when scans are aggregated by
    *  DAG-ML, whose runtime implements no raw parallel metric reports */
   rawObservationMetrics?: 'not-computed';
@@ -367,6 +371,8 @@ export interface RawObservationBlock {
   partition: string;
   fold_id: string | null;
   observation_ids: string[];
+  labels?: string[];
+  probabilities?: number[][];
   values: number[][];
   target_names: string[];
 }
@@ -440,6 +446,7 @@ export interface RunResult {
   createdAt: string;
   /** number of variants dag-ml expanded + evaluated (omitted / 1 for a single-variant run) */
   variantCount?: number;
+  warnings?: string[];
   /** per-variant CV scores; the winner dag-ml's selection picked has `selected: true`.
    *  `pipeline` is the variant's effective pipeline (its swept / alternative values
    *  applied), absent when only an imported result's variant id is known. */
@@ -569,6 +576,7 @@ export interface RunOptions {
   robustnessEvidenceSidecar?: RobustnessEvidenceSidecarOptions;
 }
 export interface PredictResult {
+  probabilities?: number[][]; // columns in model.classes order
   values: Float64Array;
   labels?: string[];
   /** Matrix metadata is present for canonical Archive V2 multi-target replay. */

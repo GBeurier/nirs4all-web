@@ -240,13 +240,15 @@ function assertRtResultWireShape(value: RtResultWire): void {
     expect(Object.keys(value.manifest).sort()).toEqual(Object.keys(schema.properties.manifest.properties).sort())
   }
 
-  const scoreSchema = readSiblingJson(path.join('dag-ml', 'docs', 'contracts', 'score_set.schema.json'))
+  const scoreSchema = readSiblingJson(path.join('dag-ml', 'docs', 'contracts', 'score_set.v2.schema.json'))
   if (scoreSchema) {
     const reportSchema = scoreSchema.$defs.regression_metric_report
     const reportAllowed = new Set(Object.keys(reportSchema.properties))
     for (const report of value.reports) {
       for (const key of Object.keys(report)) expect(reportAllowed.has(key)).toBe(true)
-      for (const key of reportSchema.required as string[]) expect((report as unknown as Record<string, unknown>)[key]).toBeDefined()
+      // Frozen RtResult v1 predates the output-port identity required in
+      // ScoreSet v2. Keep that boundary explicit in both directions.
+      expect(reportSchema.required.filter((key: string) => !(key in report))).toEqual(['producer_port'])
       expect(reportSchema.properties.partition.enum).toContain(report.partition)
       expect(reportSchema.properties.level.enum).toContain(report.level)
       expect(report.row_count).toBeGreaterThan(0)

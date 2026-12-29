@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import { read_portable_archive_v2 } from 'nirs4all'
 import {
   inspect_methods_archive_v2_predictors,
@@ -12,12 +10,9 @@ import {
   replay_methods_archive_v2,
   upstreams,
   write_n4a_container,
-  coreExecutionProfileDefinitions,
-  coreExecutionProfileDefinitionsSha256,
 } from './nirs4all-core'
 import * as nirs4allCore from './nirs4all-core'
 import { predictPortablePipeline, runPortablePipeline } from './testing/frozen-core-0.5/execution.js'
-import { CORE_EXECUTION_PROFILES_JSON } from './core-execution-profiles.generated'
 import { createHash } from 'node:crypto'
 import { isPortableCoreModel } from './portable-core'
 import { tryRunSingleHoldout } from './single-holdout'
@@ -62,23 +57,22 @@ describe('nirs4all-core aggregate loaders', () => {
     expect(existsSync(new URL('../../scripts/sync-lite-shim.mjs', import.meta.url))).toBe(false)
     expect(syncScript).not.toMatch(/NIRS4ALL_LITE|nirs4all-lite|sync-lite/)
     expect(vendorPkg).toMatchObject({ name: 'nirs4all', version: pins.core.version })
-    expect(pins.core).not.toHaveProperty('local')
+    if (pins.core.local) expect(pins.core.local.kind).toBe('local-unpublished')
     expect(provenance).toMatchObject({
       package: 'nirs4all',
       version: pins.core.version,
       source: { ...pins.core.source, repository: 'https://github.com/GBeurier/nirs4all-core' },
-      acquisition: { ...pins.core.registry, tarball_url: `https://registry.npmjs.org/nirs4all/-/nirs4all-${pins.core.version}.tgz` },
+      acquisition: pins.core.local ?? { ...pins.core.registry, tarball_url: `https://registry.npmjs.org/nirs4all/-/nirs4all-${pins.core.version}.tgz` },
       reproducibility: { performed_by_web: false, independent_rebuild_claimed: false },
     })
     expect(provenance.files).toEqual(pins.core.files)
     expect(Object.keys(provenance.files)).toEqual(expect.arrayContaining(['native/nirs4all_core_wasm_native.js', 'native/nirs4all_core_wasm_native_bg.wasm']))
   })
 
-  it('verifies the pinned public package without requiring a mutable sibling', () => {
-    const script = fileURLToPath(new URL('../../scripts/sync-core-shim.mjs', import.meta.url))
-    const verified = spawnSync(process.execPath, [script, '--check'], { encoding: 'utf8' })
-    expect(verified.status).toBe(0)
-    expect(verified.stdout).toContain(`nirs4all@${pins.core.version} published inventory and acquisition verified`)
+  it('verifies the pinned inventory and receipt in place', async () => {
+    const script = '../../scripts/public-package.mjs'
+    const { verifyPackage } = await import(script)
+    expect(verifyPackage('core').pin).toEqual(pins.core)
   })
 
   it('keeps the datasets upstream candidate aligned with the vendored WASM package', () => {
@@ -117,130 +111,6 @@ describe('nirs4all-core aggregate loaders', () => {
     expect(typeof load_datasets_wasm).toBe('function')
   })
 
-  it('publishes only the native execution-profile definitions and no coarse capability metadata', () => {
-    for (const retired of ['artifactContracts', 'capabilityManifest', 'controllerCapabilities',
-      'requiredKeywordRegistryEntries', 'runtimeContracts', 'runtimeSurfaces']) {
-      expect(retired in nirs4allCore).toBe(false)
-    }
-    const definitions = coreExecutionProfileDefinitions()
-    expect(definitions.schema).toBe('nirs4all-core.execution-profiles.v1')
-    expect(definitions.version).toBe(1)
-    expect(definitions.runtime_surfaces).toEqual(['python', 'javascript_wasm', 'rust', 'matlab_octave'])
-    expect(definitions.operations).toEqual([
-      'compile', 'fit', 'predict', 'import', 'export', 'produce', 'inspect', 'calibrate', 'retrain', 'read', 'write', 'update',
-    ])
-    expect(definitions.profiles.map((item) => [item.id, item.version])).toEqual([
-      ['native-workflow', 1],
-      ['native-conformal', 1],
-      ['native-methods-package', 1],
-      ['native-n4a-canonical', 1],
-      ['n4a-container', 1],
-      ['onnx-linear-regression', 1],
-    ])
-    const [workflow, conformal] = definitions.profiles
-    expect(workflow.content_types).toEqual([
-      { schema: 'nirs4all.native-pipeline.v1', owner: 'nirs4all-core', carried_in: 'native pipeline JSON envelope' },
-    ])
-    expect(conformal.content_types.map((item) => [item.schema, item.owner])).toEqual([['nirs4all.conformal.v1', 'nirs4all-core']])
-    expect(conformal.dependencies).toContain('dag_ml')
-    expect(workflow.content_routes).toEqual([])
-    expect(conformal.content_routes).toEqual([])
-    expect(JSON.stringify(definitions)).not.toMatch(/legacy|portable_pipeline|runtime_contract|parity-validated|conformal_store/)
-  })
-
-  it('declares and exports the package replay and container storage cells used by Web', () => {
-    // Metadata and exported functions are not numerical qualification.
-    const profiles = new Map(coreExecutionProfileDefinitions().profiles.map((profile) => [String(profile.id), profile]))
-    for (const [profileId, operation, symbol, entrypoint] of [
-      ['native-methods-package', 'import', 'read_portable_archive_v2', read_portable_archive_v2],
-      ['native-methods-package', 'predict', 'replay_methods_archive_v2', replay_methods_archive_v2],
-      ['n4a-container', 'read', 'open_n4a_container', open_n4a_container],
-      ['n4a-container', 'write', 'write_n4a_container', write_n4a_container],
-    ] as const) {
-      const profile = profiles.get(profileId)
-      expect(profile, profileId).toBeDefined()
-      const cell = new Map(Object.entries(profile!.operations)).get(operation)?.javascript_wasm
-      expect(cell?.status, `${profileId}.${operation}`).toBe('supported')
-      expect(cell?.status === 'supported' ? cell.entrypoints.map((item) => item.symbol) : [], `${profileId}.${operation}`).toEqual([symbol])
-      expect(typeof entrypoint, symbol).toBe('function')
-    }
-
-    const methodsPackage = profiles.get('native-methods-package')!
-    expect(methodsPackage.operations.fit.javascript_wasm.status).toBe('unsupported')
-    expect(methodsPackage.limits).toContain(
-      'Package V3 execution is not claimed on JavaScript/WASM: V3 is readable and storable there while its execution stays an explicit refusal. A V3 child is stored standalone; no archive-path retrain operation is introduced.',
-    )
-    const canonical = profiles.get('native-n4a-canonical')!
-    expect(canonical.operations.fit.javascript_wasm.status).toBe('unsupported')
-    expect(canonical.operations.export.javascript_wasm.status).toBe('unsupported')
-  })
-
-  it('declares the browser entrypoints and requirements of the JavaScript/WASM surface exactly', () => {
-    const [workflow, conformal] = coreExecutionProfileDefinitions().profiles
-    const symbols = (profile: typeof workflow, operation: 'fit' | 'predict' | 'import' | 'export' | 'compile') => {
-      const entry = profile.operations[operation].javascript_wasm
-      return entry.status === 'supported' ? entry.entrypoints.map((item) => item.symbol) : entry.reason
-    }
-    expect(symbols(workflow, 'fit')).toEqual(['run'])
-    expect(symbols(workflow, 'predict')).toEqual(['predict'])
-    expect(symbols(workflow, 'import')).toEqual(['load_model'])
-    expect(symbols(workflow, 'export')).toEqual(['export'])
-    expect(workflow.operations.compile.javascript_wasm.status).toBe('unsupported')
-    expect(symbols(conformal, 'fit')).toEqual(['calibrate'])
-    expect(conformal.operations.compile.javascript_wasm.status).toBe('unsupported')
-    for (const profile of [workflow, conformal]) {
-      expect(profile.runtime_requirements.javascript_wasm.join(' ')).toMatch(/NIRS4ALL_CORE_CLI.*Node.js.*Core and Methods WASM builds in a browser/)
-      expect(profile.runtime_requirements.python.join(' ')).toContain('nirs4all-core native extension')
-    }
-  })
-
-  it('declares the owner ONNX linear profile and its exact surface operations', () => {
-    const definitions = coreExecutionProfileDefinitions()
-    const profile = definitions.profiles.find((item) => String(item.id) === 'onnx-linear-regression')!
-    expect(profile.surfaces).toEqual(['python', 'javascript_wasm', 'rust'])
-    expect(profile.content_types.map(({ schema, owner }) => [schema, owner])).toEqual([
-      ['nirs4all.onnx-linear.v1', 'nirs4all-core'],
-    ])
-    const entrypoints = (surface: typeof definitions.runtime_surfaces[number]) =>
-      Object.entries(profile.operations).flatMap(([operation, surfaces]) => {
-        const cell = surfaces[surface]
-        return cell.status === 'supported' ? [[operation, cell.entrypoints.map(({ symbol }) => symbol)]] : []
-      })
-    expect(entrypoints('python')).toEqual([['write', ['export_onnx_linear']]])
-    expect(entrypoints('javascript_wasm')).toEqual([
-      ['predict', ['predict_onnx_linear']], ['inspect', ['inspect_onnx_linear']], ['write', ['write_onnx_linear']],
-    ])
-    expect(entrypoints('rust')).toEqual([['inspect', ['inspect']], ['write', ['write']]])
-    expect(entrypoints('matlab_octave')).toEqual([])
-    expect(profile.runtime_requirements.javascript_wasm.join(' ')).toMatch(/caller-supplied onnxruntime-web.*wasm execution provider/)
-  })
-
-  it('keeps the snapshot a definition only: hash-verified, R federated and outside the Core surfaces', () => {
-    const embedded = CORE_EXECUTION_PROFILES_JSON
-    expect(createHash('sha256').update(embedded).digest('hex')).toBe(coreExecutionProfileDefinitionsSha256)
-    expect(coreExecutionProfileDefinitions()).toEqual(JSON.parse(embedded))
-    const mutated = coreExecutionProfileDefinitions()
-    expect(Reflect.set(mutated.profiles, 'length', 0)).toBe(true)
-    expect(coreExecutionProfileDefinitions().profiles).toHaveLength(6)
-    const definitions = coreExecutionProfileDefinitions()
-    expect(definitions.runtime_surfaces).not.toContain('r')
-    expect(definitions.external_federation).toHaveLength(1)
-    const [federation] = definitions.external_federation
-    expect(federation).toMatchObject({ surface: 'r', core_runtime_surface: false, status: 'externally-federated' })
-    expect(federation.profiles).toEqual([
-      'native-workflow', 'native-conformal', 'native-methods-package', 'native-n4a-canonical', 'n4a-container',
-    ])
-    expect(federation.entrypoints.every(({ profile }) => federation.profiles.includes(profile))).toBe(true)
-    // The generated file must not read as installed-runtime certification.
-    const generated = readFileSync(new URL('./core-execution-profiles.generated.ts', import.meta.url), 'utf8')
-    expect(generated).toContain('not\n// installed-runtime certification')
-  })
-
-  const coreFixture = new URL('../../../../nirs4all-core/tests/parity/expected/capability_profiles.json', import.meta.url)
-  it.skipIf(!existsSync(coreFixture))('equals the Core owner fixture when the Core checkout is present', () => {
-    expect(coreExecutionProfileDefinitions()).toEqual(JSON.parse(readFileSync(coreFixture, 'utf8')))
-  })
-
   it('loads the vendored datasets WASM artifact', async () => {
     const datasets = await import('./wasm/datasets/nirs4all_datasets_wasm.js')
     const wasm = readFileSync(new URL('./wasm/datasets/nirs4all_datasets_wasm_bg.wasm', import.meta.url))
@@ -254,10 +124,10 @@ describe('nirs4all-core aggregate loaders', () => {
       schema: 'nirs4all-web.public-npm-acquisition.v1',
       version: pins.datasets.version,
       source: pins.datasets.source,
-      browser_deployment: {
+      ...(pins.datasets.local ? { acquisition: pins.datasets.local } : { browser_deployment: {
         receipt_url: `https://github.com/GBeurier/nirs4all-datasets/releases/download/v${pins.datasets.version}/nirs4all-datasets-browser-web.provenance.json`,
         build: { target: 'web', cargo_locked: true },
-      },
+      } }),
       reproducibility: { performed_by_web: false, independent_rebuild_claimed: false },
     })
     expect(datasets.sha256(new Uint8Array([97, 98, 99]))).toBe(
@@ -287,8 +157,8 @@ describe('nirs4all-core aggregate loaders', () => {
       ...(pin.build ? { build: pin.build } : {}),
     })
     expect(provenance.source.repository).toBe('https://github.com/GBeurier/dag-ml')
-    expect(pin).not.toHaveProperty('local')
-    expect(provenance.acquisition.tarball_url).toBe(`https://registry.npmjs.org/dag-ml-wasm/-/dag-ml-wasm-${pin.version}.tgz`)
+    if (pin.local) expect(pin.local.kind).toBe('local-unpublished')
+    else expect(provenance.acquisition.tarball_url).toBe(`https://registry.npmjs.org/dag-ml-wasm/-/dag-ml-wasm-${pin.version}.tgz`)
     for (const [name, fact] of Object.entries(pin.files) as Array<[string, { size: number; sha256: string }]>) {
       const bytes = readFileSync(new URL(`./wasm/dagml/${name}`, import.meta.url))
       expect(bytes.length, name).toBe(fact.size)

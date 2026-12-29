@@ -88,10 +88,10 @@ describe('served replicates layout through real nirs4all-io and the worker clone
     const identity = physicalIdentity(ds)
     expect(identity.physicalKey).toBe('row')
     expect(identity.repeated).toBe(false)
-    // host-row scores over scans: no physical-sample count is claimed
+    // Core scores over scans: no physical-sample count is claimed
     const run = await new MainEngine({ profile: 'strict-wasm', mainThread: false }).run(ds, ridge)
     for (const node of [run.cv!, run.refit, ...run.folds]) {
-      expect(node.scoreContext).toMatchObject({ physicalKey: 'row', unit: 'observation', aggregation: 'host-rows', nPhysicalSamples: null })
+      expect(node.scoreContext).toMatchObject({ physicalKey: 'row', unit: 'observation', aggregation: 'core', nPhysicalSamples: null })
     }
     expect(run.cv!.scoreContext!.nObservations).toBe(run.cv!.predictions.length)
   })

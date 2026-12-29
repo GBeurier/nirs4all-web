@@ -3,7 +3,7 @@ import type { MaterializedDataset, Metrics, PredRow, RunResult, ScoreNode } from
 import { variantChains } from './_helpers'
 import { AOM_CRITERION_LABEL, formatRanking, type AomSelection } from '@/engine/aomSelection'
 
-const DIRECTIONS = { rmse: true, mae: true, r2: false, accuracy: false, f1: false } as const
+const DIRECTIONS = { rmse: true, mae: true, r2: false, accuracy: false, balanced_accuracy: false, f1: false } as const
 type Metric = keyof typeof DIRECTIONS
 const knownMetric = (key: string): key is Metric => Object.hasOwn(DIRECTIONS, key)
 const valueOf = (metrics: Metrics | undefined, metric: Metric): number | null => {
@@ -92,7 +92,7 @@ export function inspectorResults(runs: readonly RunResult[], dataset: Materializ
   const unavailablePredictions: Record<string, string> = {}
   const defaultCompare: string[] = []
   const chainRuns = new Map<string, RunResult>()
-  const warnings: string[] = []
+  const warnings = runs.flatMap(run => run.warnings ?? [])
   let sampleLinking = !dataset || new Set(dataset.sampleIds).size === dataset.sampleIds.length
   for (const run of runs) {
     const hasVariants = Boolean(run.variants?.length)

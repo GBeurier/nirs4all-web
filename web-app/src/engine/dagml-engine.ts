@@ -1,3 +1,5 @@
+import { generate, generate_variants } from 'nirs4all'
+import { sweepChoice } from './core-recipe'
 import { isFitRefusal } from './fit-refusal'
 import { nativePlanForVariant } from './native-plan'
 // DagMlEngine — the real WASM coordinator path. dag-ml's SequentialScheduler
@@ -33,7 +35,7 @@ import {
   trainAndPredict,
 } from './orchestrate'
 import { makeRtError, type RtError, RtErrorException, rtErrorFromUnknown } from './rt'
-import type { Engine, ExportOptions, FittedPipeline, MaterializedDataset, ParamSweep, PipelineDSL, PredRow, PredictResult, RawObservationBlock, RawObservationEvidence, RunOptions, RunResult, ScoreContext, ScoreNode } from './types'
+import type { Engine, ExportOptions, FittedPipeline, MaterializedDataset, PipelineDSL, PredRow, PredictResult, RawObservationBlock, RawObservationEvidence, RunOptions, RunResult, ScoreContext, ScoreNode } from './types'
 import { buildWebRuntimeProfile, type WebRuntimePolicy, type WebRuntimeProfile, webRuntimePolicy } from './web-profile'
 
 const MODEL_CONTROLLER = 'controller:model'
@@ -106,78 +108,23 @@ function variantLabel(variant: VariantPlan): string {
   return parts.length ? parts.join(' · ') : variant.variant_id.replace(/^variant:/, '')
 }
 
-/** Materialize a single-param sweep to its concrete value list. */
-function sweepValues(sweep: ParamSweep): (number | string | boolean)[] {
-  if (sweep.type === 'or') return sweep.choices ?? []
-  const { from, to } = sweep
-  if (from === undefined || to === undefined) return []
-  if (sweep.type === 'log_range') {
-    const count = Math.max(2, sweep.count ?? 5)
-    if (from <= 0 || to <= 0) return []
-    const ratio = Math.pow(to / from, 1 / (count - 1))
-    return Array.from({ length: count }, (_, i) => Number((from * Math.pow(ratio, i)).toPrecision(6)))
-  }
-  const step = sweep.step && sweep.step > 0 ? sweep.step : 1
-  const vals: number[] = []
-  for (let v = from; v <= to + 1e-9; v += step) vals.push(Number(v.toFixed(10)))
-  return vals
-}
-
-/**
- * Host-side enumeration of the per-param sweep grid for a MULTI-NODE pipeline
- * (preprocessing + model), which dag-ml's in-browser scheduler can't plan (no
- * per-node controller registered). Mirrors dag-ml's cartesian/zip + max_variants
- * semantics, and keys each variant's param_overrides by the SAME compat node_ids
- * effectiveDsl/variantLabel use — so the rest of the variant machinery (effective
- * DSL, labels, dag-ml selection) is unchanged. Model-only pipelines still go
- * through dag-ml's own build_execution_plan_json. Returns the base variant when
- * there are no sweeps.
- */
-function expandSweepVariants(dsl: PipelineDSL): VariantPlan[] {
+// The remaining special runs need DAG-ML node IDs on Core's generated choices.
+async function expandSweepVariants(dsl: PipelineDSL): Promise<VariantPlan[]> {
   const { stepIds, modelId } = compatNodeIds(dsl)
-  type Dim = { nodeId: string; param: string; values: (number | string | boolean)[] }
-  const dims: Dim[] = []
-  const collect = (sweeps: Record<string, ParamSweep> | undefined, nodeId: string) => {
-    if (!sweeps) return
-    for (const [param, sweep] of Object.entries(sweeps)) {
-      const values = sweepValues(sweep)
-      if (values.length > 0) dims.push({ nodeId, param, values })
-    }
-  }
-  dsl.steps.forEach((s, i) => collect(s.sweeps, stepIds[i]))
-  if (dsl.model) collect(dsl.model.sweeps, modelId)
-  if (dims.length === 0) return [{ variant_id: 'variant:base', choices: {}, fingerprint: 'base' }]
-
-  const cap = Math.max(1, dsl.generation?.maxVariants ?? 64)
-  let combos: number[][]
-  if (dsl.generation?.strategy === 'zip') {
-    const len = Math.max(...dims.map((d) => d.values.length))
-    combos = []
-    for (let i = 0; i < len && combos.length < cap; i++) combos.push(dims.map((d) => Math.min(i, d.values.length - 1)))
-  } else {
-    let acc: number[][] = [[]]
-    for (const d of dims) {
-      const next: number[][] = []
-      for (const c of acc) {
-        for (let vi = 0; vi < d.values.length; vi++) {
-          if (next.length >= cap) break
-          next.push([...c, vi])
-        }
-      }
-      acc = next
-    }
-    combos = acc.slice(0, cap)
-  }
-
-  return combos.map((combo, vi) => {
-    const choices: Record<string, VariantChoice> = {}
-    combo.forEach((valIdx, di) => {
-      const d = dims[di]
-      const value = d.values[valIdx]
-      choices[`dim${di}`] = { label: `${d.param}=${value}`, param_overrides: [{ node_id: d.nodeId, params: { [d.param]: value } }] }
-    })
-    return { variant_id: `variant:${vi}`, choices, fingerprint: `sweep:${vi}` }
-  })
+  const dims = [...dsl.steps, dsl.model!].flatMap((step, i) =>
+    Object.entries(step.sweeps ?? {}).map(([param, sweep]) => ({ node_id: stepIds[i] ?? modelId, param, sweep })))
+  if (!dims.length) return [{ variant_id: 'variant:base', choices: {}, fingerprint: 'base' }]
+  const options: Record<string, unknown[]> = {}
+  for (const [i, d] of dims.entries()) options['dim' + i] = await generate_variants(sweepChoice(d.sweep))
+  const variants = await generate(options, { strategy: dsl.generation?.strategy, max_variants: dsl.generation?.maxVariants ?? 64 })
+  return variants.map(({ variant_id, fingerprint, choices }) => ({
+    variant_id, fingerprint,
+    choices: Object.fromEntries(dims.map(({ node_id, param }, i) => {
+      const key = 'dim' + i
+      const value = choices[key].value
+      return [key, { label: `${param}=${value}`, param_overrides: [{ node_id, params: { [param]: value } }] }]
+    })),
+  }))
 }
 
 // The explain verbs are hosted by MainEngine over every predict dispatch, not by this sub-engine.
@@ -404,7 +351,7 @@ export class DagMlEngine implements Omit<Engine, 'explain' | 'explainBatch' | 'i
       // per-param sweep grid host-side; each variant runs through the leakage-honest
       // libn4m chain over dag-ml's folds below. (Generator-OR alternatives are
       // already folded into `steps` by run() before we reach here.)
-      variants = expandSweepVariants(dsl)
+      variants = await expandSweepVariants(dsl)
     } else {
       // Model-only graph: dag-ml enumerates the variant set and the scheduler runs it.
       try {
@@ -793,7 +740,7 @@ export class DagMlEngine implements Omit<Engine, 'explain' | 'explainBatch' | 'i
     const baseVariant: VariantPlan = { variant_id: 'variant:base', choices: {}, fingerprint: 'base' }
     const multiNodeGraph = dsl.steps.length > 0 || (dsl.containers?.some((c) => c.container !== 'generator' && c.branches.length >= 2) ?? false) || !!dsl.branch
     let variants: VariantPlan[]
-    if (multiNodeGraph) variants = expandSweepVariants(dsl)
+    if (multiNodeGraph) variants = await expandSweepVariants(dsl)
     else {
       const compat = JSON.parse(dagml.compile_pipeline_dsl_artifact_json(JSON.stringify(toCompatDsl(dsl))))
       compat.campaign_template.split_invocation.fold_set = foldSet

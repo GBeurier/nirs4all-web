@@ -187,11 +187,7 @@ function assertDagMlRun(value, dataset, pipeline) {
   const lineage = assertRecord(run.lineage, 'web run lineage')
   if (lineage.engine !== 'dag-ml-wasm') throw new Error(`web lineage engine must be dag-ml-wasm, got ${JSON.stringify(lineage.engine)}`)
   if (lineage.compiled !== true) throw new Error('web dag-ml lineage must report compiled=true')
-  // This selected SNV+PLS pipeline deliberately uses the documented browser
-  // preprocessing CV chain over native folds, then native packaged REFIT/PREDICT.
-  // executed describes the model-only CV scheduler; it must remain honest here.
-  if (lineage.executed !== false) throw new Error('SNV+PLS lineage must report browser CV on native folds (executed=false)')
-  if (lineage.refitExecuted !== true || lineage.refitProfile !== 'browser-composite-host-sidecar-v1') throw new Error('SNV+PLS requires native composite REFIT/PREDICT, not a direct-fit fallback')
+  if (!lineage.executed || !lineage.refitExecuted || lineage.refitProfile !== 'nirs4all-core') throw new Error('SNV+PLS requires Core CV and REFIT')
   if (lineage.phase !== 'FIT_CV+REFIT+PREDICT' || lineage.variantCount !== 1 || lineage.folds !== pipeline.cv.folds) throw new Error('selected candidate phase, variant count or native fold count differs from the request')
   if (lineage.dataProvider?.layer !== 'dag-ml-data' || lineage.dataProvider.status !== 'materialized') throw new Error('native data provider must materialize the declared dataset')
   if (lineage.schedulerFallback) throw new Error('web dag-ml run used schedulerFallback')
@@ -221,39 +217,30 @@ function assertDagMlRun(value, dataset, pipeline) {
   if (stableJson(ordered(foldRows)) !== stableJson(ordered(cvPredictions))) throw new Error('CV aggregate differs from the exact native-fold validation predictions')
   assertRegressionScore(cv, 'CV')
   assertRegressionScore(refit, 'REFIT Test')
-  const nativeRefit = assertRecord(run.nativeRefit, 'fitted native REFIT state')
-  const pkg = assertRecord(JSON.parse(nativeRefit.packageJson), 'native REFIT package')
-  if (nativeRefit.schemaVersion !== 1 || pkg.schema_version !== 2 || !/^[a-f0-9]{64}$/.test(pkg.package_fingerprint) || pkg.package_fingerprint !== lineage.packageFingerprint) throw new Error('native package fingerprint differs from REFIT lineage')
-  const trainingRelations = assertRecord(pkg.training_relations, 'native REFIT training relations')
-  if (!Array.isArray(pkg.training_sample_ids) || !Array.isArray(trainingRelations.records)) throw new Error('native REFIT package has no training sample identities or relations')
-  const packageIds = pkg.training_sample_ids
-  const relations = trainingRelations.records
-  const relationIds = relations.map((record) => record.sample_id)
-  const originalIds = relations.map((record) => record.metadata?.original_sample_id)
-  if (packageIds.length !== trainIds.length || relations.length !== trainIds.length
-      || new Set(packageIds).size !== packageIds.length || new Set(relationIds).size !== relations.length
-      || relationIds.some((id) => typeof id !== 'string') || originalIds.some((id) => typeof id !== 'string')
-      || relations.some((record) => record.metadata?.io_partition !== 'train')
-      || stableJson([...packageIds].sort()) !== stableJson([...relationIds].sort())
-      || stableJson([...originalIds].sort()) !== stableJson([...trainIds].sort())
-      || originalIds.some((id) => testIds.includes(id))) {
+  const record = JSON.parse(run.core)
+  const pkg = assertRecord(record.package, 'Core package')
+  if (pkg.schema_version !== 2 || !/^[a-f0-9]{64}$/.test(pkg.package_fingerprint) || pkg.package_fingerprint !== lineage.packageFingerprint) throw new Error('native package fingerprint differs from REFIT lineage')
+  const scopes = pkg.training_influence.entries.filter(e => e.scope_id === 'refit:full' && e.kind === 'model_fit')
+  const expected = trainRows.map(i => 's' + i).sort()
+  if (!scopes.length || scopes.some(e => stableJson([...e.physical_sample_ids].sort()) !== stableJson(expected))) {
     throw new Error('native package REFIT scope must contain exactly Train and no Test observation')
   }
-  if (pkg.execution_root_seed !== pipeline.cv.seed || stableJson(nativeRefit.targetNames) !== stableJson([dataset.targetName])) throw new Error('native package seed or target identity differs from the request')
-  const plans = Object.values(pkg.effective_plan.node_plans)
-  const concretePipeline = { ...pipeline }
-  delete concretePipeline.cv
-  if (plans.length !== 1 || stableJson(plans[0].params.web_pipeline) !== stableJson(concretePipeline)) throw new Error('native REFIT package did not fit the selected concrete SNV+PLS candidate')
-  const artifact = pkg.artifacts.length === 1 ? pkg.artifacts[0].record.artifact : null
-  if (!artifact || artifact.controller_id !== 'controller:web.pipeline' || artifact.id !== nativeRefit.artifactId || artifact.content_fingerprint !== nativeRefit.carrierSha256 || !/^[a-f0-9]{64}$/.test(nativeRefit.carrierSha256)) throw new Error('native REFIT package does not bind the actual fitted browser sidecar')
-  if (pkg.outputs.length !== 1 || pkg.outputs[0].node_id !== pkg.artifacts[0].record.node_id || pkg.outputs[0].port_name !== 'oof') throw new Error('native PREDICT output must resolve the retained REFIT artifact')
+  const test = record.results.predictions.find(r => r.partition === 'test' && r.fold_id === 'final')
+  if (record.config.pipeline.dsl.root_seed !== pipeline.cv.seed || stableJson(test.target_names) !== stableJson([dataset.targetName])) throw new Error('native package seed or target identity differs from the request')
+  const nodes = pkg.template.graph.nodes
+  const steps = [...pipeline.steps, pipeline.model]
+  if (steps.length !== nodes.length || steps.some((s, i) => s.type !== nodes[i].operator ||
+      Object.entries(s.params).some(([k, v]) => stableJson(nodes[i].params[k]) !== stableJson(v)))) throw new Error('native REFIT package did not fit the selected concrete SNV+PLS candidate')
+  const artifacts = pkg.execution_bundle.refit_artifacts
+  if (artifacts.length !== steps.length || artifacts.some(({ artifact }) => !record.states[artifact.content_fingerprint])) throw new Error('missing fitted state')
+  if (pkg.output_bindings.length !== 1 || pkg.output_bindings[0].node_id !== nodes.at(-1).id || pkg.output_bindings[0].port_name !== 'oof') throw new Error('native PREDICT output must resolve the retained REFIT artifact')
   return {
     backend: run.engine,
     lineage: {
       engine: lineage.engine,
       compiled: lineage.compiled,
       executed: lineage.executed,
-      cvProfile: 'browser-chain-on-native-folds',
+      cvProfile: 'nirs4all-core',
       refitExecuted: lineage.refitExecuted,
       refitProfile: lineage.refitProfile,
       packageFingerprint: lineage.packageFingerprint,
@@ -376,7 +363,7 @@ try {
           variantCount: run.variantCount,
           diagnostics: run.diagnostics,
           folds: run.folds,
-          nativeRefit: run.model?.state?.nativeRefit,
+          core: run.model?.state?.core,
         }
       : null
   })

@@ -1,3 +1,6 @@
+import { loadSampleDataset } from '@/data/samples'
+import { renameTarget, setTargetTask } from '@/data/targets'
+import { ioRetainedOf } from '@/data/wasm-io'
 import { expect, it, vi } from 'vitest'
 import { open_n4a_container } from '@/engine/nirs4all-core'
 import { createWebWorkspaceArchive, readWebWorkspaceArchive, type WebWorkspaceInput } from './serverWorkspace'
@@ -29,4 +32,27 @@ it('rejects another internally valid same-size Core workspace before applying re
   const onRestore = vi.fn()
   await expect(readWebWorkspaceArchive(substitute, expectedSha).then(onRestore)).rejects.toThrow(/server artifact SHA-256/)
   expect(onRestore).not.toHaveBeenCalled()
+})
+
+it('reopens a single Core file record with the edited task, name and partitions', async () => {
+  const dataset = renameTarget(setTargetTask(await loadSampleDataset('beer'), 'multiclass'), 'renamed')
+  const record = ioRetainedOf(dataset)!.record
+  expect(typeof record).toBe('string')
+  const archive = await createWebWorkspaceArchive({
+    pipeline: { name: 'files', steps: [] }, editor: { step: 'dataset', theme: 'light' },
+    dataset, selectedRun: null, loadedModel: null, loadedModelArchive: null,
+  }, { includeDataset: true, includeModel: false, allowTrainingRows: false }, { exportModel: vi.fn() })
+  const container = await open_n4a_container(archive)
+  try {
+    const { dataset: restored } = await readWebWorkspaceArchive(archive, container.view().readability.container_sha256)
+    expect(ioRetainedOf(restored!)!.record).toEqual(record)
+    expect(restored!.targetName).toBe('renamed')
+    expect(restored!.taskType).toBe('multiclass')
+    expect(restored!.classes).toEqual(dataset.classes)
+    expect(restored!.sampleIds).toEqual(dataset.sampleIds)
+    expect(restored!.partitions).toEqual(dataset.partitions)
+    expect(restored!.X).toEqual(dataset.X)
+  } finally {
+    container.close()
+  }
 })

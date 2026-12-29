@@ -95,9 +95,11 @@ export async function collectRuntimeEvidence(page) {
     const lineage = r.lineage && typeof r.lineage === 'object' ? r.lineage : {}
     const dataProvider = lineage.dataProvider && typeof lineage.dataProvider === 'object' ? lineage.dataProvider : null
     const refit = r.model?.state?.nativeRefit
-    const pkg = refit?.packageJson ? JSON.parse(refit.packageJson) : null
+    const core = r.model?.state?.core ? JSON.parse(r.model.state.core) : null
+    const pkg = core ? core.package : refit?.packageJson ? JSON.parse(refit.packageJson) : null
     const artifact = pkg?.artifacts?.length === 1 ? pkg.artifacts[0].record.artifact : null
     return {
+      core_data_identities: core?.package.data_identities,
       engine: r.engine ?? null,
       score_metric: r.scoreMetric ?? null,
       lineage_engine: lineage.engine ?? null,
@@ -110,7 +112,9 @@ export async function collectRuntimeEvidence(page) {
         profile: lineage.refitProfile ?? null,
         package_fingerprint: lineage.packageFingerprint ?? null,
         package_matches: Boolean(pkg && pkg.package_fingerprint === lineage.packageFingerprint),
-        artifact_matches: Boolean(artifact && artifact.id === refit.artifactId && artifact.content_fingerprint === refit.carrierSha256),
+        artifact_matches: core ? pkg.execution_bundle.refit_artifacts.length > 0 &&
+          pkg.execution_bundle.refit_artifacts.every(({ artifact }) => Boolean(core.states[artifact.content_fingerprint]))
+          : Boolean(artifact && artifact.id === refit.artifactId && artifact.content_fingerprint === refit.carrierSha256),
       },
       scheduler_fallback: Boolean(lineage.schedulerFallback),
       data_provider: dataProvider
@@ -167,15 +171,12 @@ export async function collectRuntimeEvidence(page) {
   }
 }
 
-// Preprocessing and branch CV still use the host on native folds. REFIT and
-// replay use the native composite-controller package for both CV profiles.
-// Require that package evidence explicitly instead of claiming native CV.
 export function assertNativeRefitExecution(runtime, label) {
   if (runtime.lineage_engine !== 'dag-ml-wasm' || runtime.lineage_compiled !== true) {
     throw new Error(`${label} did not compile through dag-ml`)
   }
   const refit = runtime.native_refit
-  if (!refit?.executed || refit.profile !== 'browser-composite-host-sidecar-v1'
+  if (!refit?.executed || !['nirs4all-core', 'browser-composite-host-sidecar-v1'].includes(refit.profile)
       || !/^[0-9a-f]{64}$/.test(refit.package_fingerprint ?? '')
       || !refit.package_matches || !refit.artifact_matches) {
     throw new Error(`${label} lacks its native REFIT package and bound browser state`)

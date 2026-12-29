@@ -3,10 +3,9 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import type { PlaygroundResult, PlaygroundRunRequest } from 'nirs4all-ui/playground'
 import { initSync as initDagMl } from './wasm/dagml/dag_ml_wasm.js'
 import { runOwnerPreview, type OwnerPreviewMessage } from './owner-preview'
-import { load_dag_ml_wasm, load_methods_wasm } from './nirs4all-core'
-import { buildNativeFolds, expandFoldRows } from './grouped-cv'
+import { load_methods_wasm } from './nirs4all-core'
+import { MainEngine } from './main-engine'
 import { hasTarget, missingTargetCount, trainRowsOf } from './partition'
-import { physicalIdentity } from './relations'
 import { PREVIEW_OPS } from '@/components/dataset/preview'
 import type { Matrix, NativeEstimator, Transformer } from './wasm/methods/index.js'
 import type { MaterializedDataset, PipelineDSL } from './types'
@@ -173,18 +172,20 @@ describe('DatasetView native owner preview contracts (conditions 2–5)', () => 
     }
     if (profile === 'no-train') ds.partitions = ds.partitions.map((partition) => partition === 'train' ? 'test' : partition)
     if (profile === 'missing-target') ds.y[2] = NaN
-    const dagml = await load_dag_ml_wasm()
-    const identity = physicalIdentity(ds)
-    const cohort = trainRowsOf(ds)
-    const runFolds = buildNativeFolds(dagml, ds, cv, cohort)
-    const expected = runFolds.folds.map((fold, index) => ({ label: `Fold ${index + 1}`,
-      train: expandFoldRows(identity, fold.train_sample_ids, 'train', ds),
-      test: expandFoldRows(identity, fold.validation_sample_ids, 'validation', ds) }))
     const result = await runPreview(request(ds, { cv }))
-    expect(result.folds?.folds).toEqual(expected)
+    if (profile === 'no-train') {
+      expect(result.folds).toBeNull()
+      expect(result.warnings?.join(' ')).toContain('no train sample')
+      return
+    }
+    const cohort = trainRowsOf(ds)
+    const type = ds.taskType === 'binary' ? 'n4m:models.classification.pls_lda' : 'n4m:models.regularized.ridge'
+    const run = await new MainEngine().run(ds, { name: 'preview', cv, steps: [], model: { id: 'm', type, params: {} } })
+    expect(result.folds!.folds.map(f => new Set(f.test.map(i => ds.sampleIds[i]))))
+      .toEqual(run.folds.map(f => new Set(f.predictions.map(p => p.sampleId))))
     const assigned = result.folds!.folds.flatMap((fold) => fold.test)
     expect(assigned.sort((a, b) => a - b)).toEqual([...cohort].sort((a, b) => a - b))
-    if (profile !== 'no-train') expect(assigned).not.toContain(12)
+    expect(assigned).not.toContain(12)
     expect(assigned).not.toContain(13)
     if (profile === 'missing-target' || profile === 'missing-label') expect(assigned).not.toContain(2)
     for (const fold of result.folds!.folds) {
@@ -210,12 +211,11 @@ describe('DatasetView native owner preview contracts (conditions 2–5)', () => 
     expect(result.warnings?.join(' ')).toContain('DAG-ML preview folds refused:')
   })
 
-  it('warns that dataset-declared folds are not the folds used by Web CV', async () => {
+  it('uses dataset-declared folds before training', async () => {
     const ds = dataset()
-    ds.folds = [{ foldId: 91, valSampleIds: [ds.sampleIds[0]] }]
+    ds.folds = [0, 1].map(foldId => ({ foldId, valSampleIds: ds.sampleIds.slice(foldId * 6, foldId * 6 + 6) }))
     const result = await runPreview(request(ds, { cv: { folds: 3, seed: 17, strategy: 'sample' } }))
-    expect(result.folds?.folds).toHaveLength(3)
-    expect(result.warnings?.join(' ')).toContain('Dataset-declared folds are not used by Web CV')
+    expect(result.folds?.folds.map(f => f.test)).toEqual([[0, 1, 2, 3, 4, 5], [6, 7, 8, 9, 10, 11]])
   })
 
   it('leaves rows with missing spectral values out of the preview, flagged and mapped back to dataset rows', async () => {

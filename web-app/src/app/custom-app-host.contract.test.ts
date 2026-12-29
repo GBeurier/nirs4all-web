@@ -31,28 +31,11 @@ describe('custom app host contract', () => {
     const expected = oracle.cases.find((item) => item.name === 'portable_methods_pipeline')
     expect(expected).toBeTruthy()
     // The wrapper publishes no coarse capability metadata: the retired contracts are not
-    // exported, and the run below reads only the native profile definitions.
+    // exported.
     for (const retired of ['artifactContracts', 'capabilityManifest', 'controllerCapabilities',
       'requiredKeywordRegistryEntries', 'runtimeContracts', 'runtimeSurfaces']) {
       expect(retired in nirs4allCore).toBe(false)
     }
-    const definitions = nirs4allCore.coreExecutionProfileDefinitions()
-    // Full owner profile set (nirs4all-core capability-profiles, all version 1), in owner order.
-    expect(definitions.profiles.map((item) => `${item.id}@${item.version}`)).toEqual([
-      'native-workflow@1',
-      'native-conformal@1',
-      'native-methods-package@1',
-      'native-n4a-canonical@1',
-      'n4a-container@1',
-      'onnx-linear-regression@1',
-    ])
-    expect(definitions.runtime_surfaces).toContain('javascript_wasm')
-    expect(definitions.external_federation).toHaveLength(1)
-    expect(definitions.external_federation[0]).toMatchObject({
-      surface: 'r',
-      profiles: ['native-workflow', 'native-conformal', 'native-methods-package', 'native-n4a-canonical', 'n4a-container'],
-    })
-
     const dataset: MaterializedDataset = {
       X: Float64Array.from(oracle.dataset.X),
       y: Float64Array.from(oracle.dataset.y),

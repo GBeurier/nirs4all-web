@@ -40,7 +40,7 @@ import { type ArrayDataset, type DatasetSummary, materializeArrays, summarize } 
 import { keptMissingSpectraNotice, prepareRunDataset, renameTarget, selectDatasetTarget, setTargetTask } from '@/data/targets'
 import { loadSampleDataset, SAMPLES, type SampleId } from '@/data/samples'
 import { type LoadedModel, parseN4aFile } from '@/lib/n4a'
-import { applyTheme, clearServerSessionModel, loadSession, loadTheme, saveSession, type Theme } from '@/lib/persist'
+import { applyTheme, clearServerSessionModel, hasEarlierSession, loadSession, loadTheme, saveSession, type Theme } from '@/lib/persist'
 import { ServerWorkspacePanel } from '@/components/server/ServerWorkspacePanel'
 import type { RestoredWebWorkspace } from '@/lib/serverWorkspace'
 import { Progress } from '@/app/components/ui/progress'
@@ -109,6 +109,7 @@ export default function App() {
   const [runLog, setRunLog] = useState<RunLogEntry[]>([])
   const [configOpen, setConfigOpen] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [earlier, setEarlier] = useState(hasEarlierSession)
   const [error, setError] = useState<string | null>(null)
   const [analysis, setAnalysis] = useState<Analysis | null>(null)
   const [importedModel, setImportedModel] = useState<{ model: LoadedModel | null; origin: 'local' | 'server'; archive: Blob | null }>(() => ({ model: loadSession().model ?? null, origin: 'local', archive: null }))
@@ -678,6 +679,10 @@ export default function App() {
 
         {/* ── mobile step tabs ────────────────────────────────────────── */}
         <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          {earlier && <p role="status" className="px-4 py-2 text-sm">
+            Runs and models from an earlier version remain in this browser and cannot be opened here.
+            <button type="button" className="ml-3 underline" onClick={() => setEarlier(false)}>Dismiss</button>
+          </p>}
           {!workbench && <div className="flex shrink-0 gap-1 overflow-x-auto border-b border-border/60 bg-card/40 px-3 py-2 md:hidden">
             {STEPS.map((s, i) => (
               <button
@@ -1038,7 +1043,7 @@ function StepPanel(props: StepPanelProps) {
           onCancel={props.onCancel}
         />
         <button type="button" onClick={props.onOpenPlayground} className="mb-4 self-start rounded-full border border-border px-4 py-2 text-sm font-semibold">Open Playground</button>
-        <DatasetView key={playgroundDatasetKey(dataset)} ds={dataset} summary={summary} cv={props.pipeline.cv} onOpenConfig={props.onOpenConfig} onSelectTarget={props.onSelectTarget} />
+        <DatasetView key={playgroundDatasetKey(dataset)} ds={dataset} summary={summary} pipeline={props.pipeline} cv={props.pipeline.cv} onOpenConfig={props.onOpenConfig} onSelectTarget={props.onSelectTarget} />
       </Panel>
     )
   }

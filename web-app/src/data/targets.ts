@@ -118,7 +118,7 @@ const pick = <T,>(values: readonly T[], keep: readonly boolean[]): T[] => values
 const pickFloat = (values: Float64Array, keep: readonly boolean[]): Float64Array => Float64Array.from(Array.from(values).filter((_, i) => keep[i]))
 
 /** The dataset restricted to the kept rows: every row-aligned field follows; nothing else changes. */
-function keepRows(ds: MaterializedDataset, keep: readonly boolean[]): MaterializedDataset {
+export function keepRows(ds: MaterializedDataset, keep: readonly boolean[]): MaterializedDataset {
   const nSamples = keep.filter(Boolean).length
   const X = new Float64Array(nSamples * ds.nFeatures)
   let row = 0

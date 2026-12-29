@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { clearServerSessionModel, clearSession, loadSession, saveSession } from './persist'
+import { clearServerSessionModel, clearSession, hasEarlierSession, loadSession, saveSession } from './persist'
 import { serializeTyped, type LoadedModel } from './n4a'
 
 // vitest runs in the node env (no DOM) — provide a minimal localStorage.
@@ -95,8 +95,18 @@ describe('session persistence', () => {
     expect(loadSession().sampleId).toBe('corn')
     clearSession()
     expect(loadSession()).toEqual({})
-    ;(globalThis as unknown as { localStorage: MemStorage }).localStorage.setItem('nirs4all-web:session:v2', '{not json')
+    ;(globalThis as unknown as { localStorage: MemStorage }).localStorage.setItem('nirs4all-web:session:v3', '{not json')
     expect(loadSession()).toEqual({})
+  })
+
+  it('leaves earlier models alone even on explicit session clear', () => {
+    const key = 'nirs4all-web:session:v2'
+    localStorage.setItem(key, '{"model":"older"}')
+    expect(hasEarlierSession()).toBe(true)
+    expect(loadSession()).toEqual({})
+    saveSession({ sampleId: 'corn' })
+    clearSession()
+    expect(localStorage.getItem(key)).toBe('{"model":"older"}')
   })
 
   it('stores typed arrays as exact bytes and never reads or rewrites the v1 namespace', () => {
@@ -133,7 +143,7 @@ describe('session persistence', () => {
     const pipeline = { name: 'Local editor work', steps: [] }
     saveSession({ pipeline, model: privateModel, modelOrigin: 'server', sampleId: 'corn' })
     const storage = (globalThis as unknown as { localStorage: MemStorage }).localStorage
-    const raw = storage.getItem('nirs4all-web:session:v2')!
+    const raw = storage.getItem('nirs4all-web:session:v3')!
     expect(raw).not.toContain(privateModel.name)
     expect(raw).not.toContain('trainingRows')
     expect(loadSession().model).toBeNull()
@@ -145,9 +155,9 @@ describe('session persistence', () => {
 
   it('removes a marked server model left by an older session without losing the editor', () => {
     const storage = (globalThis as unknown as { localStorage: MemStorage }).localStorage
-    storage.setItem('nirs4all-web:session:v2', serializeTyped({ model: privateModel, modelOrigin: 'server', sampleId: 'beer', pipeline: { name: 'Keep editor', steps: [] } }))
+    storage.setItem('nirs4all-web:session:v3', serializeTyped({ model: privateModel, modelOrigin: 'server', sampleId: 'beer', pipeline: { name: 'Keep editor', steps: [] } }))
     expect(loadSession().model).toBeNull()
-    expect(storage.getItem('nirs4all-web:session:v2')).not.toContain(privateModel.name)
+    expect(storage.getItem('nirs4all-web:session:v3')).not.toContain(privateModel.name)
     expect(loadSession().sampleId).toBe('beer')
     expect(loadSession().pipeline?.name).toBe('Keep editor')
   })
@@ -155,9 +165,9 @@ describe('session persistence', () => {
   it('disconnect cleanup preserves unrelated local models', () => {
     saveSession({ model: privateModel, modelOrigin: 'local', sampleId: 'corn' })
     const storage = (globalThis as unknown as { localStorage: MemStorage }).localStorage
-    const before = storage.getItem('nirs4all-web:session:v2')
+    const before = storage.getItem('nirs4all-web:session:v3')
     clearServerSessionModel()
-    expect(storage.getItem('nirs4all-web:session:v2')).toBe(before)
+    expect(storage.getItem('nirs4all-web:session:v3')).toBe(before)
     expect(loadSession().model?.name).toBe(privateModel.name)
   })
 })

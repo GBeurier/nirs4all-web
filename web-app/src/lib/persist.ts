@@ -12,10 +12,16 @@ import { parseFeatureIdentity } from '@/engine/feature-identity'
 import type { PipelineDSL } from '@/engine/types'
 import { deserializeTyped, type LoadedModel, serializeTyped } from './n4a'
 
-// v2: typed arrays are stored as exact little-endian bytes (host payload v3). The v1
-// namespace held lossy number-array payloads; its bytes are never read, rewritten or
-// deleted here, so an offline tool can still convert them.
-const KEY = 'nirs4all-web:session:v2'
+const KEY = 'nirs4all-web:session:v3'
+
+export function hasEarlierSession(): boolean {
+  try {
+    return ['v1', 'v2'].some(version => localStorage.getItem('nirs4all-web:session:' + version) !== null)
+  } catch {
+    return false
+  }
+}
+
 const SAMPLE_IDS: SampleId[] = SAMPLES.map((s) => s.id)
 
 export interface Session {
@@ -49,7 +55,7 @@ function validPipeline(p: unknown): PipelineDSL | undefined {
       if (!Array.isArray(cn.branches)) return false
       return cn.branches.every(
         (b) => b && typeof b === 'object' && Array.isArray((b as { steps?: unknown }).steps) &&
-          (b as { steps: unknown[] }).steps.every((s) => s && typeof (s as { type?: unknown }).type === 'string' && nodeByType((s as { type: string }).type)?.category === 'preprocessing'),
+          (b as { steps: unknown[] }).steps.every((s) => s && typeof (s as { type?: unknown }).type === 'string' && ['preprocessing', 'model'].includes(nodeByType((s as { type: string }).type)?.category ?? '')),
       )
     }
     if (!dsl.containers.every(okContainer)) return undefined

@@ -1,3 +1,4 @@
+import { dataset, rows } from 'nirs4all'
 import { expect, it } from 'vitest'
 import { loadSampleDataset, SAMPLES } from './samples'
 import { ioRetainedOf, mapAssembledToMaterialized, type AssembledFull } from './wasm-io'
@@ -6,7 +7,7 @@ import { load_data_io_wasm } from '@/engine/nirs4all-core'
 it.each(SAMPLES)('keeps $id in the order IO supplied and displays its target', async ({ id, task }) => {
   const ds = await loadSampleDataset(id)
   const retained = ioRetainedOf(ds)!
-  expect(ds.partitionNames).toEqual(retained.record.partition_order!.flatMap(p => Array(retained.record.blocks[p].n_samples).fill(p)))
+  expect(ds.partitionNames).toEqual((await rows(await dataset(retained.record))).partition.slice().sort())
   expect(ds.targets![0].name).toBe(ds.targetName)
   expect(ds.taskType === 'regression').toBe(task === 'regression')
   expect(ds.identity?.basis).toBe('positional')

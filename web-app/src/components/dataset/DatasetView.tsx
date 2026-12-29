@@ -117,7 +117,7 @@ function FieldLabel({ children }: { children: React.ReactNode }) {
  * (raw / processed / both / difference), owner PCA and native CV fold colours.
  * Only display summaries run here; preprocessing/PCA/folds use the owner worker.
  */
-export function DatasetView({ ds, summary, onOpenConfig, cv, onSelectTarget }: DatasetViewProps) {
+export function DatasetView({ ds, summary, onOpenConfig, cv, pipeline, onSelectTarget }: DatasetViewProps) {
   const [tab, setTab] = useState('spectra')
   const [filter, setFilter] = useState<PartitionFilter>('all')
   const [opId, setOpId] = useState('none')
@@ -359,7 +359,7 @@ export function DatasetView({ ds, summary, onOpenConfig, cv, onSelectTarget }: D
 
         {/* ---- PCA ---- */}
         <TabsContent value="pca" className="pt-4">
-          <PcaPanel ds={ds} active={tab === 'pca'} isReg={isReg} filter={filter} cv={cv} />
+          <PcaPanel ds={ds} active={tab === 'pca'} isReg={isReg} filter={filter} cv={cv} pipeline={pipeline} />
         </TabsContent>
 
         {/* ---- Target ---- */}
@@ -486,12 +486,14 @@ function PcaPanel({
   active,
   isReg,
   filter,
+  pipeline,
   cv,
 }: {
   ds: MaterializedDataset
   active: boolean
   isReg: boolean
   filter: PartitionFilter
+  pipeline?: PipelineDSL
   cv?: PipelineDSL['cv']
 }) {
   const [px, setPx] = useState(0)
@@ -507,7 +509,7 @@ function PcaPanel({
   const metaCols = ds.metadata ?? []
   const [metaCol, setMetaCol] = useState<string>(metaCols[0]?.name ?? '')
 
-  const preview = useDatasetPreview(ds, 'pca', active, null, colorBy === 'fold' ? previewCv : null)
+  const preview = useDatasetPreview(ds, 'pca', active, null, colorBy === 'fold' ? previewCv : null, pipeline)
   const pca = useMemo(() => {
     const projection = preview.result?.projection
     if (!projection) return null

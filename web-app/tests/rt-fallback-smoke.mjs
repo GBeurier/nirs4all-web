@@ -135,7 +135,7 @@ async function runWorkerFault(workerUrl, { allowFallback } = {}) {
       const dsl = {
         name: 'rt-fallback-smoke',
         steps: [],
-        model: { id: 'pls', type: 'n4m:models.pls.pls_regression', params: { n_components: 2 } },
+        model: { id: 'pls', type: 'n4m:models.pls.kernel', params: { n_components: 2 } },
         cv: { folds: 2, seed: 13 },
       }
 
@@ -196,7 +196,7 @@ async function runWorkerFault(workerUrl, { allowFallback } = {}) {
             }
           })
           worker.addEventListener('error', (ev) => finish({ ok: false, error: { name: 'WorkerError', message: ev.message || 'worker failed' } }))
-          setTimeout(() => worker.postMessage({ type: 'run', id, ds: makeDataset(), dsl, allowFallback: allowFallbackArg }), 150)
+          setTimeout(() => worker.postMessage({ type: 'run', id, includeRtResult: true, ds: makeDataset(), dsl, allowFallback: allowFallbackArg }), 150)
         })
       } finally {
         clearInterval(interval)

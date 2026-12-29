@@ -18,8 +18,6 @@ import { classificationMetrics, regressionMetrics } from './metrics'
 import { trainRowsOf } from './partition'
 import { tryRunSingleHoldout } from './single-holdout'
 import { datasetRelations, hasCvGroups, physicalIdentity } from './relations'
-import type { FittedState } from './orchestrate'
-import type { NativeRefitState } from './dagml-refit'
 import type { PipelineDSL } from './types'
 
 vi.mock('./metrics', async (original) => {
@@ -162,8 +160,6 @@ describe('repeated scans are one physical sample in DAG-ML relations, folds and 
     // Counts are scoped to the scored cohort: 8 cal samples x 3 scans in CV, 4 val samples x 2 scans held out.
     expect(run.cv!.scoreContext).toMatchObject({ unit: 'sample', aggregation: 'dag:sample:mean', nPhysicalSamples: 8, nObservations: 24, rawObservationMetrics: 'not-computed' })
     expect(run.refit.scoreContext).toMatchObject({ nPhysicalSamples: 4, nObservations: 8, rawObservationMetrics: 'not-computed' })
-    // Raw parallel metric reports are not requested (no owner runtime scorer): only sample-level owner scores exist.
-    expect((run.lineage as { aggregationPolicy: { emit_parallel_metrics: boolean } }).aggregationPolicy.emit_parallel_metrics).toBe(false)
     expect(run.cv!.metrics.n).toBe(8)
     expect(new Set(run.cv!.predictions.map((r) => r.sampleId))).toEqual(new Set(range(0, 8).map((s) => `CAL${s}`)))
     const foldOf = new Map<string, number>()
@@ -175,11 +171,18 @@ describe('repeated scans are one physical sample in DAG-ML relations, folds and 
     expect(run.refit.name).toBe('Refit · test')
     expect(run.refit.metrics.n).toBe(4)
     expect(run.refit.predictions.map((r) => r.sampleId)).toEqual(range(100, 104).map((s) => `VAL${s}`))
-    const lineage = run.lineage as { executed: boolean; scoreSet: { reports: { level: string; partition: string; fold_id: string; row_count: number }[] } }
-    expect(lineage.executed).toBe(true)
-    expect(lineage.scoreSet.reports.some((r) => r.level === 'sample' && r.partition === 'validation' && r.fold_id === 'avg' && r.row_count === 8)).toBe(true)
-    const pkg = JSON.parse((run.model.state as FittedState & { nativeRefit: NativeRefitState }).nativeRefit.packageJson)
-    expect(pkg.training_sample_ids).toEqual(range(0, 8).map((k) => `p${k}`))
+    expect(run.lineage).toMatchObject({ executed: true })
+    for (const score of [run.cv!, ...run.folds, run.refit]) {
+      const blocks = score === run.refit ? [run.rawObservationPredictions!.heldout] : run.rawObservationPredictions!.cv
+      const means = score.predictions.map(row => {
+        const scans = blocks.flatMap(b => b.observation_ids.flatMap((id, i) =>
+          run.rawObservationPredictions!.identity[id].sampleId === row.sampleId ? [b.values[i][0]] : []))
+        const mean = scans.reduce((a, b) => a + b) / scans.length
+        expect(row.predicted).toBeCloseTo(mean, 12)
+        return (mean - row.actual) ** 2
+      })
+      expect(score.metrics.rmse).toBeCloseTo(Math.sqrt(means.reduce((a, b) => a + b) / means.length), 12)
+    }
 
     // Raw per-scan predictions are retained as data (no metric on them), with the exact
     // execution-handle -> original id mapping (declared observation ids, when the loader declared any).

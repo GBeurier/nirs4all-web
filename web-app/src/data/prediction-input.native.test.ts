@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { columnContract, readPredictionFile, readReferenceFile } from './prediction-input'
 import { checkInputColumns } from '@/engine/feature-identity'
-import { IoIngestionRefusal } from './wasm-io'
+import { ingestFiles, IoIngestionRefusal } from './wasm-io'
 
 it('automatically reads a confident named header using the actual IO proposal', async () => {
   // IO detect_header sees a text first row followed by numeric rows (confidence 1.0).
@@ -64,4 +64,17 @@ it('reads a separately configured reference file without inheriting the spectra 
   expect(await readReferenceFile(input, new File(['protein\n10\n20\n30'], 'reference.csv'))).toEqual(['10', '20', '30'])
   expect(new Uint8Array(input.X.buffer)).toEqual(before)
   await expect(readReferenceFile(input, new File(['protein\n10\n20'], 'reference.csv'))).rejects.toThrow(/row|match|align/i)
+})
+
+it('keeps unlabelled wavelength coordinates and refuses reversed test columns', async () => {
+  const csv = (name: string, text: string) => ({ name, bytes: new TextEncoder().encode(text) })
+  const features = (name: string, header: string) => csv(name, header + '\n0.1;0.2;0.3\n0.2;0.3;0.4\n0.3;0.4;0.5')
+  const files = [features('X_train.csv', '1000;1010;1020'), csv('y_train.csv', 'y\n1\n2\n3'),
+    features('X_test.csv', '1000;1010;1020'), csv('y_test.csv', 'y\n1\n2\n3')]
+  const { dataset, retained } = await ingestFiles(files, 'coordinates')
+  expect(typeof retained.record).toBe('string')
+  expect(dataset.axis).toEqual([1000, 1010, 1020])
+  expect(dataset.axisUnit).toBe('unspecified')
+  files[2] = features('X_test.csv', '1020;1010;1000')
+  await expect(ingestFiles(files, 'reversed')).rejects.toThrow(/incompatible ordered feature headers/)
 })

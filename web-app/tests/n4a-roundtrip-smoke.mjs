@@ -115,12 +115,13 @@ try {
   else console.log(`✓ Methods-only route refuses the Web host container (Core: ${refusal.slice(0, 100)})`)
   // the n4m model and every fitted n4m step are N4ME payloads (base64 "N4ME" magic)
   const bundle = container.bundle
-  const isN4me = (value) => typeof value?.$u8 === 'string' && Buffer.from(value.$u8, 'base64').subarray(0, 4).toString('latin1') === 'N4ME'
-  const state = bundle.model?.state
-  if (bundle.version !== 3 || !isN4me(state?.model?.n4me) || !state.chain.every((step) => step.state === null || isN4me(step.state))) {
+  const record = JSON.parse(bundle.model.state.core)
+  const artifacts = record.package.execution_bundle.refit_artifacts
+  if (bundle.version !== 3 || !artifacts.length || !artifacts.every(({ artifact }) =>
+    Buffer.from(record.states[artifact.content_fingerprint], 'base64').subarray(0, 4).toString('latin1') === 'N4ME')) {
     fail('exported .n4a does not carry the n4m fitted states as N4ME')
   } else {
-    console.log(`✓ .n4a host payload v3 carries N4ME states (${bundle.model.dsl.model.type} + ${state.chain.length} step${state.chain.length === 1 ? '' : 's'})`)
+    console.log(`✓ .n4a host payload v3 carries ${artifacts.length} N4ME states for ${bundle.model.dsl.model.type}`)
   }
 
   // 4. reload the app FRESH (no dataset, no run) — clear the persisted session

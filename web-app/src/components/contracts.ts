@@ -19,6 +19,7 @@ export interface DatasetUploadProps {
 export interface DatasetViewProps {
   ds: MaterializedDataset
   summary: DatasetSummary
+  pipeline?: PipelineDSL
   /** Current run CV configuration supplies preview defaults and grouping policy. */
   cv?: PipelineDSL['cv']
   onOpenConfig: () => void

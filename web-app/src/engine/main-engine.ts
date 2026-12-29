@@ -1,8 +1,7 @@
-// The engine the app uses. Served and offline (file:// single-file, in an inline Web Worker)
-// builds run the same full WASM coordinator path — dag-ml's SequentialScheduler (WASM)
-// drives CV and the restricted single-holdout bank; Methods owns numerics:
-// when dag-ml is unavailable the run is refused. Imported non-nativeRefit libn4m / ml.js
-// models keep their predict and export paths; JavaScript-backend models are refused.
+import { usesCoreCV } from './core-recipe'
+import { isCoreModel, corePredictor, runCoreCV } from './core-run'
+// Served and single-file workers share this dispatch. Only the special
+// training profiles use the lower-level DAG-ML and Methods adapters.
 import { loadLibn4mBackend } from './backends'
 import { loadMlJsBackend } from './mljs-backend'
 import { isArchiveV2Model, predictArchiveV2 } from './archive-v2'
@@ -73,31 +72,18 @@ export class MainEngine implements Engine {
         mitigation: 'Remove allowFallback, or use the explicitly transitional development profile.',
       }))
     }
+    if (dsl.split && ds.partitions.includes('test')) throw new Error('A row-wise split cannot override a held-out test partition.')
     const dagMlReady = dagMlAvailable()
     const robustnessEvidencePublisher = opts.robustnessEvidencePublisher
       ?? createRobustnessEvidencePublisherFromSidecar(opts.robustnessEvidenceSidecar)
     // Warn (or refuse) an oversized operator-adaptive screen before any compute,
     // so a heavy AOM/POP run is never silent (it runs in a worker, cancellable).
     assertAomBudget(ds, dsl, opts.onProgress, { mainThread: this.mainThread })
-    // Preserve the old restricted eligibility boundary; relations/repeated scans
-    // stay on their existing DAG path. Matched holdout failures never reroute.
-    const portable = ds.groupIds || ds.originIds || ds.repetitionIds || ds.augmented || missingTargetCount(ds) || physicalIdentity(ds).repeated ? null : await tryRunSingleHoldout(ds, dsl, opts)
-    if (portable) {
-      return withWasmRobustnessEvidencePublicationTrace(
-        portable,
-        ds,
-        opts.robustnessEvidencePublicationHandoff,
-        robustnessEvidencePublisher,
-      )
-    }
     if (dagMlReady) {
-      const result = await this.dagml.run(ds, dsl, opts) // dag-ml executes; libn4m numerics
-      return withWasmRobustnessEvidencePublicationTrace(
-        result,
-        ds,
-        opts.robustnessEvidencePublicationHandoff,
-        robustnessEvidencePublisher,
-      )
+      const result = usesCoreCV(ds, dsl)
+        ? await runCoreCV(ds, dsl, opts)
+        : await this.specialRun(ds, dsl, opts)
+      return withWasmRobustnessEvidencePublicationTrace(result, ds, opts.robustnessEvidencePublicationHandoff, robustnessEvidencePublisher)
     }
     throw new RtErrorException(makeRtError({
       verb: 'run',
@@ -107,7 +93,13 @@ export class MainEngine implements Engine {
     }))
   }
 
+  private async specialRun(ds: MaterializedDataset, dsl: PipelineDSL, opts: RunOptions) {
+    const portable = ds.groupIds || ds.originIds || ds.repetitionIds || ds.augmented || missingTargetCount(ds) || physicalIdentity(ds).repeated ? null : await tryRunSingleHoldout(ds, dsl, opts)
+    return portable ?? this.dagml.run(ds, dsl, opts)
+  }
+
   async predict(model: FittedPipeline, Xnew: Float64Array, nSamples: number, nFeatures: number, featureNames?: string[]): Promise<PredictResult> {
+    if (isCoreModel(model)) return corePredictor(model, featureNames)(Xnew, nSamples, nFeatures)
     if (isArchiveV2Model(model)) {
       // Archive replay is always native and fail-closed in both product
       // profiles. Transitional mode never substitutes a JS model or two
@@ -141,6 +133,10 @@ export class MainEngine implements Engine {
    * classifiers before calling (scores are not calibrated probabilities).
    */
   async predictMatrix(model: FittedPipeline, X: Float64Array, nRows: number, nFeatures: number, featureNames?: string[]): Promise<PredictionMatrix> {
+    if (isCoreModel(model)) {
+      const result = await corePredictor(model, featureNames)(X, nRows, nFeatures)
+      return { data: result.values, rows: nRows, cols: 1 }
+    }
     if (isArchiveV2Model(model)) {
       const r = await predictArchiveV2(model, X, nRows, nFeatures)
       const cols = r.cols ?? 1
@@ -256,6 +252,10 @@ export class MainEngine implements Engine {
    * Every other model kind keeps its own predict dispatch.
    */
   private explainPredictor(model: FittedPipeline, featureNames?: string[]): (X: Float64Array, nRows: number, nFeatures: number) => Promise<PredictionMatrix> {
+    if (isCoreModel(model)) {
+      const evaluate = corePredictor(model, featureNames)
+      return async (X, rows, cols) => ({ data: (await evaluate(X, rows, cols)).values, rows, cols: 1 })
+    }
     if (isSingleHoldoutModel(model)) {
       // Package validation and owner runtime loading happen once; each batch is still
       // replayed through the identity-aligned owner route.
@@ -284,6 +284,7 @@ export class MainEngine implements Engine {
   }
 
   async exportModel(model: FittedPipeline, { allowTrainingRows }: ExportOptions): Promise<FittedPipeline> {
+    if (isCoreModel(model)) return model
     // Imported native archives keep their existing no-re-export policy.
     if (isArchiveV2Model(model)) throw new Error('An imported Archive V2 model is not re-exported by the web client.')
     if (isPortableCoreModel(model)) throw portableCoreRefusal('export')

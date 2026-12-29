@@ -289,9 +289,9 @@ function assertProviderRuntime(runtime, label) {
   const schema = assertHexFingerprint(fingerprints.schema, `${label} provider schema fingerprint`)
   const plan = assertHexFingerprint(fingerprints.plan, `${label} provider plan fingerprint`)
   const relation = assertHexFingerprint(fingerprints.relation, `${label} provider relation fingerprint`)
-  const manifestFingerprints = runtime.rt_manifest?.fingerprints ?? {}
-  if (manifestFingerprints.schema !== schema || manifestFingerprints.plan !== plan || manifestFingerprints.relation !== relation) {
-    throw new Error(`${label} rt manifest fingerprints do not match provider lineage`)
+  const owner = runtime.core_data_identities?.[0]
+  if (!owner || owner.schema_fingerprint !== schema || owner.plan_fingerprint !== plan || owner.relation_fingerprint !== relation) {
+    throw new Error(`${label} Core package fingerprints do not match provider lineage`)
   }
   return {
     label,

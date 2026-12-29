@@ -66,7 +66,7 @@ describe('a multi-target dataset with missing values loads as nirs4all-io report
     expect(ds.y[rowOf(ds, 4)]).toBeCloseTo(value(4, 0), 4)
     expect(ds.y[rowOf(ds, 45)]).toBeCloseTo(value(45, 0), 4)
     expect(ds.missingFeatures).toBeUndefined()
-    expect(ioRetainedOf(ds)!.record.blocks.train.y!.columns).toHaveLength(3) // the owner record is retained whole
+    expect((await (await import('nirs4all')).dataset(ioRetainedOf(ds)!.record)).toJSON().dataset.target_names).toHaveLength(3) // the owner record is retained whole
   })
 
   it('projects another target without touching the rows, the spectra or the other targets', async () => {

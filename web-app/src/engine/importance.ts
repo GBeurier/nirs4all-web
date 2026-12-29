@@ -1,3 +1,5 @@
+import type { Answer } from 'nirs4all'
+import { isCoreModel } from './core-run'
 // Model-intrinsic importance host adapter: rebuilds the fitted native pipeline from its
 // N4ME states and asks Methods for coefficients, VIP, selectivity ratio and latent
 // weights/loadings (model-input space), and for the exact raw-input coefficients of an
@@ -54,6 +56,24 @@ const message = (e: unknown): string => (e instanceof Error ? e.message : String
 export function nativePipelineParts(model: FittedPipeline):
   | { ok: true; steps: { type: string; params: Record<string, unknown>; n4me: Uint8Array }[]; modelType: string; modelState: NativeModelState & { fitParams: Record<string, unknown> } }
   | { ok: false; reason: string } {
+  if (isCoreModel(model)) {
+    const { package: pkg, states } = JSON.parse(model.state.core)
+    const graph: Answer[] = pkg.template.graph.nodes
+    if (graph.some(n => n.kind === 'feature_join') || graph.filter(n => n.kind === 'model').length !== 1) {
+      return { ok: false, reason: 'Joined pipelines have no single spectral axis.' }
+    }
+    const steps = []
+    for (const node of graph) {
+      if (!['transform', 'model', 'selector'].includes(node.kind)) continue
+      const { artifact } = pkg.execution_bundle.refit_artifacts.find((a: Answer) => a.node_id === node.id) ?? {}
+      const bytes = states[artifact?.content_fingerprint]
+      if (!bytes || artifact.kind !== 'n4m_estimator') return { ok: false, reason: 'The fitted model is not a native libn4m estimator state.' }
+      const n4me = Uint8Array.from(atob(bytes), c => c.charCodeAt(0))
+      const { method_id, ...params } = node.params
+      if (node.kind === 'model') return { ok: true, steps, modelType: node.operator, modelState: { n4me, fitParams: params, containsTrainingRows: false } }
+      steps.push({ type: node.operator, params, n4me })
+    }
+  }
   const st = model.state as Partial<FittedState> | null
   if (!st || !Array.isArray(st.chain) || st.backendId !== 'libn4m-wasm') {
     return { ok: false, reason: 'Model-intrinsic importances need a pipeline fitted in this session by the native libn4m backend (imported archives and JavaScript-backend models keep no inspectable native model).' }

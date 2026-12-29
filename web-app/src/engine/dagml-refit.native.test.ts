@@ -7,7 +7,6 @@ import { initSync as initDatasets } from './wasm/datasets/nirs4all_datasets_wasm
 import { loadSampleDataset, type SampleId } from '@/data/samples'
 import { ioRetainedOf } from '@/data/wasm-io'
 import { loadLibn4mBackend } from './backends'
-import * as nativeModels from './methods/n4m'
 import { DagMlEngine } from './dagml-engine'
 import { MainEngine } from './main-engine'
 import { loadDagMl } from './dagml'
@@ -72,7 +71,7 @@ describe('native browser full REFIT and PREDICT', () => {
     const ds = await loadSampleDataset('corn')
     const train = trainRowsOf(ds)
     const heldout = testRowsOf(ds)
-    expect(ioRetainedOf(ds)!.record.partition_order).toEqual(['test', 'train'])
+    expect([...new Set(ds.partitionNames)]).toEqual(['test', 'train'])
     expect(ds.partitions[0]).toBe('test')
     expect(Math.min(...train)).toBe(heldout.length)
     ds.groupIds = ds.partitions.map((partition, i) => `${partition}-group-${Math.floor(i / 3)}`)
@@ -88,28 +87,17 @@ describe('native browser full REFIT and PREDICT', () => {
       const trainGroups = new Set(fold.train_sample_ids.map((id) => folds.sample_groups[id]))
       expect(fold.validation_sample_ids.every((id) => !trainGroups.has(folds.sample_groups[id]))).toBe(true)
     }
-    // Backend loaders return fresh wrappers; observe their shared real native
-    // adapter, preserving its implementation and all actual WASM fits.
-    const fit = vi.spyOn(nativeModels, 'fitModel')
-    try {
-      const result = await new MainEngine({ profile: 'strict-wasm' }).run(ds, { ...pipeline, cv: { strategy: 'group', folds: 3, seed: 42 } })
-      expect(result.lineage).toMatchObject({ executed: true, refitExecuted: true })
-      expect(result.diagnostics ?? []).toEqual([])
-      expect(result.cv!.predictions.map((r) => r.sampleId).sort()).toEqual(train.map((i) => ds.sampleIds[i]).sort())
-      expect(result.folds.flatMap((f) => f.predictions.map((r) => r.sampleId)).sort()).toEqual(train.map((i) => ds.sampleIds[i]).sort())
-      expect(result.refit.predictions.map((r) => r.sampleId).sort()).toEqual(heldout.map((i) => ds.sampleIds[i]).sort())
-      const pkg = JSON.parse((result.model.state as FittedState & { nativeRefit: NativeRefitState }).nativeRefit.packageJson)
-      expect(pkg.training_sample_ids).toEqual(train.map((i) => `p${i}`))
-      // Observe genuine backend input: each fold fits exactly its native Train
-      // scope, and the final fit uses all Train rows, never the leading Test rows.
-      const key = (i: number) => JSON.stringify(Array.from(ds.X.subarray(i * ds.nFeatures, (i + 1) * ds.nFeatures)))
-      const expectedScopes = [...folds.folds.map((f) => f.train_sample_ids.map((id) => key(Number(id.slice(1)))).sort()), train.map(key).sort()]
-      expect(fit).toHaveBeenCalledTimes(expectedScopes.length)
-      const actualScopes = fit.mock.calls.map(([, , X]) => Array.from({ length: X.rows }, (_, i) => JSON.stringify(Array.from(X.data.subarray(i * X.cols, (i + 1) * X.cols)))).sort())
-      expect(actualScopes.map((scope) => JSON.stringify(scope)).sort()).toEqual(expectedScopes.map((scope) => JSON.stringify(scope)).sort())
-    } finally {
-      fit.mockRestore()
-    }
+    const result = await new MainEngine({ profile: 'strict-wasm' }).run(ds, { ...pipeline, cv: { strategy: 'group', folds: 3, seed: 42 } })
+    expect(result.lineage).toMatchObject({ executed: true, refitExecuted: true })
+    expect(result.diagnostics ?? []).toEqual([])
+    expect(result.cv!.predictions.map((r) => r.sampleId).sort()).toEqual(train.map((i) => ds.sampleIds[i]).sort())
+    expect(result.folds.flatMap((f) => f.predictions.map((r) => r.sampleId)).sort()).toEqual(train.map((i) => ds.sampleIds[i]).sort())
+    expect(result.refit.predictions.map((r) => r.sampleId).sort()).toEqual(heldout.map((i) => ds.sampleIds[i]).sort())
+    const pkg = JSON.parse((result.model.state as { core: string }).core).package
+    const scopes = pkg.training_influence.entries.filter((e: { kind: string }) => e.kind === 'model_fit')
+    const expected = [...result.folds.map(f => train.filter(i => !f.predictions.some(p => p.sampleId === ds.sampleIds[i]))), train]
+    expect(scopes.map((e: { physical_sample_ids: string[] }) => e.physical_sample_ids.slice().sort()))
+      .toEqual(expected.map(indices => indices.map(i => 's' + i).sort()))
   })
   it('refuses a valid foreign learned state even after the local carrier is resealed', async () => {
     const ds = await loadSampleDataset('corn')

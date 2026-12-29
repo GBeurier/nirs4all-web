@@ -2,7 +2,7 @@ import { cartesianCombinations } from '@/engine/dagml'
 import { getPresetPipeline, type PipelinePreset, type PipelinePresetVariantId } from 'nirs4all-ui/pipelines'
 import { PRESETS } from './presets'
 import { ALL_NODES, nodeByType } from './nodes'
-import type { ContainerNode, ParamSweep, PipelineDSL, PipelineStep, TaskType } from '@/engine/types'
+import type { ContainerNode, PipelineDSL, PipelineStep, TaskType } from '@/engine/types'
 
 // The Studio presets as ready-to-run browser pipelines: the same preprocessing
 // search, CV and models, with every model the browser cannot run removed. The Web
@@ -73,22 +73,6 @@ function alternatives(axis: unknown, id: string): PipelineStep[][] | null {
   return out
 }
 
-/** Studio finetune ranges → small explicit grids on the node's own parameters
- *  (the browser has no Optuna). */
-function sweeps(finetune: unknown, type: string): Record<string, ParamSweep> | undefined {
-  const params = obj(obj(finetune)?.model_params)
-  if (!params) return undefined
-  const known = new Set(nodeByType(type)?.params.map((p) => p.name))
-  const out: Record<string, ParamSweep> = {}
-  for (const [name, spec] of Object.entries(params)) {
-    if (!Array.isArray(spec) || !known.has(name)) continue
-    const [kind, lo, hi] = spec as [string, number, number]
-    if (kind === 'int') out[name] = { type: 'range', from: lo, to: hi, step: Math.max(1, Math.ceil((hi - lo) / 3)) }
-    else if (kind === 'log_float') out[name] = { type: 'log_range', from: lo, to: hi, count: 4 }
-  }
-  return Object.keys(out).length ? out : undefined
-}
-
 export function buildWebPresets(presetId: string, presetName: string, description: string, task: PipelinePresetVariantId, recipe: unknown[]): WebPreset[] {
   let search: ContainerNode | null = null
   const trailing: PipelineStep[] = []
@@ -120,11 +104,11 @@ export function buildWebPresets(presetId: string, presetName: string, descriptio
       const step = modelStep(item, `${id}-model`)
       const node = nodeByType(step?.type ?? '')
       if (!step || (task === 'classification' && node?.autonomous && node.native?.role !== 'classifier')) continue
-      const sweep = sweeps(item.finetune_params, step.type)
+      const tune = obj(item.finetune_params)
       if (Array.isArray(item._range_) && typeof item.param === 'string') {
         const [from, to, s] = item._range_ as number[]
         step.sweeps = { [item.param]: { type: 'range', from, to, step: s ?? 1 } }
-      } else if (sweep) step.sweeps = sweep
+      } else if (tune) step.finetune_params = tune
       // Steps written after a model apply only to the models that follow them.
       models.push({ name: typeof item.name === 'string' ? item.name : step.type, step, before: [...trailing] })
     } else if (typeof item?.class === 'string' && item.class.startsWith('sklearn.model_selection.')) {

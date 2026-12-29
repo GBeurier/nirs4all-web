@@ -1,3 +1,4 @@
+import { isCoreModel } from './core-run'
 // Engine Web Worker: hosts MainEngine off the main thread so heavy libn4m /
 // dag-ml WASM compute (notably the AOM operator screen on a large dataset) never
 // blocks the UI. The main thread talks to it through WorkerEngine (worker-engine.ts)
@@ -69,7 +70,7 @@ async function handle(msg: InMsg): Promise<void> {
         type: 'result',
         id: msg.id,
         result,
-        rtResult: runResultToRtResultEnvelope(result, { allowFallback: msg.allowFallback === true }),
+        rtResult: msg.includeRtResult && !isCoreModel(result.model) ? runResultToRtResultEnvelope(result, { allowFallback: msg.allowFallback === true }) : undefined,
       })
     } else if (msg.type === 'explain') {
       // Progress is {done, total} model evaluations; the per-job AbortSignal reaches the

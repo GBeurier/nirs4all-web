@@ -1,11 +1,12 @@
 // Formats decodes instrument files. IO reads delimited tables and owns inference,
 // joins and assembly. Keep the original bytes, plan and record for the workspace.
+import { bands, dataset as openDataset, dataset_summary, metadata as readMetadata, rows, x, y, type Dataset } from 'nirs4all'
 import { isRelationColumn, metadataRelations } from '@/engine/relations'
 import { IO_RECORD, type DatasetTarget, type MaterializedDataset, type Partition } from '@/engine/types'
 import { load_data_io_wasm } from '@/engine/nirs4all-core'
 import { columnName } from '@/engine/feature-identity'
 import { numericCoordinates } from '@/engine/wasm/io/numeric-wire'
-import type { AssembledAxis, AssembledBlock, AssembledDataset, AssembledIdentityProvenance, AssembledMatrix, AssembledTargetColumn, InferOptions, NamedFile } from '@/engine/wasm/io/types/nirs4all-io'
+import type { TableDescription, AssembledAxis, AssembledBlock, AssembledDataset, AssembledIdentityProvenance, AssembledMatrix, AssembledTargetColumn, InferOptions, NamedFile } from '@/engine/wasm/io/types/nirs4all-io'
 import { incompleteOf, selectDatasetTarget } from './targets'
 
 export interface DecodedFile {
@@ -135,7 +136,7 @@ export interface IoRetained {
   inputs: NamedFile[]
   analysis: Analysis
   spec: DatasetSpec
-  record: AssembledFull
+  record: AssembledFull | string
 }
 
 /** The retained io evidence of a dataset ingested through io (undefined for any other dataset). */
@@ -167,6 +168,16 @@ export function classifyIoPartition(name: string): Partition {
       return 'predict'
     default:
       throw new Error(`nirs4all-io partition "${name}" has no known role (train/cal, test/holdout, val/validation, predict). Rename it in the dataset spec; Web does not guess a role for it.`)
+  }
+}
+
+function metadataColumn(name: string, cells: (number | bigint | string | boolean | null)[]) {
+  // Keep the full digits of big integers and relation IDs.
+  const numeric = !isRelationColumn(name) && cells.some(v => v != null)
+    && cells.every(v => v == null || typeof v !== 'bigint' && Number.isFinite(Number(v)))
+  return {
+    name, kind: numeric ? 'numeric' as const : 'categorical' as const,
+    values: cells.map(v => v == null ? null : numeric ? Number(v) : String(v)),
   }
 }
 
@@ -405,12 +416,7 @@ export function mapAssembledToMaterialized(full: AssembledFull, choice: IoProjec
           const col = (full.blocks[p].metadata?.columns ?? []).find((c) => c.name === nameCol)
           for (let r = 0; r < full.blocks[p].x[0].n_rows; r++) vals.push(col ? col.values[r] ?? null : null)
         }
-        const nonNull = vals.filter((v) => v !== null)
-        // a Number would round a bigint, so such a column keeps its digits as text
-        const numeric = !isRelationColumn(nameCol) && nonNull.length > 0 && nonNull.every((v) => typeof v !== 'bigint' && Number.isFinite(Number(v)))
-        return numeric
-          ? { name: nameCol, kind: 'numeric' as const, values: vals.map((v) => (v === null ? null : Number(v))) }
-          : { name: nameCol, kind: 'categorical' as const, values: vals.map((v) => (v === null ? null : String(v))) }
+        return metadataColumn(nameCol, vals)
       })
     : undefined
   const relations = metadataRelations(metadata)
@@ -468,12 +474,90 @@ function keepMissingValues(params: Record<string, unknown>): Record<string, unkn
   return { ...params, na: { ...na, policy: 'ignore' } }
 }
 
-/** Run io's `assembleDataset` for a spec over the decoded records and the table bytes io reads itself. */
-async function assembleSpec(spec: DatasetSpec, decoded: DecodedFile[], files: NamedFile[]): Promise<AssembledFull> {
+// A page accepts the resolved spec and the original bytes. Decoded instrument
+// records and observation keys of repeated scans require IO's assembled view.
+async function readFiles(spec: DatasetSpec, decoded: DecodedFile[], files: NamedFile[], assembled = false): Promise<Dataset | AssembledFull> {
   const { io } = await load_data_io_wasm()
+  if (files.length && !assembled && !decoded.length && !spec.sample_index) {
+    // The merged Core view keeps one header and column kind, and reserves
+    // relation names. Check the original IO columns before choosing the view.
+    const sources = spec.sources ?? []
+    const separateFeatures = sources.filter(s => s.role === 'features').length > 1
+    const inspect = sources.filter(s => s.role !== 'features' || separateFeatures)
+    const inputs = files.filter(f => inspect.some(s => s.input === f.name))
+    const tables: TableDescription[] = inputs.length ? io.describeTables(inputs, {
+      params: Object.fromEntries(inspect.map(s => [String(s.input), s.params ?? {}])),
+    }) : []
+    const layouts = (role: string) => new Set(tables.filter(t => sources.some(s => s.role === role && s.input === t.name))
+      .map(t => JSON.stringify(t.columns.map(c => role === 'targets' ? [c.name, c.dtype] : c.name))))
+    const reserved = tables.some(t => sources.some(s => s.input === t.name && ['metadata', 'mixed'].includes(s.role))
+      && t.columns.some(c => isRelationColumn(c.name)))
+    if (!reserved && layouts('targets').size <= 1 && layouts('features').size <= 1 && layouts('mixed').size <= 1) {
+      return openDataset(spec, null, { files })
+    }
+  }
   const records = recordSets(decoded)
   const sources = new Set(records.map(r => r.source))
   return io.assembleDataset(files.filter(f => !sources.has(f.name)), records, JSON.stringify(spec))
+}
+
+export async function fileView(source: Dataset | AssembledFull, choice: IoProjectionChoice = {}, plan?: DatasetPlan | null): Promise<MaterializedDataset> {
+  if ('blocks' in source) return mapAssembledToMaterialized(source, choice, plan)
+  const info = await dataset_summary(source)
+  if (info.n_sources !== 1) throw new Error('Web models one feature source. Declare a single feature source in the dataset spec.')
+  const { num_features: nFeatures, num_samples: nSamples } = info
+  const headers = info.sources[0]
+  const names: string[] | undefined = !headers.counted && headers.headers?.length === nFeatures ? headers.headers : undefined
+  // IO can supply numeric coordinates without a unit. Ask Core for the
+  // coordinates in this case too. An anonymous column index stays anonymous.
+  const coordinates = headers.unit || names?.every(name => name.trim() && Number.isFinite(Number(name)))
+  const axis = coordinates ? await bands(source) : Array.from({ length: nFeatures }, (_, i) => i)
+  const axisUnit = coordinates ? headers.unit ?? 'unspecified' : 'index'
+  const featureNames = coordinates ? undefined : names?.map(columnName)
+  // Keep the existing IO block display order (test before train) while
+  // addressing every column by the same Core position.
+  const owner = await rows(source)
+  const order = owner.position.slice().sort((a, b) => String(owner.partition[a]).localeCompare(String(owner.partition[b])))
+  const partitionNames = order.map(i => String(owner.partition[i]))
+  const partitions = partitionNames.map(classifyIoPartition)
+  const held = [...new Set(partitionNames.filter((_, i) => partitions[i] === 'test'))]
+  if (held.length > 1) throw new Error('Web cannot pool multiple held-out partitions into one score.')
+  const positions = new Map<string, number>()
+  const sampleIds = partitionNames.map(p => {
+    const row = positions.get(p) ?? 0
+    positions.set(p, row + 1)
+    return `${p}#${row}`
+  })
+  const spectra = await x(source)
+  const X = Float64Array.from(order.flatMap(i => spectra[i]), v => v ?? NaN)
+  const missing = incompleteOf({ X, nSamples, nFeatures })
+  const raw = await y(source, { y: 'raw' })
+  const targets = info.target_names.map((name: string, index: number): DatasetTarget => {
+    const cells = order.map(i => raw[i][index])
+    const text = cells.some(v => typeof v === 'string')
+    const task = plan?.task_type?.value ?? info.task_type
+    return {
+      name, kind: text ? 'classification_string' : 'numeric',
+      values: Float64Array.from(cells, v => typeof v === 'number' ? v : NaN),
+      missing: cells.filter(v => v == null || v === '').length,
+      ...(text && { labels: cells.map(v => String(v ?? '')) }),
+      ...(info.num_targets === 1 && ['binary', 'multiclass', 'regression'].includes(task) && { taskType: task }),
+    }
+  }) as DatasetTarget[]
+  const columns = await readMetadata(source)
+  const metadata = Object.entries(columns).map(([name, cells]) => {
+    return metadataColumn(name, order.map(i => cells[i] ?? null))
+  })
+  const ds: MaterializedDataset = {
+    X, nSamples, nFeatures, axis, axisUnit, featureNames,
+    y: new Float64Array(nSamples).fill(NaN), yRaw: new Float64Array(nSamples).fill(NaN), labelsRaw: Array(nSamples).fill(''),
+    targetName: 'target', taskType: 'regression', sampleIds, partitions, partitionNames, heldOutName: held[0],
+    identity: { basis: 'positional', reason: 'nirs4all-io declared no sample-id key (sample_index): each row is its own sample, identified by partition and row position' },
+    ...(metadata.length && { metadata, ...metadataRelations(metadata) }),
+    ...(targets.length && { targets }),
+    ...(missing.cells && { missingFeatures: { cells: missing.cells, rows: missing.nRows, columns: missing.nColumns } }),
+  }
+  return targets.length ? selectDatasetTarget(ds, choice.target ?? targets[0].name) : ds
 }
 
 function resolvedSpecOf(plan: DatasetPlan | null | undefined): DatasetSpec {
@@ -507,7 +591,7 @@ export async function replaceMissingSpectra(dataset: MaterializedDataset, fill: 
   }
   let replaced: MaterializedDataset
   try {
-    replaced = mapAssembledToMaterialized(await assembleSpec(spec, retained.analysis.decoded, retained.inputs))
+    replaced = await fileView(await readFiles(spec, retained.analysis.decoded, retained.inputs))
   } catch (e) {
     throw new Error(`nirs4all-io could not replace the missing spectral values: ${cause(e)}.`)
   }
@@ -554,16 +638,16 @@ export async function ingestFiles(
     retained,
   )
   let spec: DatasetSpec
-  let record: AssembledFull
+  let record: Dataset | AssembledFull
   try {
     spec = assemblySpecOf(resolvedSpecOf(analysis.plan))
-    record = await assembleSpec(spec, analysis.decoded, files)
+    record = await readFiles(spec, analysis.decoded, files)
   } catch (e) {
     throw notAssembled(e)
   }
-  const retained: IoRetained = { inputs: files, analysis, spec, record }
+  const retained: IoRetained = { inputs: files, analysis, spec, record: 'blocks' in record ? record : record.record }
   try {
-    return { dataset: rehydrateIoRetained(mapAssembledToMaterialized(record, choice, analysis.plan), retained), name: datasetSpecInputName(analysis.plan) ?? name, analysis, retained }
+    return { dataset: rehydrateIoRetained(await fileView(record, choice, analysis.plan), retained), name: datasetSpecInputName(analysis.plan) ?? name, analysis, retained }
   } catch (e) {
     throw notAssembled(e, retained)
   }
@@ -588,23 +672,10 @@ export interface PredictionInput {
   retained: IoRetained
 }
 
-function referenceLabels(block: IoBlock, rows: number): string[] | null {
-  const y = block.y
-  if (!y || !y.columns.length) return null
-  if (y.columns.length > 1) {
-    throw new Error(`The file carries ${y.columns.length} reference columns (${y.columns.map((c) => c.name).join(', ')}); Predict scores one target. Keep a single reference column.`)
-  }
-  const [column] = y.columns
-  if (y.data.length !== rows || column.block.validity.length !== rows) throw new Error('nirs4all-io returned a reference column that does not match the prediction rows.')
-  return Array.from({ length: rows }, (_, row) => String(targetCell(block, column, 0, row) ?? ''))
-}
-
-function predictionBlock(record: AssembledFull): IoBlock {
-  const used = Object.keys(record.blocks ?? {}).filter((p) => (record.blocks[p].x?.[0]?.n_rows ?? 0) > 0)
-  if (used.length !== 1 || record.n_sources > 1 || (record.blocks[used[0]].x?.length ?? 0) !== 1) {
-    throw new Error(`nirs4all-io assembled ${used.length} partition(s) and ${record.n_sources} feature source(s) from the prediction file; Predict takes exactly one matrix.`)
-  }
-  return record.blocks[used[0]]
+function referenceLabels(ds: MaterializedDataset): string[] | null {
+  if (!ds.targets?.length) return null
+  if (ds.targets.length > 1) throw new Error(`The file carries ${ds.targets.length} reference columns (${ds.targets.map(t => t.name).join(', ')}); Predict scores one target. Keep a single reference column.`)
+  return ds.labelsRaw!
 }
 
 async function bytesOf(file: Blob & { name?: string }): Promise<NamedFile> {
@@ -624,8 +695,7 @@ export async function readPredictionFile(blob: Blob & { name?: string }, nFeatur
       ? `Web cannot use the prediction file nirs4all-io read: ${cause(e)}. The input file is kept unchanged.`
       : `nirs4all-io could not read the prediction file: ${cause(e)}. The input file is kept unchanged; Web does not parse it locally.`, inputs, analysis, retained)
   let spec: DatasetSpec
-  let record: AssembledFull
-  let block: IoBlock
+  let record: Dataset | AssembledFull
   try {
     if (hasHeader === undefined && analysis.plan?.params?.[file.name]?.header_ambiguous === true) {
       throw new Error(analysis.plan.warnings?.find((warning) => warning.includes('header_ambiguous') && warning.includes(file.name)))
@@ -652,24 +722,18 @@ export async function readPredictionFile(blob: Blob & { name?: string }, nFeatur
         ] }],
       }
     }
-    record = await assembleSpec(spec, analysis.decoded, inputs)
-    block = predictionBlock(record)
+    record = await readFiles(spec, analysis.decoded, inputs)
   } catch (e) {
     throw refuse(e)
   }
-  const retained: IoRetained = { inputs, analysis, spec, record }
+  const retained: IoRetained = { inputs, analysis, spec, record: 'blocks' in record ? record : record.record }
   try {
-    const xm = block.x[0]
-    const rows = xm.n_rows
-    if (xm.n_cols !== nFeatures) {
-      throw new Error(`Column count mismatch: the file has ${xm.n_cols} feature columns but the model expects ${nFeatures} features (or ${nFeatures + 1} with a trailing reference column).`)
-    }
-    const cells = rows * nFeatures
-    if (xm.data.length !== cells || xm.validity?.length !== cells) throw new Error('nirs4all-io returned a prediction matrix without its logical data and validity mask.')
-    const i = xm.validity.indexOf(false)
+    const ds = await fileView(record)
+    if (ds.nFeatures !== nFeatures) throw new Error(`Column count mismatch: the file has ${ds.nFeatures} feature columns but the model expects ${nFeatures} features (or ${nFeatures + 1} with a trailing reference column).`)
+    const i = ds.X.findIndex(Number.isNaN)
     if (i !== -1) throw new Error(`Missing value at row ${Math.floor(i / nFeatures) + 1}, column ${(i % nFeatures) + 1}.`)
-    const { names } = featureAxis(block, nFeatures)
-    return { X: xm.data, nSamples: rows, nFeatures: xm.n_cols, ...(names ? { featureNames: names } : {}), autoY: referenceLabels(block, rows), retained }
+    const featureNames = ds.featureNames ?? (ds.axisUnit !== 'index' ? ds.axis.map(String) : undefined)
+    return { X: ds.X, nSamples: ds.nSamples, nFeatures, featureNames, autoY: referenceLabels(ds), retained }
   } catch (e) {
     throw refuse(e, retained)
   }
@@ -695,13 +759,14 @@ export async function readReferenceFile(matrix: PredictionInput, blob: Blob & { 
       { id: 'reference', role: 'targets', input: file.name, ...(params ? { params } : {}) },
     ],
   }
-  let record: AssembledFull
+  let record: Dataset | AssembledFull
   try {
-    record = await assembleSpec(joined, retained.analysis.decoded, [...retained.inputs, file])
+    record = await readFiles(joined, retained.analysis.decoded, [...retained.inputs, file], typeof retained.record !== 'string')
   } catch (e) {
     throw new IoIngestionRefusal(`nirs4all-io could not join the reference file to the ${matrix.nSamples} prediction rows: ${cause(e)}. Both files are kept unchanged.`, [...retained.inputs, file], retained.analysis, { ...retained, spec: joined })
   }
-  const labels = referenceLabels(predictionBlock(record), matrix.nSamples)
+  if ('blocks' in record && Object.values(record.blocks).some(b => b.y && b.y.data.length !== matrix.nSamples * b.y.columns.length)) throw new Error('nirs4all-io returned a reference column that does not match the prediction rows.')
+  const labels = referenceLabels(await fileView(record))
   if (!labels) throw new Error('nirs4all-io found no reference values in the file.')
   return labels
 }

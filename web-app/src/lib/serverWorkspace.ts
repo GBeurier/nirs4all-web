@@ -1,6 +1,8 @@
 import type { ServerClient, WorkspaceRecord, WorkspaceSnapshot } from '@nirs4all/server-client'
 import { packState, unpackState } from '@nirs4all/server-client/state'
-import { ioRetainedOf, rehydrateIoRetained, type IoRetained } from '@/data/wasm-io'
+import { dataset as openDataset } from 'nirs4all'
+import { selectDatasetTarget } from '@/data/targets'
+import { fileView, ioRetainedOf, rehydrateIoRetained, type IoRetained } from '@/data/wasm-io'
 import { IO_RECORD, type Engine, type MaterializedDataset, type PipelineDSL, type RunResult } from '@/engine/types'
 import { open_n4a_container, write_n4a_container } from '@/engine/nirs4all-core'
 import { exportN4aContainer, parseN4aFile, type LoadedModel } from './n4a'
@@ -40,6 +42,7 @@ interface WorkspaceEnvelope {
   schema_version: typeof WEB_WORKSPACE.version
   pipeline: PipelineDSL
   editor: WorkspaceEditor
+  files?: { name: string; retained: IoRetained & { record: string }; targetName: string; repetition?: string; targets?: Pick<NonNullable<MaterializedDataset['targets']>[number], 'name' | 'taskType'>[] }
   dataset?: { view: MaterializedDataset; name: string; retained?: IoRetained }
   modelArchive?: Uint8Array
 }
@@ -100,6 +103,16 @@ function validateEnvelope(value: unknown): asserts value is WorkspaceEnvelope {
   if (!object(value) || value.app !== WEB_WORKSPACE.app || value.schema !== WEB_WORKSPACE.schema || value.schema_version !== WEB_WORKSPACE.version) refuse()
   validatePipeline(value.pipeline)
   if (!object(value.editor) || !['dataset', 'explore', 'pipeline', 'results', 'predict'].includes(String(value.editor.step)) || !['light', 'dark'].includes(String(value.editor.theme))) refuse()
+  if (value.files !== undefined) {
+    const f = value.files
+    if (value.dataset || !object(f) || typeof f.name !== 'string' || typeof f.targetName !== 'string'
+      || (f.repetition !== undefined && typeof f.repetition !== 'string')
+      || (f.targets !== undefined && (!Array.isArray(f.targets) || !f.targets.every(t =>
+        object(t) && typeof t.name === 'string' && (t.taskType === undefined || ['binary', 'multiclass', 'regression'].includes(String(t.taskType))))))
+      || !object(f.retained) || typeof f.retained.record !== 'string' || !object(f.retained.spec)
+      || !object(f.retained.analysis) || !Array.isArray(f.retained.inputs)
+      || !f.retained.inputs.every(input => object(input) && typeof input.name === 'string' && input.bytes instanceof Uint8Array)) refuse()
+  }
   if (value.dataset !== undefined) {
     if (!object(value.dataset) || typeof value.dataset.name !== 'string') refuse()
     validateDataset(value.dataset.view)
@@ -120,9 +133,17 @@ export async function createWebWorkspaceArchive(input: WebWorkspaceInput, consen
   }
   if (consent.includeDataset) {
     if (!input.dataset) throw new Error('There is no dataset to include.')
-    const view = { ...input.dataset }
-    delete view[IO_RECORD]
-    state.dataset = { view, name: input.datasetName ?? 'Dataset', retained: ioRetainedOf(input.dataset) }
+    const retained = ioRetainedOf(input.dataset)
+    const name = input.datasetName ?? 'Dataset'
+    if (typeof retained?.record === 'string') {
+      const { targetName, repetition, targets } = input.dataset
+      state.files = { name, retained: { ...retained, record: retained.record }, targetName, repetition,
+        targets: targets?.map(({ name, taskType }) => ({ name, taskType })) }
+    } else {
+      const view = { ...input.dataset }
+      delete view[IO_RECORD]
+      state.dataset = { view, name, retained }
+    }
   }
   if (consent.includeModel) {
     if (input.selectedRun) {
@@ -195,8 +216,20 @@ export async function readWebWorkspaceArchive(blob: Blob, expectedSha256: string
     // This is the established owner import path; arbitrary decoded fitted objects are never activated.
     const modelArchive = state.modelArchive ? new Blob([state.modelArchive as BlobPart], { type: 'application/octet-stream' }) : null
     const loadedModel = modelArchive ? await parseN4aFile(modelArchive) : null
-    const dataset = state.dataset ? rehydrateIoRetained(state.dataset.view, state.dataset.retained) : null
-    return { pipeline: state.pipeline, editor: state.editor, dataset, datasetName: state.dataset?.name, loadedModel, modelArchive }
+    let dataset = state.dataset ? rehydrateIoRetained(state.dataset.view, state.dataset.retained) : null
+    if (state.files) {
+      const { retained, targets, targetName, repetition } = state.files
+      const view = await fileView(await openDataset(retained.record), {}, retained.analysis.plan)
+      if (targets?.length !== view.targets?.length) refuse()
+      view.targets?.forEach((target, i) => {
+        target.name = targets![i].name
+        target.taskType = targets![i].taskType
+      })
+      view.repetition = repetition
+      dataset = rehydrateIoRetained(view.targets?.length ? selectDatasetTarget(view, targetName) : view, retained)
+      validateDataset(dataset)
+    }
+    return { pipeline: state.pipeline, editor: state.editor, dataset, datasetName: state.files?.name ?? state.dataset?.name, loadedModel, modelArchive }
   } finally {
     container.close()
   }

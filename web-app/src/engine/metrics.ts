@@ -53,9 +53,3 @@ export function classificationMetrics(rows: PredRow[], labels: string[]): { metr
   const f1 = k > 0 ? f1sum / k : 0
   return { metrics: { accuracy, f1, n }, confusion: { labels, matrix } }
 }
-
-/** Mean ± of a metric across fold nodes (used for the CV aggregate row). */
-export function meanMetric(values: (number | undefined)[]): number {
-  const v = values.filter((x): x is number => typeof x === 'number' && Number.isFinite(x))
-  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : NaN
-}

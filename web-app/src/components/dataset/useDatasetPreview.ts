@@ -13,9 +13,9 @@ export function datasetPreviewFingerprint(datasetKey: string, kind: 'preprocess'
 
 /** The restored controls submit requests to the same Methods/DAG worker as Playground. */
 export function useDatasetPreview(ds: MaterializedDataset, kind: 'preprocess' | 'pca', active: boolean,
-  op: PreviewOp | null = null, cv: NonNullable<PipelineDSL['cv']> | null = null) {
+  op: PreviewOp | null = null, cv: NonNullable<PipelineDSL['cv']> | null = null, pipeline?: PipelineDSL) {
   const datasetKey = playgroundDatasetKey(ds)
-  const config = datasetPreviewFingerprint(datasetKey, kind, active, op, cv)
+  const config = datasetPreviewFingerprint(datasetKey, kind, active, op, cv) + JSON.stringify(pipeline)
   const { result, status, error, onRunRequest, invalidate } = usePlaygroundHost(ds, datasetKey, config)
   const sequence = useRef(0)
   const requestIdentity = useRef({ config: '', id: '' })
@@ -33,8 +33,8 @@ export function useDatasetPreview(ds: MaterializedDataset, kind: 'preprocess' | 
         folds: cv !== null, repetitions: null },
     }
     onRunRequest(request, { profile: 'dataset-view', fitScope: kind === 'preprocess' ? 'train' : undefined,
-      ...(cv !== null && { folds: cv }) })
-  }, [datasetKey, kind, active, op, cv, requestId, onRunRequest, invalidate])
+      ...(cv !== null && { folds: cv, pipeline }) })
+  }, [datasetKey, kind, active, op, cv, pipeline, requestId, onRunRequest, invalidate])
 
   const current = result?.requestId === requestId ? result : null
   const processed = useMemo(() => {
