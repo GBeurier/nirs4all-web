@@ -130,6 +130,10 @@ export class WorkerEngine implements Engine {
     })
   }
 
+  countVariants(dsl: PipelineDSL, split: unknown[], signal: AbortSignal): Promise<number> {
+    return this.call<number>({ type: 'countVariants', dsl, split }, { signal })
+  }
+
   run(ds: MaterializedDataset, dsl: PipelineDSL, opts: RunOptions = {}): Promise<RunResult> {
     // Plain serializable flags/options are forwarded into the worker payload
     // (onProgress/signal stay main-thread, and function publishers cannot cross

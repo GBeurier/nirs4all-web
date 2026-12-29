@@ -43,6 +43,7 @@ export type { Analysis }
 
 // --- pipeline group (src/components/pipeline/) ---
 export interface PipelineBuilderProps {
+  dataset: MaterializedDataset
   pipeline: PipelineDSL
   taskType: TaskType
   datasetLabel?: string

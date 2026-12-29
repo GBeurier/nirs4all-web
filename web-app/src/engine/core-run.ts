@@ -1,8 +1,8 @@
-import { expand_recipe, load_model, native_json, predict, results, run, type Answer } from 'nirs4all'
+import { load_model, native_json, predict, results, run, type Answer } from 'nirs4all'
 import { summarizeAomFit } from './aomSelection'
 import dataPackage from './wasm/dagml-data/package.json'
 import { foldLabel } from './grouped-cv'
-import { expandedPipeline, recipeInput, jsModels, recipe, retainedSteps } from './core-recipe'
+import { expandedPipeline, expandRunRecipe, hasSearch, recipeInput, jsModels, retainedSteps, variantLimit } from './core-recipe'
 import { checkInputColumns, datasetFeatureIdentity } from './feature-identity'
 import { missingTargetCount, missingTargetMessage } from './partition'
 import type { FittedPipeline, MaterializedDataset, Metrics, PipelineDSL, PredRow, PredictResult, RawObservationBlock, RunOptions, RunResult, ScoreNode } from './types'
@@ -74,9 +74,9 @@ export async function runCore(ds: MaterializedDataset, dsl: PipelineDSL, opts: R
   const input = await recipeInput(ds, dsl)
   ds = input.ds
   const { data, split, identity, aggregate, key } = input
-  const pipeline = await recipe(dsl.cv ? dsl : { ...dsl, split: undefined }, split)
-  const cap = dsl.generation?.maxVariants ?? 1000
-  const expanded = await expand_recipe(pipeline, { random_state: seed, stop: cap })
+  const holdout = input.holdout
+  const { pipeline, expanded } = await expandRunRecipe(dsl, split)
+  const cap = variantLimit(dsl)
   if (expanded.total_count > cap) throw new Error(`The recipe has ${expanded.total_count} variants. The limit is ${cap}.`)
   signal?.throwIfAborted()
   const seen = new Map<string, number>()
@@ -109,7 +109,8 @@ export async function runCore(ds: MaterializedDataset, dsl: PipelineDSL, opts: R
   const validation = rows.filter(r => r.partition === 'val')
   const pooled = validation.find(r => r.fold_id === 'avg')
   const finals = rows.filter(r => r.fold_id === 'final')
-  const final = finals.find(r => r.partition === 'test' && r.y_true.some((v: unknown) => v != null)) ?? finals.find(r => r.partition === 'train')
+  const train = finals.find(r => r.partition === 'train')
+  const final = finals.find(r => r.partition === 'test' && r.y_true.some((v: unknown) => v != null)) ?? train
   if (!pooled || !final) throw new Error('Core returned no validation or refit predictions for the selected model.')
   const vocabulary: (number | string)[] = await results(fit, 'classes')
   const classes = vocabulary.length ? vocabulary.map(String).sort() : undefined
@@ -154,7 +155,13 @@ export async function runCore(ds: MaterializedDataset, dsl: PipelineDSL, opts: R
       },
     }
   }
-  const folds = validation.filter(r => !['avg', 'w_avg'].includes(r.fold_id) && !r.fold_id.endsWith('_agg'))
+  const isFold = (r: Answer) => r.partition === 'val' && !['avg', 'w_avg'].includes(r.fold_id) && !r.fold_id.endsWith('_agg')
+  const folds = validation.filter(isFold)
+  const positions = (row: Answer) => row.sample_ids.map((id: string) => input.positions[observation.get(id)!])
+  const splitRows = dsl.split && {
+    train: positions(train!),
+    test: positions(holdout ? folds[0] : final),
+  }
   const raw = (r: Answer): RawObservationBlock => ({
     fold_id: r.fold_id, partition: r.partition === 'val' ? 'validation' : r.partition, observation_ids: r.sample_ids, target_names: r.target_names,
     values: r.y_pred.map((v: number) => [classes ? classes.indexOf(decode(v)) : v]),
@@ -166,34 +173,34 @@ export async function runCore(ds: MaterializedDataset, dsl: PipelineDSL, opts: R
     const scores = query.filter(r => r.variant_id === variant_id && !r.branch_name)
     const row = scores.find(r => r.fold_id === 'avg' && r.partition === 'val')
     if (!row) return [] // failed variant
-    const best = scores.find(r => r.best_params)?.best_params
+    const best = scores.find(r => r.fold_id === 'final')?.best_params
     return [{ variantId: variant_id, metrics: metrics(aggregate ? joined(row) : row), selected: variant_id === selected,
-      ...expandedPipeline(dsl, expanded.variants[index].value, best) }]
+      ...expandedPipeline(dsl, expanded.variants[index].value, best, scores.filter(isFold)) }]
   }) : undefined
-  const fitted = variants?.find(v => v.selected)?.pipeline ?? (final.best_params
+  const fitted = variants?.find(v => v.selected)?.pipeline ?? (hasSearch(dsl)
     ? expandedPipeline(dsl, expanded.variants[0].value, final.best_params).pipeline : dsl)
   const pkg = fit.toJSON().package
   const binding = outcome.data_identities[0]
-  const warnings = [...(fit.run?.warnings ?? [])]
+  const warnings = [...(fit.run?.warnings ?? []), ...(fit.run?.notices ?? [])]
   if (input.fromFile && identity.repeated) warnings.push(`IO identified "${ds.repetition}" as the sample of each scan. The folds keep each sample together and the scores count it once.`)
   if (input.replaced) warnings.push(`The split step replaces the test rows of the dataset: its ${input.replaced} test rows join the training rows before the split.`)
   if (input.countScans) warnings.push('Scan counts differ. Fitting and ranking count every scan. The displayed scores count each sample once.')
   const choices: Answer[] = fitted.model?.type.startsWith('n4m:aom_pop.') ? await results(fit, 'choices') : []
   const choice = choices.find(c => c.node_id === output && c.variant_id === selected)
   const aomSelection = choice && summarizeAomFit(choice.method_id, choice.entries)
-  const refit = dsl.cv ? node(final, 'refit', 'Refit · ' + final.partition, 'refit')
-    : node(validation[0], validation[0].fold_id, 'Selection validation', 'refit')
-  if (!dsl.cv) Object.assign(refit.scoreContext!, { evaluation: 'selection_validation', independent_test: false, aggregation: 'dag:single-holdout' })
+  const refit = holdout ? node(folds[0], folds[0].fold_id, 'Selection validation', 'refit')
+    : node(final, 'refit', 'Refit · ' + final.partition, 'refit')
+  if (holdout) Object.assign(refit.scoreContext!, { evaluation: 'selection_validation', independent_test: false, aggregation: 'dag:single-holdout' })
   const result: RunResult = {
     id: outcome.run_id, pipelineName: dsl.name, taskType: ds.taskType, targetName: ds.targetName,
     seed, engine: 'dag-ml-wasm + libn4m', scoreMetric: pooled.metric, createdAt: new Date().toISOString(),
-    refit, cv: dsl.cv && node(pooled, 'cv', 'CV Scores', 'cv'),
-    folds: !dsl.cv ? [] : folds.map((r, i) => node(r, r.fold_id, foldLabel(ds, i, r.fold_id), 'fold')),
-    model: { dsl: fitted, taskType: ds.taskType, nFeatures: ds.nFeatures, features: datasetFeatureIdentity(ds), classes, state: { core: native_json(fit), retainedSteps: retainedSteps(dsl), aomSelection } },
-    variantCount: records.length || 1, variants,
+    refit, cv: holdout ? undefined : node(pooled, 'cv', 'CV Scores', 'cv'),
+    folds: holdout ? [] : folds.map((r, i) => node(r, r.fold_id, foldLabel(ds, i, r.fold_id), 'fold')),
+    model: { dsl: fitted, splitRows, taskType: ds.taskType, nFeatures: ds.nFeatures, features: datasetFeatureIdentity(ds), classes, state: { core: native_json(fit), retainedSteps: retainedSteps(dsl), aomSelection } },
+    variantCount: expanded.total_count, variants,
     ...(missingTargets && { missingTargets }),
     ...(warnings.length && { warnings }),
-    lineage: { engine: 'dag-ml-wasm', producerNode: output, phase: 'FIT_CV+REFIT+PREDICT', variantCount: records.length || 1, refitProfile: 'nirs4all-core', compiled: true, executed: true, refitExecuted: true, selectedVariant: selected,
+    lineage: { engine: 'dag-ml-wasm', producerNode: output, phase: 'FIT_CV+REFIT+PREDICT', variantCount: expanded.total_count, refitProfile: 'nirs4all-core', compiled: true, executed: true, refitExecuted: true, selectedVariant: selected,
       folds: folds.length, foldSet: outcome.effective_plan.fold_set, packageFingerprint: pkg.package_fingerprint,
       dataProvider: { layer: 'dag-ml-data', status: 'materialized', version: dataPackage.version,
         representation: pkg.template.graph.nodes[0].ports.inputs[0].representation,

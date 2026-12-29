@@ -1,16 +1,30 @@
+import { resolveObjectURL } from 'node:buffer'
 import { readFileSync } from 'node:fs'
 import { defaultPipeline } from '@/catalog/build'
 import { defaultParams } from '@/catalog/nodes'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { dataset as openDataset, export as exportCore, load_model, operator, predict, results, run } from 'nirs4all'
 import { fileView, ingestFiles } from '@/data/wasm-io'
-import { modelTargetNames } from '@/components/explain/explainView'
+import { backgroundFor, rowSourceOptions, modelTargetNames } from '@/components/explain/explainView'
 import { exportN4aContainer, parseN4aFile } from '@/lib/n4a'
+import { downloadRunCsv } from '@/lib/download'
+import { DagMlEngine } from './dagml-engine'
 import { runResultToRtResultEnvelope } from './rt-result'
-import { recipeInput, usesCoreRun } from './core-recipe'
+import { countVariants, recipeInput, usesCoreRun, validationSteps } from './core-recipe'
 import { isCoreModel } from './core-run'
 import { MainEngine } from './main-engine'
 import type { MaterializedDataset, PipelineDSL, PipelineStep } from './types'
+import { initSync as initDagMl } from './wasm/dagml/dag_ml_wasm.js'
+import { initSync as initData } from './wasm/dagml-data/dag_ml_data_wasm.js'
+import { initSync as initDatasets } from './wasm/datasets/nirs4all_datasets_wasm.js'
+
+beforeAll(() => {
+  // Node cannot fetch file:// WASM assets; initialize the same staged modules
+  // from bytes before the aggregate's cached loaders are invoked.
+  initDagMl({ module: readFileSync(new URL('./wasm/dagml/dag_ml_wasm_bg.wasm', import.meta.url)) })
+  initData({ module: readFileSync(new URL('./wasm/dagml-data/dag_ml_data_wasm_bg.wasm', import.meta.url)) })
+  initDatasets({ module: readFileSync(new URL('./wasm/datasets/nirs4all_datasets_wasm_bg.wasm', import.meta.url)) })
+})
 
 const engine = new MainEngine({ mainThread: false })
 const indices = Array.from({ length: 24 }, (_, i) => i)
@@ -101,6 +115,99 @@ describe('Core page recipes', () => {
     branches: [{ id: 'a', steps: [ridge] }, { id: 'b', steps: [pls] }] }
   const sweep = (...choices: number[]) => ({ type: 'or' as const, choices })
   const settings = { ...ridge, sweeps: { alpha: sweep(0.1, 10, 1000) } }
+  const tuning = { n_trials: 3, model_params: { alpha: ['float', 0.1, 10] } }
+  const tuned = { ...base, finetune_params: tuning, containers: [
+    { id: 'c', container: 'concat_transform' as const, branches: [branches[1], { id: 'd', steps: [step('n4m:preprocessing.derivatives.first_derivative')] }] }, generator,
+  ] }
+  it('replays the final fit even when each validation fold chose a different alpha', async () => {
+    const result = await engine.run(rows, tuned)
+    expect(result.model.dsl.model!.params.alpha).toBeCloseTo(4.37212717078, 10)
+    expect(result.variants!.find(v => v.selected)!.label).toMatch(/8\.844777.*0\.361694.*4\.372127/)
+    expect(result.refit.metrics.rmse).toBeCloseTo(5.66865512, 7)
+    expect((await engine.run(rows, result.model.dsl)).refit.metrics.rmse).toBeCloseTo(result.refit.metrics.rmse!, 10)
+  })
+  it('reports fold tuning without claiming the initial alpha was fitted', async () => {
+    const result = await engine.run(rows, tuned)
+    const other = result.variants!.find(v => !v.selected)!
+    expect(other.label).toContain('alpha chosen in each fold')
+    expect(other.pipeline!.model!.params.alpha).toBeUndefined()
+    expect(other.pipeline!.model!.finetune_params).toEqual(tuning)
+  })
+  it.each([base.cv, undefined])('explains the split rows and uses the fitted background with CV %j', async cv => {
+    const result = await engine.run(rows, { ...base, cv, model: pls, split: step('n4m:splitters.kennard_stone', { test_size: 0.25 }) })
+    const held = result.refit.predictions.map(p => p.sourceIndex)
+    const options = rowSourceOptions(result.model, null, rows)
+    expect(held).toEqual([1, 4, 7, 10, 13, 16])
+    expect(options[0].rows.sourceIndices).toEqual(held)
+    expect(backgroundFor(options, options[0]).rows.sourceIndices).toEqual(indices.filter(i => !held.includes(i)))
+  })
+  it.each([
+    { values: [10], alpha: 10, test: 5.06399715 },
+    { values: [10, 1000], alpha: 1000, test: 5.24345341 },
+  ])('uses the owner folds for a search without a split ($values)', async ({ values, alpha, test }) => {
+    const result = await engine.run(rows, { ...base, cv: undefined, model: { ...ridge, sweeps: { alpha: sweep(...values) } } })
+    expect(result.folds).toHaveLength(2)
+    expect(result.warnings?.join(' ')).toContain('two folds')
+    expect(result.model.dsl.model!.params.alpha).toBe(alpha)
+    expect(result.refit.metrics.rmse).toBeCloseTo(test, 7)
+  })
+  it('keeps tuning enabled without a split', async () => {
+    const result = await engine.run(rows, { ...base, cv: undefined, finetune_params: tuning })
+    expect(result.folds).toHaveLength(2)
+    expect(result.warnings?.join(' ')).toContain('two folds')
+    expect(result.refit.metrics.rmse).toBeCloseTo(5.05869528, 7)
+  })
+  it('refuses tuning the adapter cannot perform', async () => {
+    const ds = { ...rows, taskType: 'binary' as const, classes: indices.map(i => String(i % 2)), y: Float64Array.from(indices, i => i % 2) }
+    await expect(engine.run(ds, { ...base, model: { ...pls, finetune_params: { n_trials: 2, model_params: { n_components: ['int', 1, 2] } } } })).rejects.toThrow(/remove|choose/i)
+  })
+  it('downloads the class labels instead of positions', async () => {
+    const yRaw = Float64Array.from(indices, i => [2, 10, 5][i % 3])
+    const ds = { ...rows, taskType: 'multiclass' as const, yRaw, classes: Array.from(yRaw, String), y: Float64Array.from(yRaw, v => [10, 2, 5].indexOf(v)) }
+    const result = await engine.run(ds, { ...base, model: step('n4m:models.classification.pls_logistic', { n_components: 1 }) })
+    let blob: Blob | undefined
+    vi.stubGlobal('document', { createElement: () => ({ click(this: { href: string }) { blob = resolveObjectURL(this.href) } }) })
+    try { downloadRunCsv(result) } finally { vi.unstubAllGlobals() }
+    expect((await blob!.text()).split('\n')[1]).toMatch(/^refit,é-20,5,5,/)
+  })
+  it('exports source positions for a fixed refit', async () => {
+    const result = await engine.run(rows, { ...base, cv: undefined })
+    expect(result.folds).toEqual([])
+    expect(runResultToRtResultEnvelope(result).predictions.at(-1)!.sample_indices).toEqual([20, 21, 22, 23])
+  })
+  it('counts sweeps in a branch and the last model together', async () => {
+    const spec = { ...base, model: { ...pls, sweeps: { n_components: sweep(1, 2) } },
+      containers: [{ ...stack, branches: [{ id: 'a', steps: [{ ...ridge, sweeps: { alpha: sweep(0.1, 10) } }] }, stack.branches[1]] }] }
+    const result = await engine.run(rows, spec)
+    expect(result.variantCount).toBe(4)
+    expect(await countVariants(spec, validationSteps(rows, spec.cv))).toBe(result.variantCount)
+    expect(result.cv!.metrics.rmse).toBeCloseTo(6.80309429, 7)
+  })
+  const many = { ...base, steps: [snv], model: { ...ridge, sweeps: { alpha: sweep(...Array.from({ length: 65 }, (_, i) => i + 1)) } } }
+  it('allows more than 64 zipped choices', async () => {
+    expect(await countVariants({ ...many, generation: { strategy: 'zip' } })).toBe(65)
+  })
+  it('allows more than 64 choices on the adapter', async () => {
+    expect((await new DagMlEngine().run(rows, many)).variantCount).toBe(65)
+  })
+  it('uses the single choice in a refit on the adapter', async () => {
+    const model = { ...ridge, sweeps: { alpha: sweep(10) } }
+    const result = await new DagMlEngine().run(rows, { ...base, cv: undefined, model })
+    expect(result.model.dsl.model!.params.alpha).toBe(10)
+    await expect(new DagMlEngine().run(rows, { ...base, cv: undefined, model: settings })).rejects.toThrow(/Turn cross-validation on/)
+  })
+  it('retains the adapter split for Explain', async () => {
+    const result = await new DagMlEngine().run(rows, { ...base, model: pls, split: step('n4m:splitters.kennard_stone', { test_size: 0.25 }) })
+    const options = rowSourceOptions(result.model, null, rows)
+    expect(options[0].rows.sourceIndices).toEqual(result.refit.predictions.map(p => p.sourceIndex))
+  })
+  it('fits a proposed pipeline on the smallest supplied fold', async () => {
+    const ds = { ...rows, nFeatures: 24, X: Float64Array.from({ length: 24 * 24 }, (_, i) => Math.sin(i) + Math.cos(i ** 2)), axis: indices,
+      folds: [{ foldId: 8, valSampleIds: rows.sampleIds.slice(0, 4) }, { foldId: 3, valSampleIds: rows.sampleIds.slice(4, 20) }] }
+    const pipeline = defaultPipeline('regression', ds)
+    expect(pipeline.model!.params.n_components).toBe(4)
+    expect((await engine.run(ds, pipeline)).cv?.metrics.n).toBe(20)
+  })
   const cases: [string, Partial<PipelineDSL>, number][] = [
     ['feature branch settings', { model: settings, containers: [{ id: 'b', container: 'branch', branches }] }, 3],
     ['feature merge settings', { model: settings, containers: [{ id: 'm', container: 'merge', output: 'features', branches }] }, 3],
@@ -264,13 +371,13 @@ it('applies the editor Kennard-Stone node before CV on Corn training files', asy
   expect(run.refit.predictions.length).toBeGreaterThan(0)
   expect(run.cv!.predictions.length + run.refit.predictions.length).toBe(60)
   expect(run.folds).toHaveLength(5)
-  expect(run.warnings ?? []).toEqual([])
+  expect(run.warnings).toEqual([expect.stringContaining('15 of the 60 training rows')])
 
   // Every fourth row is a test row. The split chooses among all sixty rows.
   const own = { ...structuredClone(dataset), partitions: dataset.partitions.map((_, i) => i % 4 ? 'train' as const : 'test' as const) }
   const again = await engine.run(own, { ...defaultPipeline('regression'), split: step(type, defaultParams(type)) })
   expect(again.refit.predictions.map(p => p.predicted)).toEqual(run.refit.predictions.map(p => p.predicted))
-  expect(again.warnings).toEqual([expect.stringContaining('its 15 test rows join the training rows')])
+  expect(again.warnings).toEqual([...run.warnings!, expect.stringContaining('its 15 test rows join the training rows')])
 })
 
 it('keeps the target order and output selector of a multi-target native workflow', async () => {
@@ -297,6 +404,25 @@ describe('IO folder declarations', () => {
   const csv = (name: string, lines: string[]) => ({ name, bytes: new TextEncoder().encode(lines.join('\n')) })
   const X = csv('Xcal.csv', ['a;b;c', ...ii.map(i => [i, i % 3, Math.sin(i)].join(';'))])
   const Y = (id: (i: number) => number) => csv('Ycal.csv', ['y', ...ii.map(i => String(id(i) ** 2 % 17 + 0.1))])
+
+  it('groups scans even with a reserved repetition_id and reports the IO warning', async () => {
+    const M = csv('Mcal.csv', ['sample_id;repetition_id', ...ii.map(i => [i >> 1, i % 2].join(';'))])
+    const { dataset } = await ingestFiles([X, Y(i => i >> 1), M], 'folder')
+    const result = await engine.run(structuredClone(dataset), base)
+    expect(result.cv!.metrics.n).toBe(10)
+    expect(result.cv!.metrics.rmse).toBeCloseTo(6.62819255, 7)
+    expect(result.warnings?.join(' ')).toMatch(/repetition_id.*left out/)
+  })
+
+  it('reads supplied folds with a reserved group_id column', async () => {
+    const M = csv('Mcal.csv', ['group_id;batch', ...ii.map(i => [i, i % 3].join(';'))])
+    const folds = csv('folds.csv', ['fold_0,fold_1', ...ii.slice(0, 10).map(i => [i, i + 10].join(','))])
+    const { dataset } = await ingestFiles([X, Y(i => i), M, folds], 'folder')
+    const result = await engine.run(structuredClone(dataset), base)
+    expect(result.folds).toHaveLength(2)
+    expect(result.cv!.metrics.rmse).toBeCloseTo(16.87201149, 7)
+    expect(result.warnings?.join(' ')).toMatch(/group_id.*left out/)
+  })
 
   it('uses the two uploaded folds through worker transfer', async () => {
     const folds = csv('folds.csv', ['fold_0,fold_1', ...ii.slice(0, 10).map(i => [i, i + 10].join(','))])

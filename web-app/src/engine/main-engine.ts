@@ -75,6 +75,7 @@ export class MainEngine implements Engine {
       const result = usesCoreRun(ds, dsl)
         ? await runCore(ds, dsl, opts)
         : await this.dagml.run(ds, dsl, opts)
+      if (ds.ioWarnings?.length) result.warnings = [...ds.ioWarnings, ...(result.warnings ?? [])]
       return withWasmRobustnessEvidencePublicationTrace(result, ds, opts.robustnessEvidencePublicationHandoff, robustnessEvidencePublisher)
     }
     throw new RtErrorException(makeRtError({

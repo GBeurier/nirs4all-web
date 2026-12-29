@@ -156,6 +156,7 @@ export interface MaterializedDataset {
    *  used for colouring/inspection. Each column's `values` has length nSamples,
    *  in the same owner-declared partition and within-partition row order as X. */
   metadata?: { name: string; kind: 'numeric' | 'categorical'; values: (number | string | null)[] }[];
+  ioWarnings?: string[];
   /** optional externally-defined folds (else the engine builds KFold from cv.folds) */
   folds?: { foldId: number; ownerId?: string; trainSampleIds?: string[]; valSampleIds: string[] }[];
 }
@@ -301,9 +302,8 @@ export interface PipelineDSL {
    *  score/run a no-model pipeline; the editor surfaces a clear guard. */
   model?: PipelineStep;
   /** cross-validation (the SECOND split, right after train/test) — OPTIONAL.
-   *  When ABSENT the run is REFIT-ONLY: the pipeline is fit on the train rows and
-   *  scored on the test partition (or train if none) with no CV / OOF / CV score
-   *  node. When present, dag-ml builds the KFold fold_set and runs FIT_CV. */
+   *  A search without either split uses Core's default validation folds.
+   *  A fixed pipeline without either split fits once on the training rows. */
   cv?: { folds: number; seed: number; strategy?: 'auto' | 'sample' | 'group' };
   /** @deprecated Legacy import-only field; runtime ignores it. */
   finetune?: FinetuneSpec;
@@ -424,6 +424,8 @@ export interface FittedPipeline {
   /** the fitted input columns; absent: positional input */
   features?: FeatureIdentity;
   classes?: string[];
+  /** Positions in the run dataset after a split step replaces its partitions. */
+  splitRows?: { train: number[]; test: number[] };
   /** Detached engine-owned state; owner packages retain their exact JSON strings. */
   state: unknown;
 }
@@ -436,8 +438,7 @@ export interface RunResult {
   /** Primary score. Owner single-holdout runs label this Selection validation and
    *  retain its selection_validation context; it is not an all-training refit score. */
   refit: ScoreNode;
-  /** cross-validation aggregate over folds — OPTIONAL: omitted for a refit-only
-   *  run (pipeline.cv absent). When omitted, `folds` is empty too. */
+  /** Omitted along with the folds for a fixed refit or a single holdout. */
   cv?: ScoreNode;
   folds: ScoreNode[];
   seed: number;

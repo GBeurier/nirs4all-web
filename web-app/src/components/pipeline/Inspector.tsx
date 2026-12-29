@@ -112,7 +112,7 @@ export function Inspector({ pipeline, taskType, selected, onStepParam, onStepSwe
     if (!cv) {
       return (
         <InspectorShell icon={<Settings2 className="size-4" />} eyebrow="Validation" title="No cross-validation">
-          <p className="text-xs text-muted-foreground">This run is refit-only — the pipeline is fit on the train rows and scored on the test partition (or train if none). Add cross-validation on the canvas to estimate generalization with OOF folds.</p>
+          <p className="text-xs text-muted-foreground">Without a split, a fixed pipeline fits once on the training rows. A search uses automatic validation. Add cross-validation to choose the number of folds.</p>
         </InspectorShell>
       )
     }

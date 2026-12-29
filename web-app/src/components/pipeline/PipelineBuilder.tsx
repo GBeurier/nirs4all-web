@@ -1,9 +1,11 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Download, Upload } from 'lucide-react'
 import type { PipelineBuilderProps } from '@/components/contracts'
 import type { ParamValue } from '@/catalog/types'
 import type { ContainerNode, GeneratorMode, ParamSweep, PipelineDSL, PipelineStep, StepVariant } from '@/engine/types'
-import { countVariants } from '@/engine/dagml'
+import { hasSearch, validationSteps } from '@/engine/core-recipe'
+import { createPreviewWorker } from '@/engine/preview-worker'
+import { WorkerEngine } from '@/engine/worker-engine'
 import { dagNodeFor, defaultParams, modelsForTask, nodeByType } from '@/catalog/nodes'
 import { findStudioPresetRecipe, importStudioPreset } from '@/catalog/studioPresets'
 import { downloadPipeline } from '@/lib/download'
@@ -23,7 +25,7 @@ import { AlertTriangle } from 'lucide-react'
  * the flat preprocessing→model→CV DSL. Mirrors the interaction model of
  * nirs4all-studio's pipeline editor, scoped to the exported nirs4all-methods nodes.
  */
-export function PipelineBuilder({ pipeline, taskType, datasetLabel, running, progress, runLog, onChange, onRun, onCancel }: PipelineBuilderProps) {
+export function PipelineBuilder({ dataset, pipeline, taskType, datasetLabel, running, progress, runLog, onChange, onRun, onCancel }: PipelineBuilderProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const editorRef = useRef<HTMLDivElement>(null)
   const [selected, setSelected] = useState<Selection>({ kind: 'model' })
@@ -226,9 +228,29 @@ export function PipelineBuilder({ pipeline, taskType, datasetLabel, running, pro
     update({ split: { ...pipeline.split, params: { ...pipeline.split.params, [name]: value } } })
   }
 
-  const totalVariants = countVariants(pipeline)
+  const [totalVariants, setTotalVariants] = useState(0)
+  const [countError, setCountError] = useState('')
+  const search = hasSearch(pipeline)
+  useEffect(() => {
+    setTotalVariants(0)
+    setCountError('')
+    if (!pipeline.model || !search) return
+    const controller = new AbortController()
+    const preview = new WorkerEngine(createPreviewWorker)
+    async function count() {
+      try {
+        const total = await preview.countVariants(pipeline, validationSteps(dataset, pipeline.cv), controller.signal)
+        if (!controller.signal.aborted) setTotalVariants(total)
+      } catch (error) {
+        if (!controller.signal.aborted) setCountError(String(error))
+      }
+    }
+    // Typing a value changes the pipeline at each key.
+    const pause = setTimeout(count, 300)
+    return () => { clearTimeout(pause); controller.abort() }
+  }, [dataset, pipeline, search])
   const warnings = pipelineWarnings(pipeline)
-  const shownWarnings = blockedNotice ? [blockedNotice, ...warnings] : warnings
+  const shownWarnings = [blockedNotice, countError, ...warnings].filter(Boolean)
 
   const applyPreset = (preset: PipelineDSL) => {
     onChange(preset)
@@ -302,13 +324,13 @@ export function PipelineBuilder({ pipeline, taskType, datasetLabel, running, pro
             aria-label="Pipeline name"
           />
           <span className="hidden rounded-full border border-border px-2.5 py-1 font-mono text-[11px] text-muted-foreground sm:inline">
-            {pipeline.steps.length} step{pipeline.steps.length === 1 ? '' : 's'} · {pipeline.cv ? `${pipeline.cv.folds}-fold` : 'refit-only'}
+            {pipeline.steps.length} step{pipeline.steps.length === 1 ? '' : 's'} · {pipeline.cv ? `${dataset.folds?.length || pipeline.cv.folds}-fold` : pipeline.split ? 'holdout' : search ? 'automatic validation' : 'refit-only'}
           </span>
           {totalVariants > 1 ? (
             <span
               className="inline-flex items-center gap-1 rounded-full border border-orange-500/40 bg-orange-500/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-orange-600"
               data-variant-chip
-              title="Variants dag-ml will expand and select among"
+              title="Variants in the Core recipe"
             >
               ×{totalVariants} variants
             </span>

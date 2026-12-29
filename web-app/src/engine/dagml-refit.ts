@@ -225,6 +225,7 @@ export async function refitWithDagMl(ds: MaterializedDataset, dsl: PipelineDSL, 
   if (!fitted || calls !== 1 || typeof execution.initial_full_refit_package_json !== 'string') throw new Error('Native REFIT did not return one fitted package')
   dagml.validate_initial_full_refit_package_json(execution.initial_full_refit_package_json)
   const nativeRefit: NativeRefitState = { schemaVersion: 1, packageJson: execution.initial_full_refit_package_json, artifactId, carrierSha256, targetNames }
+  if (dsl.split) fitted.splitRows = { train: trainRows, test: scoreRows }
   fitted.state = { ...(fitted.state as FittedState), nativeRefit }
   const Xscore = takeRows(ds.X, scoreRows, ds.nFeatures)
   const pred = await replayWithDagMl(fitted, Xscore, scoreRows.length, ds.nFeatures, backend, fitted.features?.names)

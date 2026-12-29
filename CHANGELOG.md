@@ -3,13 +3,14 @@
 ## Unreleased
 
 - Core runs the pipelines of the page, as in Python, R, Octave and Node.js: files, folds, searches, stacks, predictions and explanations. The default folds are those of Core, so the cross-validation scores of some models move; the final model and its test predictions stay the same.
-- The folds of an uploaded `folds.csv` and the sample column of a metadata file are used. The page showed the folds and made others.
-- A model keeps its scores and choices for each variant of a search. The parameters shown for a variant are those that were trained.
-- A search runs all its combinations, up to 1,000. More than 64 values of a parameter were cut to 64 without a message.
-- A split step still replaces the test rows of a dataset, and the run now says how many.
-- The starting pipeline has a number of components that the bands and the training rows allow. A number above it is refused with a message; the fit used a smaller one without saying it.
+- The page uses the folds in an uploaded `folds.csv` and the sample column that IO identifies in metadata. It shows IO warnings about columns left out of the dataset.
+- Search results show the parameters of the final fit and identify parameters chosen separately in each fold.
+- The editor counts the combinations Core runs, including sweeps inside branches. Searches support up to 1,000 combinations by default, including zipped choices.
+- Without a split or a cross-validation step, Core uses two folds to choose between pipelines or parameter values. The test rows stay out of that choice. A fixed pipeline still fits once.
+- A split step replaces the dataset's test rows. The run says how many it replaces, and Explain uses the new test and training rows.
+- The results CSV shows class labels. Exported predictions keep the original row numbers even when the pipeline fits only once.
+- The starting pipeline limits the number of components to what the bands and the smallest training fold allow. An excessive setting now gives an error. Earlier fits silently used fewer components.
 - Runs and models kept in the browser by an earlier version are not read. The page says so and deletes nothing.
-- A choice between alternative pipelines needs cross-validation. Without it, the pipeline was chosen by its score on the test rows, and this same score was shown as the test score. The run is refused now. Scores of earlier runs made that way are too good: train them again with cross-validation.
 - Use the 1.11 series: Methods 1.11, DAG-ML 0.13, DMD 0.3.3, IO 0.8, Formats 0.6.0, Core 0.11, UI 0.4 and Datasets 0.5. The node forms show the parameters and defaults of Methods 1.11.
 - AOM-PLS-DA, AOM-Ridge, PLS-DA and OPLS-DA are classification models. The classification presets that name PLS-DA or AOM-PLS-DA run them; PLS-DA presets ran a PLS regression on class columns before and AOM-PLS-DA presets were left out.
 - A saved pipeline that sets a parameter its method no longer has shows a warning and its run is refused. The value was ignored without a message.
@@ -18,7 +19,6 @@
 - A saved model that Methods 1.11 refuses asks to train the pipeline again and shows the text of Methods.
 - Two regression presets are removed: "Fast Result" (AOM-PLS) and "Ultra Slow" (PLS, Ridge, AOM-PLS). Their recipes use SPXY folds, which the browser does not have; they ran with random folds before. Their classification versions stay.
 - The preset gallery lists the Studio presets that cannot run in the browser, with the reason. Its classification cards show the right number of models; they showed 0.
-- The editor announces the number of combinations a Cartesian search runs. It counted the axes (6 variants announced, 240 run).
 - The warning about long AOM runs, and the refusal in the offline single file, start later for AOM-PLS and AOM-PLS-DA, which Methods 1.11 fits faster.
 - A run with a Kennard-Stone split and no cross-validation uses the defaults of Methods for the values a pipeline leaves unset, as the form shows them. It used its own (Savitzky-Golay 11/3/interp, PLS SIMPLS). It runs PLS with every solver of Methods; it refused all of them except SIMPLS, the default NIPALS included.
 - The augmentations that need wavelengths in nm (moisture, temperature, particle size, edge artifacts, detector roll-off) refuse a dataset with another axis unit or none.

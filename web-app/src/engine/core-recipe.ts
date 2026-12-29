@@ -1,6 +1,6 @@
 import { fileInput } from '@/data/file-input'
 import { keepRows } from '@/data/targets'
-import { chart, dataset, generate, generate_variants, operator, type Answer } from 'nirs4all'
+import { chart, dataset, expand_recipe, generate, generate_variants, operator, type Answer } from 'nirs4all'
 import { nodeByType } from '@/catalog/nodes'
 import manifest from '@/catalog/n4m-manifest.json'
 import { effectiveContainers } from './dagml'
@@ -23,7 +23,7 @@ const jsKeys: Record<string, string> = {
   n_neighbors: 'k', n_estimators: 'nEstimators', min_samples: 'minNumSamples', max_depth: 'maxDepth',
 }
 
-function allSteps(dsl: PipelineDSL) {
+export function allSteps(dsl: PipelineDSL) {
   return [...dsl.steps, ...effectiveContainers(dsl).flatMap(c => c.branches.flatMap(b => b.steps)), ...(dsl.model ? [dsl.model] : [])]
 }
 
@@ -39,15 +39,31 @@ export function retainedSteps(dsl: PipelineDSL) {
   return operators(dsl).filter(retainsRows).map(type => nodeByType(type)?.name ?? type)
 }
 
-// With no split at all run() inserts two-fold CV, even for a fixed recipe.
+export const variantLimit = (dsl: PipelineDSL) => dsl.generation?.maxVariants ?? 1000
+
+export function hasSearch(dsl: PipelineDSL): boolean {
+  return !!dsl.finetune_params || effectiveContainers(dsl).some(c => c.container === 'generator')
+    || allSteps(dsl).some(s => s.finetune_params || s.variants?.length || Object.keys(s.sweeps ?? {}).length)
+}
+
+// Core supplies validation folds for searches without an explicit splitter.
 // A regressor used on class indicators needs the Web one-column-per-class fit.
 export function usesCoreRun(ds: MaterializedDataset, dsl: PipelineDSL): boolean {
-  if (!dsl.model || (!dsl.cv && !dsl.split)) return false
+  if (!dsl.model || (!dsl.cv && !dsl.split && !hasSearch(dsl))) return false
   // A copy with its own reference is an observation in the Web adapter.
   // Core copies must inherit the parent's reference.
   if (ds.originIds?.some((parent, i) => parent != null && ds.y[i] !== ds.y[ds.sampleIds.indexOf(parent)])) return false
   return operators(dsl).every(type => ds.taskType === 'regression'
     || !(methods.get(type)?.roles.includes('regressor') || type.endsWith('Regressor')))
+}
+
+export function validationSteps(ds: MaterializedDataset, cv: PipelineDSL['cv'], repeated?: boolean) {
+  if (!cv || ds.folds?.length) return []
+  const grouped = (repeated ?? physicalIdentity(ds).repeated) || (cv.strategy !== 'sample' && !!ds.groupIds)
+  return [{
+    split: grouped ? 'group_kfold' : ds.taskType !== 'regression' ? 'stratified_kfold' : 'kfold',
+    params: { n_splits: cv.folds, ...(!grouped && { shuffle: true, random_state: cv.seed }) },
+  }]
 }
 
 export async function recipeInput(ds: MaterializedDataset, dsl: PipelineDSL) {
@@ -77,14 +93,12 @@ export async function recipeInput(ds: MaterializedDataset, dsl: PipelineDSL) {
       && !['optional', 'required'].includes(m.inputs.sample_weight))
   })
   const classification = ds.taskType !== 'regression'
-  const split = !cv || ds.folds?.length ? [] : [{
-    split: groups ? 'group_kfold' : classification ? 'stratified_kfold' : 'kfold',
-    params: { n_splits: cv.folds, ...(!groups && { shuffle: true, random_state: cv.seed }) },
-  }]
-  const source = cv && await fileInput(ds)
+  const split = validationSteps(ds, cv, identity.repeated)
+  const holdout = !cv && !!dsl.split
+  const source = !holdout && await fileInput(ds)
   if (source) {
     const rowsOf = new Map([...identity.rowsOf.values()].map(rows => [identity.physicalLabel[rows[0]]!, rows]))
-    return { data: source.data, split, ds, positions, key: ds.repetition,
+    return { data: source.data, holdout, split, ds, positions, key: ds.repetition,
       identity: { ...identity, observationHandle: source.ids, ...(identity.repeated && { rowsOf }) },
       aggregate: identity.repeated, countScans: identity.repeated && counts.size > 1, fromFile: true, replaced }
   }
@@ -94,7 +108,7 @@ export async function recipeInput(ds: MaterializedDataset, dsl: PipelineDSL) {
   if (identity.repeated) metadata[key] = identity.sampleHandle
   const train = positions.flatMap((_, i) => !copies[i] && ds.partitions[i] === 'train' && hasTarget(ds, i) ? [i] : [])
   if (!train.length) throw new Error('This run has no train sample left with a target. Held-out test samples are never used for fitting.')
-  const folds = cv && declaredFolds(ds, ids, train)
+  const folds = holdout ? undefined : declaredFolds(ds, ids, train)
   const targets = classification && ds.classes ? ds.classes.map((label, i) => {
     if (!hasTarget(ds, i)) return null
     return ds.yRaw && String(ds.yRaw[i]) === label ? ds.yRaw[i] : label
@@ -114,14 +128,14 @@ export async function recipeInput(ds: MaterializedDataset, dsl: PipelineDSL) {
     // origin_ids links the family. copy_of also excludes copies from validation and scores.
     data = await dataset({ ...data.toJSON(), copy_of: copies, origin_ids: copies.map((parent, i) => parent ?? ids[i]) })
   }
-  if (!cv && dsl.split) {
+  if (holdout) {
     // An ordinary DSL splitter would refit on the validation rows too.
     // Bind the first owner fold as an explicit validation partition.
     const view = await chart('folds', { dataset: data, pipeline: await recipe(dsl, []) })
     const validation = new Set(view.folds[0].validation_sample_ids)
     data = await dataset(matrix, targets, { ...options, partition: options.partition.map((p, i) => validation.has(ids[i]) ? 'val' : p) })
   }
-  return { data, split, identity: { ...identity, observationHandle: ids }, aggregate, key, ds, positions, countScans: aggregate, fromFile: false, replaced }
+  return { data, holdout, split, identity: { ...identity, observationHandle: ids }, aggregate, key, ds, positions, countScans: aggregate, fromFile: false, replaced }
 }
 
 export function sweepChoice(s: ParamSweep) {
@@ -177,12 +191,24 @@ export async function recipe(dsl: PipelineDSL, split: unknown[]) {
   if (!dimensions.length) return [...prefix, ...chain(dsl)]
   const choices: Record<string, unknown[]> = {}
   for (const [j, d] of dimensions.entries()) choices['d' + j] = await generate_variants(sweepChoice(d.sweep))
-  const pairs = await generate(choices, { strategy: 'zip', max_variants: dsl.generation.maxVariants ?? 64 })
+  const pairs = await generate(choices, { strategy: 'zip', max_variants: variantLimit(dsl) })
   return [...prefix, { _or_: pairs.map(pair => {
     const fixed = steps.map(s => ({ ...s, params: { ...s.params }, sweeps: undefined }))
     dimensions.forEach(({ i, name }, j) => { fixed[i].params[name] = pair.choices['d' + j].value })
     return chain(dsl, new Map(steps.map((s, i) => [s, fixed[i]])))
   }) }]
+}
+
+// A single holdout is already bound to the dataset by recipeInput.
+export async function expandRunRecipe(dsl: PipelineDSL, split: unknown[], stop = variantLimit(dsl)) {
+  const pipeline = await recipe(dsl.cv ? dsl : { ...dsl, split: undefined }, split)
+  const expanded = await expand_recipe(pipeline, { random_state: dsl.cv?.seed ?? 0, stop })
+  return { pipeline, expanded }
+}
+
+export async function countVariants(dsl: PipelineDSL, split: unknown[] = []): Promise<number> {
+  const { expanded } = await expandRunRecipe(dsl, split, 1)
+  return expanded.total_count
 }
 
 export function operatorStep(id: string, operator: string, params: Record<string, unknown>): PipelineStep {
@@ -194,15 +220,23 @@ export function operatorStep(id: string, operator: string, params: Record<string
 
 // Read the same entries chain writes. A zip wraps the whole chain in one
 // alternative, a generator wraps only the steps at its own position.
-export function expandedPipeline(dsl: PipelineDSL, value: Answer[], best?: Answer) {
+export function expandedPipeline(dsl: PipelineDSL, value: Answer[], best?: Answer, folds: Answer[] = []) {
   const body = value.filter(entry => !entry.split)
   const entries = body.length === 1 && Array.isArray(body[0]) ? body[0] : body
   const labels: string[] = []
   let index = 0
   function read(entry: Answer, patch?: Answer) {
     const op = entry.model ?? entry.sample_filter ?? entry.sample_augmentation ?? entry
-    const step = operatorStep('step-' + index++, op.class, { ...op.params, ...patch })
-    labels.push([step.type, ...Object.entries(step.params).map(([k, v]) => k + '=' + v)].join(' '))
+    const params = { ...op.params, ...patch }
+    const tuning = entry.finetune_params
+    const choices = Object.keys(tuning?.model_params ?? {}).map(name => {
+      if (!patch) delete params[name]
+      const values = folds.filter(f => f.best_params?.[name] != null).map(f => f.fold_id + '=' + f.best_params[name])
+      return name + ' chosen in each fold' + (values.length ? ' (' + values.join(', ') + ')' : '')
+    })
+    const step = operatorStep('step-' + index++, op.class, params)
+    if (tuning && !patch) step.finetune_params = tuning
+    labels.push([step.type, ...Object.entries(step.params).map(([k, v]) => k + '=' + v), ...choices].join(' '))
     return step
   }
   let pos = 0

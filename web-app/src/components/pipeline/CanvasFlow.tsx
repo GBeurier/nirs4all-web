@@ -378,7 +378,7 @@ export function CanvasFlow({
         <div className="mt-0.5"><span className="mx-auto block h-3 w-px bg-border" /></div>
 
         {/* cross-validation (the SECOND split) — OPTIONAL, right after the
-            train/test split and BEFORE preprocessing. Absent → refit-only run. */}
+            train/test split and BEFORE preprocessing. */}
         {cv ? (
           <FlowNode
             selected={selected.kind === 'cv'}
@@ -404,7 +404,7 @@ export function CanvasFlow({
             </span>
             <div className="min-w-0 flex-1">
               <span className="block text-xs font-semibold text-foreground">Add cross-validation <span className="font-mono text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">· split 2</span></span>
-              <span className="block truncate text-[10px] text-muted-foreground">optional — without it the run is refit-only (train → score on test)</span>
+              <span className="block truncate text-[10px] text-muted-foreground">Optional. Without a split, searches use automatic validation and fixed pipelines fit once.</span>
             </div>
           </button>
         )}

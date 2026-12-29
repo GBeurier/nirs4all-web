@@ -45,8 +45,12 @@ The following checks use the 24 rows above and Ridge with alpha 0.1 unless state
 | Zip a branch Ridge alpha [0.1, 10] with final PLS components [1, 2] using the editor defaults | Four settings, RMSE 6.80309429 | Two settings, RMSE 6.84223906 |
 | Stack Ridge and two-component PLS, vary final Ridge alpha over [0.1, 10, 1000] | Nine entries, three marked selected, including branch RMSE 9.11069428 and 9.13158968 | Three entries, one winner at alpha 10, RMSE 6.90707137 |
 | Concatenate SNV and first derivative, then choose plain or SNV and vary final Ridge as above | Displayed winner retrained at RMSE 7.27674197 | Retraining reproduces 7.13705275 |
-| Choose plain or SNV and tune Ridge alpha from 0.1 to 10 for three trials | Both entries showed 0.1 | The winning entry has alpha 8.844777001315062. Core returned no parameter change for the other entry. |
+| Choose plain or SNV and tune Ridge alpha from 0.1 to 10 for three trials | Both entries showed 0.1 | The winning entry has alpha 8.844777001315062. The other entry identifies alpha as chosen in each fold. Core supplied no individual values for it. |
 | Supplied folds 8 and 3, with 4 and 16 validation rows | Labels 1 and 2 | Labels 8 and 3 in preview and results |
+
+With the same files, adding `repetition_id` (0 and 1 for the two scans) keeps the ten samples. Python and Web report RMSECV 6.62819255 with three group folds and mean predictions by `sample_id`. The unaggregated score for those folds is 6.79081256. Adding `group_id` to the supplied-fold example keeps both folds and RMSECV 16.87201149. Both hosts report IO's warning about the reserved column.
+
+For the 24 rows, concatenate SNV and first derivative before the tuned alternatives. The three folds of the winner choose alphas 8.84477700, 0.36169434 and 4.37212717. Python and Web refit at 4.37212717 and give test RMSE 5.66865512. Replaying the first fold's alpha gives 5.56438046. Without a splitter, a sweep containing only 10 gives two validation folds and test RMSE 5.06399715.
 
 A split step on a dataset with its own test rows chooses among all its rows, as the panel of the step says, and the run warns with the number of test rows that it replaces. Corn has 60 training and 20 test rows: Kennard–Stone at 25% gives 60 and 20 rows of the 80.
 

@@ -131,7 +131,7 @@ export function decodeRows(ds: MaterializedDataset, classNames: string[], classI
     if (ds.taskType === 'regression') {
       const a = ds.y[idx[i]]
       const pv = pred.data[i * pred.cols]
-      rows.push({ sampleId: sid, ...observationId, actual: a, predicted: pv, residual: pv - a })
+      rows.push({ sampleId: sid, sourceIndex: idx[i], ...observationId, actual: a, predicted: pv, residual: pv - a })
     } else {
       const K = classNames.length
       let best = 0
@@ -141,7 +141,7 @@ export function decodeRows(ds: MaterializedDataset, classNames: string[], classI
         if (v > bv) (bv = v), (best = k)
       }
       const a = classIdx[idx[i]]
-      rows.push({ sampleId: sid, ...observationId, actual: a, predicted: best, residual: best - a, actualLabel: classNames[a], predictedLabel: classNames[best] })
+      rows.push({ sampleId: sid, sourceIndex: idx[i], ...observationId, actual: a, predicted: best, residual: best - a, actualLabel: classNames[a], predictedLabel: classNames[best] })
     }
   }
   return rows

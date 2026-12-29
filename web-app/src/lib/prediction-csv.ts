@@ -1,7 +1,7 @@
 import type { PredictResult, TaskType } from '@/engine/types'
 
 /** Quote CSV fields without changing identifiers, target names, or class labels. */
-function csvCell(value: string | number): string {
+export function csvCell(value: string | number): string {
   const text = String(value)
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
 }

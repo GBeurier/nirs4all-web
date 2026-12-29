@@ -1,5 +1,5 @@
 import { generate, generate_variants } from 'nirs4all'
-import { sweepChoice } from './core-recipe'
+import { allSteps, hasSearch, sweepChoice, variantLimit } from './core-recipe'
 import { isFitRefusal } from './fit-refusal'
 import { nativePlanForVariant } from './native-plan'
 // DagMlEngine — the real WASM coordinator path. dag-ml's SequentialScheduler
@@ -11,7 +11,7 @@ import { nativePlanForVariant } from './native-plan'
 import { loadLibn4mBackend } from './backends'
 import { isMlJsModelType, loadMlJsBackend } from './mljs-backend'
 import { create_dag_ml_model_manifest, create_dag_ml_node_result } from 'nirs4all'
-import { activeOrGenerator, compileWithDagMl, dagMlAvailable, dagMlRtSmokeForcedFailure, expandGeneratorVariants, hasUnsupportedGenerator, loadDagMl, toCompatDsl, type DagMlMod } from './dagml'
+import { activeOrGenerator, effectiveContainers, compileWithDagMl, dagMlAvailable, dagMlRtSmokeForcedFailure, expandGeneratorVariants, hasUnsupportedGenerator, loadDagMl, toCompatDsl, type DagMlMod } from './dagml'
 import { materializeViaProvider } from './dagml-data'
 import {
   compositeModelPlan, OWNER, PHYSICAL_CLASSIFICATION_REFUSAL, PHYSICAL_SAMPLE_POLICY, physicalShapePlan, predictionResult, refitWithDagMl, replayWithDagMl,
@@ -116,7 +116,7 @@ async function expandSweepVariants(dsl: PipelineDSL): Promise<VariantPlan[]> {
   if (!dims.length) return [{ variant_id: 'variant:base', choices: {}, fingerprint: 'base' }]
   const options: Record<string, unknown[]> = {}
   for (const [i, d] of dims.entries()) options['dim' + i] = await generate_variants(sweepChoice(d.sweep))
-  const variants = await generate(options, { strategy: dsl.generation?.strategy, max_variants: dsl.generation?.maxVariants ?? 64 })
+  const variants = await generate(options, { strategy: dsl.generation?.strategy, max_variants: variantLimit(dsl) })
   return variants.map(({ variant_id, fingerprint, choices }) => ({
     variant_id, fingerprint,
     choices: Object.fromEntries(dims.map(({ node_id, param }, i) => {
@@ -148,11 +148,22 @@ export class DagMlEngine implements Omit<Engine, 'explain' | 'explainBatch' | 'i
     // A model is mandatory to score/refit — refuse early with a clear message
     // (the editor guards too, but the engine is the authoritative gate).
     if (!dsl.model) throw new Error('This pipeline has no model — add a model to run / score.')
-    // Cartesian / multiple OR generators are not schedulable yet — clear guard.
+    const modelType = dsl.model.type
+    if (hasSearch(dsl)) {
+      if (dsl.finetune_params || allSteps(dsl).some(s => s.finetune_params || s.variants?.length)
+        || effectiveContainers(dsl).some(c => c.branches.some(b => b.steps.some(s => s.sweeps)))) {
+        throw new Error('This fit cannot tune models or vary branch steps. Remove tuning and step alternatives, or use a sweep on the main pipeline with cross-validation.')
+      }
+      if (!dsl.cv && [...dsl.steps, dsl.model].some(s => s.sweeps)) {
+        const choices = await expandSweepVariants(dsl)
+        if (choices.length > 1) throw new Error('A sweep on this model needs cross-validation. Turn cross-validation on or set a fixed value.')
+        dsl = effectiveDsl(dsl, choices[0])
+      }
+    }
     if (hasUnsupportedGenerator(dsl)) {
       throw new Error('Only one generator (OR or Cartesian) per pipeline is executable — merge the generators into one.')
     }
-    const backend = isMlJsModelType(dsl.model.type) ? await loadMlJsBackend() : await loadLibn4mBackend()
+    const backend = isMlJsModelType(modelType) ? await loadMlJsBackend() : await loadLibn4mBackend()
     // GENERATOR: OR — expand the alternatives into candidate pipelines, run each
     // through the normal dag-ml CV path, and let dag-ml SELECT the best (reuses the
     // existing per-variant FIT_CV + select_candidates_json machinery).
@@ -694,7 +705,7 @@ export class DagMlEngine implements Omit<Engine, 'explain' | 'explainBatch' | 'i
       if (row === undefined) throw new Error(`DAG-ML returned unknown physical sample ${handle}`)
       const actual = ds.y[row]
       const predicted = block.values[j][0]
-      return { sampleId: identity.physicalLabel[row] ?? ds.sampleIds[row], actual, predicted, residual: predicted - actual }
+      return { sampleId: identity.physicalLabel[row] ?? ds.sampleIds[row], sourceIndex: row, actual, predicted, residual: predicted - actual }
     }))
     const nodeOf = (id: string, name: string, kind: ScoreNode['kind'], report: RegressionReport, rows: PredRow[], observations: number): ScoreNode =>
       ({ id, name, kind, metrics: metricsOf(report), predictions: rows, status: 'completed', scoreContext: context(report.row_count, observations) })

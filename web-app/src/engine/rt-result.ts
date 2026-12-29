@@ -1,5 +1,5 @@
 import { rtErrorToWire, type RtErrorWire } from './rt'
-import type { FittedPipeline, Metrics, PipelineDSL, PredRow, RunResult, ScoreKind, ScoreNode, TaskType } from './types'
+import type { FittedPipeline, Metrics, PipelineDSL, RunResult, ScoreKind, ScoreNode, TaskType } from './types'
 
 export type RtExecutionBackend = 'local-python' | 'wasm-local' | 'cluster'
 export type RtPredictionPartition = 'train' | 'validation' | 'test' | 'final'
@@ -133,19 +133,6 @@ const scoreNodesOf = (run: RunResult): ScoreNode[] => [
   run.refit,
 ]
 
-const sampleIndexOf = (run: RunResult): Map<string, number> => {
-  const map = new Map<string, number>()
-  for (const score of scoreNodesOf(run)) {
-    for (const row of score.predictions) {
-      if (!map.has(row.sampleId)) map.set(row.sampleId, row.sourceIndex ?? map.size)
-    }
-  }
-  return map
-}
-
-const rowIndices = (rows: PredRow[], index: Map<string, number>): number[] =>
-  rows.map((row) => index.get(row.sampleId) ?? -1)
-
 /**
  * Project Web's nested RunResult view into the neutral RtResult v1 wire envelope.
  *
@@ -163,7 +150,6 @@ export function runResultToRtResultEnvelope(run: RunResult, opts: RtResultOption
   const reportVariantId = (run.variantCount ?? 1) > 1 ? selectedVariant : null
   const producerNode = producerNodeOf(run)
   const targetWidth = targetWidthOf(run)
-  const sampleIndex = sampleIndexOf(run)
   const scoreNodes = scoreNodesOf(run)
   const planId = opts.planId ?? null
   const schedulerFallback = lineage.schedulerFallback === true
@@ -194,7 +180,7 @@ export function runResultToRtResultEnvelope(run: RunResult, opts: RtResultOption
       fold_id: foldId,
       variant_id: reportVariantId,
       model_name: run.pipelineName,
-      sample_indices: rowIndices(score.predictions, sampleIndex),
+      sample_indices: score.predictions.map(row => row.sourceIndex!),
       y_true: score.predictions.map((row) => row.actual),
       y_pred: score.predictions.map((row) => row.predicted),
       y_proba: score.predictions.some(row => row.probabilities) ? score.predictions.map(row => row.probabilities ?? []) : null,
@@ -292,7 +278,7 @@ const scoreNodeFromRtPrediction = (
     const actual = firstFinite(block.y_true?.[index], `y_true[${index}]`)
     const predicted = firstFinite(block.y_pred?.[index], `y_pred[${index}]`)
     return {
-      sampleId: `sample:${sampleIndex}`,
+      sampleId: `sample:${sampleIndex}`, sourceIndex: sampleIndex,
       actual,
       predicted,
       residual: actual - predicted,

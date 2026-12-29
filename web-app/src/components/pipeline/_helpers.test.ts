@@ -152,13 +152,13 @@ describe('pipelineWarnings (light validation pass)', () => {
     expect(w.some((m) => /empty branch/i.test(m))).toBe(true)
   })
 
-  it('flags a generator with <2 non-empty alternatives', () => {
+  it('allows the plain pipeline as a generator alternative', () => {
     const w = pipelineWarnings(
       base({
         containers: [{ id: 'g1', container: 'generator', mode: 'or', branches: [{ id: 'b1', steps: [{ id: 's1', type: 'n4m:preprocessing.scatter.snv', params: {} }] }, { id: 'b2', steps: [] }] }],
       }),
     )
-    expect(w.some((m) => /single variant/i.test(m))).toBe(true)
+    expect(w).toEqual([])
   })
 
   it('flags duplicate consecutive preprocessing ops', () => {

@@ -11,7 +11,10 @@ const FOLDS = 5
 export function defaultPipeline(taskType: TaskType, ds?: MaterializedDataset): PipelineDSL {
   const regression = taskType === 'regression'
   const train = ds ? ds.partitions.filter((p) => p === 'train').length || ds.nSamples : Infinity
-  const allowed = ds ? Math.max(1, Math.min(ds.nFeatures, train - Math.ceil(train / FOLDS) - 1)) : Infinity
+  const smallestFit = ds?.folds?.length
+    ? Math.min(...ds.folds.map(f => f.trainSampleIds?.length ?? train - f.valSampleIds.length))
+    : train - Math.ceil(train / FOLDS) - 1
+  const allowed = ds ? Math.max(1, Math.min(ds.nFeatures, smallestFit)) : Infinity
   const modelType = regression ? 'n4m:models.pls.pls_regression' : 'n4m:models.classification.pls_lda'
   const dsl: PipelineDSL = {
     name: 'Untitled pipeline',

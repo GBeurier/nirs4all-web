@@ -1,10 +1,11 @@
 // Engine Web Worker: hosts MainEngine off the main thread so heavy libn4m /
 // dag-ml WASM compute (notably the AOM operator screen on a large dataset) never
 // blocks the UI. The main thread talks to it through WorkerEngine (worker-engine.ts)
-// with a tiny request/response protocol: {run|predict|export|explain|explain-batch|importance|compare-profiles|baseline-preview|cancel} in, {progress|
+// with a tiny request/response protocol: {countVariants|run|predict|export|explain|explain-batch|importance|compare-profiles|baseline-preview|cancel} in, {progress|
 // result|error} out, correlated by job id. onProgress is relayed as messages and
 // AbortSignal is bridged to a per-job AbortController.
 /// <reference lib="webworker" />
+import { countVariants } from './core-recipe'
 import { MainEngine } from './main-engine'
 import { isRtErrorException, rtErrorToWire } from './rt'
 import { runResultToRtResultEnvelope } from './rt-result'
@@ -38,7 +39,8 @@ interface ImportanceMsg { type: 'importance'; id: string; request: Parameters<Ma
 interface CompareMsg { type: 'compare-profiles'; id: string; request: Parameters<MainEngine['compareProfiles']>[0] }
 interface BaselinePreviewMsg { type: 'baseline-preview'; id: string; request: Parameters<MainEngine['baselinePreview']>[0] }
 interface CancelMsg { type: 'cancel'; id: string }
-type InMsg = RunMsg | PredictMsg | ExportMsg | ExplainMsg | ExplainBatchMsg | ImportanceMsg | CompareMsg | BaselinePreviewMsg | CancelMsg | PreviewMsg
+interface CountMsg { type: 'countVariants'; id: string; dsl: RunMsg['dsl']; split: unknown[] }
+type InMsg = CountMsg | RunMsg | PredictMsg | ExportMsg | ExplainMsg | ExplainBatchMsg | ImportanceMsg | CompareMsg | BaselinePreviewMsg | CancelMsg | PreviewMsg
 
 ctx.onmessage = (ev: MessageEvent<InMsg>) => {
   void handle(ev.data)
@@ -59,7 +61,9 @@ async function handle(msg: InMsg): Promise<void> {
     robustnessEvidenceSidecar: msg.type === 'run' ? msg.robustnessEvidenceSidecar : undefined,
   }
   try {
-    if (msg.type === 'preview') {
+    if (msg.type === 'countVariants') {
+      ctx.postMessage({ type: 'result', id: msg.id, result: await countVariants(msg.dsl, msg.split) })
+    } else if (msg.type === 'preview') {
       const result = await runOwnerPreview(msg, ctrl.signal)
       ctx.postMessage({ type: 'preview-result', id: msg.id, datasetKey: msg.datasetKey, result })
     } else if (msg.type === 'run') {

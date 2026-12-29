@@ -479,8 +479,7 @@ function keepMissingValues(params: Record<string, unknown>): Record<string, unkn
 async function readFiles(spec: DatasetSpec, decoded: DecodedFile[], files: NamedFile[], assembled = false): Promise<Dataset | AssembledFull> {
   const { io } = await load_data_io_wasm()
   if (files.length && !assembled && !decoded.length && !spec.sample_index) {
-    // The merged Core view keeps one header and column kind, and reserves
-    // relation names. Check the original IO columns before choosing the view.
+    // The merged Core view keeps one header and column kind.
     const sources = spec.sources ?? []
     const separateFeatures = sources.filter(s => s.role === 'features').length > 1
     const inspect = sources.filter(s => s.role !== 'features' || separateFeatures)
@@ -490,9 +489,10 @@ async function readFiles(spec: DatasetSpec, decoded: DecodedFile[], files: Named
     }) : []
     const layouts = (role: string) => new Set(tables.filter(t => sources.some(s => s.role === role && s.input === t.name))
       .map(t => JSON.stringify(t.columns.map(c => role === 'targets' ? [c.name, c.dtype] : c.name))))
-    const reserved = tables.some(t => sources.some(s => s.input === t.name && ['metadata', 'mixed'].includes(s.role))
-      && t.columns.some(c => isRelationColumn(c.name)))
-    if (!reserved && layouts('targets').size <= 1 && layouts('features').size <= 1 && layouts('mixed').size <= 1) {
+    // Web also accepts copies with independent targets. Their parent keys
+    // must survive ingestion, while the Core file record reserves origin_id.
+    const copies = tables.some(t => t.columns.some(c => c.name.toLowerCase() === 'origin_id'))
+    if (!copies && layouts('targets').size <= 1 && layouts('features').size <= 1 && layouts('mixed').size <= 1) {
       return openDataset(spec, null, { files })
     }
   }
@@ -661,7 +661,9 @@ export async function ingestFiles(
   const retained: IoRetained = { inputs: files, analysis, spec, record: 'blocks' in record ? record : record.record }
   if (!('blocks' in record)) retained.options = declarations(record)
   try {
-    return { dataset: rehydrateIoRetained(await fileView(record, choice, analysis.plan), retained), name: datasetSpecInputName(analysis.plan) ?? name, analysis, retained }
+    const dataset = rehydrateIoRetained(await fileView(record, choice, analysis.plan), retained)
+    if (!('blocks' in record) && record.warnings.length) dataset.ioWarnings = [...record.warnings]
+    return { dataset, name: datasetSpecInputName(analysis.plan) ?? name, analysis, retained }
   } catch (e) {
     throw notAssembled(e, retained)
   }

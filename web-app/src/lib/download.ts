@@ -1,4 +1,5 @@
 import type { FittedPipeline, PipelineDSL, RunResult } from '@/engine/types'
+import { csvCell } from './prediction-csv'
 import { exportN4aContainer } from './n4a'
 
 function save(filename: string, content: BlobPart, mime: string): void {
@@ -28,11 +29,11 @@ export function downloadPredictionsCsv(sourceName: string, csv: string): void {
 export function downloadRunCsv(run: RunResult): void {
   const rows = [['scope', 'sampleId', 'actual', 'predicted', 'residual']]
   const push = (scope: string, preds: RunResult['refit']['predictions']) => {
-    for (const p of preds) rows.push([scope, p.sampleId, String(p.actual), String(p.predicted), String(p.residual)])
+    for (const p of preds) rows.push([scope, p.sampleId, p.actualLabel ?? String(p.actual), p.predictedLabel ?? String(p.predicted), String(p.residual)])
   }
   push('refit', run.refit.predictions)
   if (run.cv) push('cv', run.cv.predictions) // refit-only run has no CV predictions
-  save(`${slug(run.pipelineName)}.predictions.csv`, rows.map((r) => r.join(',')).join('\n'), 'text/csv')
+  save(`${slug(run.pipelineName)}.predictions.csv`, rows.map((r) => r.map(csvCell).join(',')).join('\n'), 'text/csv')
 }
 
 export function downloadRunJson(run: RunResult): void {

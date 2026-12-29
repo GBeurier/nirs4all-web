@@ -229,7 +229,7 @@ export function rowSourceOptions(model: FittedPipeline, predicted?: PredictedRow
     const names = datasetNames(dataset)
     const parts: number[][] = []
     for (const part of ['test', 'train'] as const) {
-      const idx = partitionRows(dataset, part)
+      const idx = model.splitRows?.[part] ?? partitionRows(dataset, part)
       if (idx.length === 0) continue
       parts.push(idx)
       const source: ExplainRowSource = part === 'test' ? 'dataset_test_partition' : 'dataset_train_partition'

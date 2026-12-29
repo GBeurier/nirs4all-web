@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { getStudioPipelinePresets, getPresetPipeline } from 'nirs4all-ui/pipelines'
 import { PRESETS } from './presets'
 import { findStudioPresetRecipe, importStudioPreset, recipePresetUrl } from './studioPresets'
-import { countVariants } from '@/engine/dagml'
+import { countVariants } from '@/engine/core-recipe'
 import { normalizeImportedPipeline } from '@/components/pipeline/_helpers'
 
 describe('Studio preset parity', () => {
@@ -22,7 +22,7 @@ describe('Studio preset parity', () => {
     expect(findStudioPresetRecipe({ pipeline: [...getPresetPipeline(PRESETS[0], 'regression'), 'changed'] })).toBeNull()
   })
 
-  it('preserves every Simple PLS alternative, CV setting and parameter sweep', () => {
+  it('preserves every Simple PLS alternative, CV setting and parameter sweep', async () => {
     const result = importStudioPreset(PRESETS[0], 'regression')
     expect(result.kind).toBe('ready')
     if (result.kind !== 'ready') return
@@ -34,7 +34,7 @@ describe('Studio preset parity', () => {
       window_length: 15, polyorder: 2, deriv: 1, mode: 'interp',
     })
     expect(result.pipeline.model?.sweeps).toEqual({ n_components: { type: 'range', from: 2, to: 30, step: 4 } })
-    expect(countVariants(result.pipeline)).toBe(24)
+    expect(await countVariants(result.pipeline)).toBe(24)
   })
 
   it('leaves the omitted parameters of an n4m class to the n4m defaults', () => {
@@ -44,7 +44,7 @@ describe('Studio preset parity', () => {
     expect(result.kind === 'ready' && result.pipeline.steps).toMatchObject([{ type: 'n4m:preprocessing.derivatives.savitzky_golay', params: {} }])
   })
 
-  it('keeps sample CV and the complete search when an imported preset is exported and reopened', () => {
+  it('keeps sample CV and the complete search when an imported preset is exported and reopened', async () => {
     const result = importStudioPreset(PRESETS[0], 'regression')
     expect(result.kind).toBe('ready')
     if (result.kind !== 'ready') return
@@ -52,7 +52,7 @@ describe('Studio preset parity', () => {
     expect(reopened?.cv).toEqual(result.pipeline.cv)
     expect(reopened?.model?.sweeps).toEqual(result.pipeline.model?.sweeps)
     expect(reopened?.containers?.[0].branches[2].steps[0].params.mode).toBe('interp')
-    expect(countVariants(reopened!)).toBe(24)
+    expect(await countVariants(reopened!)).toBe(24)
   })
 
   it('retains unsupported Studio recipes rather than replacing their search or model', () => {

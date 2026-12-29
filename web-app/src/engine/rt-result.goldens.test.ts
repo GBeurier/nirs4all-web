@@ -93,8 +93,8 @@ function assertRequiredAndAllowedKeys(
   for (const key of required) expect(value[key]).toBeDefined()
 }
 
-const row = (sampleId: string, value: number): PredRow => ({
-  sampleId,
+const row = (sourceIndex: number, value: number): PredRow => ({
+  sourceIndex, sampleId: `s${sourceIndex}`,
   actual: value,
   predicted: value,
   residual: 0,
@@ -123,10 +123,10 @@ const fitted: FittedPipeline = {
   state: { backendId: 'libn4m-wasm' },
 }
 
-const cvRows = [row('s0', 1), row('s1', 2), row('s2', 3), row('s3', 4)]
-const fold1Rows = [row('s0', 1), row('s1', 2)]
-const fold2Rows = [row('s2', 3), row('s3', 4)]
-const refitRows = [row('s4', 5), row('s5', 6)]
+const cvRows = [row(0, 1), row(1, 2), row(2, 3), row(3, 4)]
+const fold1Rows = [row(0, 1), row(1, 2)]
+const fold2Rows = [row(2, 3), row(3, 4)]
+const refitRows = [row(4, 5), row(5, 6)]
 
 function schedulerFallbackRtError() {
   return makeRtError({

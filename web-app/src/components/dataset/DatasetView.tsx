@@ -204,6 +204,7 @@ export function DatasetView({ ds, summary, onOpenConfig, cv, pipeline, onSelectT
           nirs4all-io read “{ds.targetName}” as text labels because of {textAmongNumbers.map((label) => `“${label}”`).join(', ')}. If these mark missing values, use an empty cell, NA, NaN, N/A or null in the file so the column is read as numbers.
         </p>
       )}
+      {ds.ioWarnings?.map(warning => <p role="status" key={warning} className="mb-3 text-sm text-brand-amber">{warning}</p>)}
       {ds.folds?.length ? <p role="status" className="mb-3 text-sm text-muted-foreground">Cross-validation and fold preview use the {ds.folds.length} folds supplied with the dataset.</p> : null}
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="w-full">

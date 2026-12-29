@@ -322,11 +322,7 @@ export function toCompatDsl(dsl: PipelineDSL): object {
   return out
 }
 
-/**
- * Display-only count of the cartesian product of all sweeps + variants in the
- * pipeline. dag-ml is authoritative (it enumerates + caps via `max_variants`);
- * this only powers the editor's `×N` chip and the pre-run guard.
- */
+/** Size of a single sweep in the parameter editor. */
 export function sweepVariantCount(sweep: ParamSweep): number {
   if (sweep.type === 'or') return sweep.choices?.length ?? 0
   if (sweep.type === 'log_range') return Math.max(2, sweep.count ?? 5)
@@ -334,16 +330,6 @@ export function sweepVariantCount(sweep: ParamSweep): number {
   const step = sweep.step ?? 1
   if (step === 0) return 0
   return Math.max(1, Math.floor((sweep.to - sweep.from) / step) + 1)
-}
-
-function stepDimensions(step: PipelineStep): number[] {
-  const dims: number[] = []
-  if (step.sweeps) for (const sweep of Object.values(step.sweeps)) {
-    const n = sweepVariantCount(sweep)
-    if (n > 1) dims.push(n)
-  }
-  if (step.variants && step.variants.length > 1) dims.push(step.variants.length)
-  return dims
 }
 
 /** Number of variants ONE generator container contributes: OR gives one per branch,
@@ -354,21 +340,6 @@ export function containerVariants(c: ContainerNode): number {
   if (c.mode !== 'cartesian') return Math.max(1, c.branches.length)
   const product = c.branches.reduce((n, axis) => n * (axis.steps.length + (axis.optional ? 1 : 0)), 1)
   return Math.max(1, Math.min(product, c.count ?? product))
-}
-
-export function countVariants(dsl: PipelineDSL): number {
-  const dims: number[] = []
-  for (const s of dsl.steps) dims.push(...stepDimensions(s))
-  if (dsl.model) dims.push(...stepDimensions(dsl.model))
-  // generator containers each add a cartesian dimension equal to their variant
-  // count (OR = #alternatives). Fusion containers add nothing.
-  for (const c of effectiveContainers(dsl)) {
-    const n = containerVariants(c)
-    if (n > 1) dims.push(n)
-  }
-  if (dims.length === 0) return 1
-  if (dsl.generation?.strategy === 'zip') return Math.max(...dims)
-  return dims.reduce((a, b) => a * b, 1)
 }
 
 /** Compile+validate a pipeline via dag-ml-wasm. Best-effort: never throws. */

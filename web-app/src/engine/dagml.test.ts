@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { activeOrGenerator, countVariants, expandGeneratorVariants, hasUnsupportedGenerator, toCompatDsl } from './dagml'
+import { countVariants } from './core-recipe'
+import { activeOrGenerator, expandGeneratorVariants, hasUnsupportedGenerator, toCompatDsl } from './dagml'
 import { compatNodeIds } from './dagml-engine'
 import type { ContainerNode, PipelineDSL } from './types'
 
@@ -199,15 +200,15 @@ describe('generator container variant expansion / guards', () => {
     { id: 'o2', steps: [{ id: 'b', type: 'n4m:preprocessing.scatter.msc', params: {} }] },
     { id: 'o3', steps: [{ id: 'c', type: 'n4m:preprocessing.baselines.detrend', params: { polyorder: 1 } }] },
   ] }
-  it('countVariants counts an OR generator (one variant per alternative)', () => {
-    expect(countVariants(basePipeline({ containers: [orGen] }))).toBe(3)
+  it('countVariants counts an OR generator (one variant per alternative)', async () => {
+    expect(await countVariants(basePipeline({ containers: [orGen] }))).toBe(3)
   })
-  it('countVariants counts the combinations a Cartesian generator runs', () => {
+  it('countVariants counts the combinations a Cartesian generator runs', async () => {
     const axis = (id: string, optional?: boolean) => ({ id, optional, steps: ['snv', 'msc'].map((m) => ({ id: `${id}${m}`, type: `n4m:preprocessing.scatter.${m}`, params: {} })) })
     const cart: ContainerNode = { id: 'g', container: 'generator', mode: 'cartesian', branches: [axis('a', true), axis('b')] }
     for (const [count, expected] of [[undefined, 6], [4, 4]] as const) {
       const pipeline = basePipeline({ containers: [{ ...cart, count }] })
-      expect(countVariants(pipeline)).toBe(expected)
+      expect(await countVariants(pipeline)).toBe(expected)
       expect(expandGeneratorVariants(pipeline)).toHaveLength(expected)
     }
   })
@@ -231,28 +232,28 @@ describe('generator container variant expansion / guards', () => {
   })
 })
 
-describe('countVariants (display-only mirror of dag-ml enumeration)', () => {
-  it('is 1 for a flat pipeline', () => {
-    expect(countVariants(basePipeline())).toBe(1)
+describe('countVariants (Core recipe expansion)', () => {
+  it('is 1 for a flat pipeline', async () => {
+    expect(await countVariants(basePipeline())).toBe(1)
   })
-  it('counts an or-sweep', () => {
-    expect(countVariants(basePipeline({ model: { id: 'm', type: 'n4m:models.pls.pls_regression', params: {}, sweeps: { n_components: { type: 'or', choices: [5, 10, 20] } } } }))).toBe(3)
+  it('counts an or-sweep', async () => {
+    expect(await countVariants(basePipeline({ model: { id: 'm', type: 'n4m:models.pls.pls_regression', params: {}, sweeps: { n_components: { type: 'or', choices: [5, 10, 20] } } } }))).toBe(3)
   })
-  it('multiplies a cartesian product across steps', () => {
-    expect(countVariants(basePipeline({
+  it('multiplies a cartesian product across steps', async () => {
+    expect(await countVariants(basePipeline({
       steps: [{ id: 's', type: 'n4m:preprocessing.derivatives.savitzky_golay', params: {}, sweeps: { deriv: { type: 'or', choices: [1, 2] } } }],
       model: { id: 'm', type: 'n4m:models.pls.pls_regression', params: {}, sweeps: { n_components: { type: 'range', from: 2, to: 10, step: 2 } } },
     }))).toBe(2 * 5)
   })
-  it('takes the max for zip', () => {
-    expect(countVariants(basePipeline({
+  it('reports the Core refusal for unequal zip dimensions', async () => {
+    await expect(countVariants(basePipeline({
       steps: [{ id: 's', type: 'n4m:preprocessing.derivatives.savitzky_golay', params: {}, sweeps: { deriv: { type: 'or', choices: [1, 2] } } }],
       model: { id: 'm', type: 'n4m:models.pls.pls_regression', params: {}, sweeps: { n_components: { type: 'or', choices: [5, 10, 20] } } },
       generation: { strategy: 'zip' },
-    }))).toBe(3)
+    }))).rejects.toThrow(/same number of choices/)
   })
-  it('does not count legacy finetune fields', () => {
-    expect(countVariants(basePipeline({
+  it('does not count legacy finetune fields', async () => {
+    expect(await countVariants(basePipeline({
       finetune: { enabled: true, n_trials: 25, params: [{ name: 'alpha', type: 'float', low: 0, high: 1 }] },
     }))).toBe(1)
   })

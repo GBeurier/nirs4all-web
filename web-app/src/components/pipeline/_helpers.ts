@@ -422,7 +422,7 @@ export function normalizeImportedPipeline(value: unknown): PipelineDSL | null {
  * structurally-possible mistakes the browser app's fixed-slot editor can't prevent by
  * construction (model-last / split-before-model are already guaranteed by the
  * canvas layout, so they need no rule). A trimmed subset of nirs4all-studio's
- * validation engine: STEP_EMPTY_BRANCHES, an empty/degenerate generator, and a
+ * validation engine: STEP_EMPTY_BRANCHES and a
  * duplicate-consecutive-operator check. dag-ml stays authoritative at run time;
  * this is just editor guidance.
  */
@@ -445,10 +445,6 @@ export function pipelineWarnings(dsl: PipelineDSL): string[] {
     // empty branch in a structural container contributes nothing to the fusion
     if (c.container !== 'generator' && nonEmpty.length < c.branches.length) {
       out.push(`${label}: ${c.branches.length - nonEmpty.length} empty branch${c.branches.length - nonEmpty.length === 1 ? '' : 'es'} — add operators or remove them (empty branches contribute nothing).`)
-    }
-    // a generator needs ≥2 *distinct* non-empty alternatives to expand to >1 variant
-    if (c.container === 'generator' && nonEmpty.length < 2) {
-      out.push(`${label}: fewer than 2 non-empty alternatives — it expands to a single variant. Fill at least two branches.`)
     }
   }
   // duplicate consecutive preprocessing op in the linear chain (likely a slip)

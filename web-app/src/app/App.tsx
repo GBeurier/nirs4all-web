@@ -1066,6 +1066,7 @@ function StepPanel(props: StepPanelProps) {
         ) : null}
         <RunSettings ds={dataset} missingValues={props.missingValues} missingSpectra={props.missingSpectra} disabled={props.running} onTarget={props.onSelectTarget} onMissingValues={props.onMissingValues} onMissingSpectra={props.onMissingSpectra} />
         <PipelineBuilder
+          dataset={dataset}
           pipeline={props.pipeline}
           taskType={dataset.taskType}
           datasetLabel={datasetInfo?.name ?? summary?.name ?? dataset.targetName}
