@@ -8,9 +8,9 @@ import {
   predictNamedPipeline,
 } from './methods/n4m'
 import { libn4mPreprocessor } from './methods/preproc'
-import { loadMethodsWasm } from './nirs4all-core'
+import { load_methods_wasm } from './nirs4all-core'
 import type { ModelBackend } from './orchestrate'
-import { nodeByType } from '@/catalog/nodes'
+import { nodeByType, PLS_SVD_MODEL_ERROR } from '@/catalog/nodes'
 import { makeRtError, RtErrorException } from './rt'
 
 /**
@@ -18,12 +18,11 @@ import { makeRtError, RtErrorException } from './rt'
  * n4m.wasm only loads when actually used (served build).
  *
  * Every manifest-generated model node is fitted through the generic n4m role API
- * by method id and stored as portable N4ME bytes (methods/n4m.ts). The two
- * hand-written models the manifest does not list, PLS Canonical / PLS SVD, keep
+ * by method id and stored as portable N4ME bytes (methods/n4m.ts). PLS Canonical uses
  * the legacy coefficient dispatcher (`fitModel` / `predictModel`).
  */
 export async function loadLibn4mBackend(): Promise<ModelBackend> {
-  const n4m = await loadMethodsWasm()
+  const n4m = await load_methods_wasm()
   const backend: ModelBackend = {
     id: 'libn4m-wasm',
     fit: (spec, X, Y, nComp) => {
@@ -32,8 +31,8 @@ export async function loadLibn4mBackend(): Promise<ModelBackend> {
         const params = def.params.some((p) => p.name === 'n_components') ? { ...spec.params, n_components: nComp } : spec.params
         return fitNativeModel(spec.type, params, X, Y)
       }
-      // Canonical/SVD PLS extract joint X/Y directions, so their component
-      // count is bounded by Y as well as X.
+      if (spec.type === 'PLSSVD') throw new Error(PLS_SVD_MODEL_ERROR)
+      // Canonical PLS extracts joint X/Y directions, bounded by Y as well as X.
       try {
         return n4m.fitModel(spec.type, X, Y, Math.min(nComp, Y.cols), [])
       } catch (error) {
@@ -47,7 +46,7 @@ export async function loadLibn4mBackend(): Promise<ModelBackend> {
       return { data: r.data, rows: r.rows, cols: r.cols } as Mat
     },
     // N4ME states are re-exported by libn4m with the user's choice; the legacy
-    // Canonical/SVD coefficient models keep no training rows.
+    // Canonical coefficient model keeps no training rows.
     share: (model, allowTrainingRows) =>
       isNativeModelState(model) ? { ...model, n4me: exportN4me(model.n4me, allowTrainingRows) } : model,
     // A chain of N4ME transformers / selectors ending in an N4ME model is one

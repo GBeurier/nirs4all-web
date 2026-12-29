@@ -8,7 +8,7 @@
 //
 // Loaded on demand; if the provider is unavailable the caller proceeds with the
 // in-memory matrices and records the degraded status in lineage (never silent).
-import { loadDagMlDataWasm } from './nirs4all-core'
+import { load_dag_ml_data_wasm } from './nirs4all-core'
 import type { MaterializedDataset } from './types'
 import { datasetRelations, physicalIdentity, type PhysicalIdentity } from './relations'
 
@@ -17,7 +17,7 @@ type DagMlDataMod = typeof import('@/engine/wasm/dagml-data/dag_ml_data_wasm.js'
 let modPromise: Promise<DagMlDataMod> | null = null
 async function mod(): Promise<DagMlDataMod> {
   if (!modPromise) {
-    modPromise = loadDagMlDataWasm()
+    modPromise = load_dag_ml_data_wasm()
   }
   return modPromise
 }

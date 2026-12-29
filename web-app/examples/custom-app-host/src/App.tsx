@@ -27,7 +27,7 @@ import {
   parseTuningSummaryArtifact,
 } from 'nirs4all-ui/tuning'
 import {
-  capabilityManifest,
+  capability_manifest,
   type CapabilityManifest,
   type PipelineDefinition,
 } from 'nirs4all'
@@ -294,7 +294,7 @@ export async function runDemoPipeline(): Promise<never> {
 // This reports declared availability and explicit refusals only; it does not claim that a model
 // fitted in one profile or runtime surface can be predicted in another.
 function describeJavascriptWasmPredict(manifest: CapabilityManifest): string {
-  return manifest.executionProfiles.profiles
+  return manifest.execution_profiles.profiles
     .map((profile) => {
       const entry = profile.operations.predict.javascript_wasm
       return entry.status === 'supported'
@@ -304,9 +304,9 @@ function describeJavascriptWasmPredict(manifest: CapabilityManifest): string {
     .join('; ')
 }
 
-export function buildCustomHostState(): CustomHostState {
-  const manifest = capabilityManifest()
-  const profiles = manifest.executionProfiles.profiles
+export async function buildCustomHostState(): Promise<CustomHostState> {
+  const manifest = await capability_manifest()
+  const profiles = manifest.execution_profiles.profiles
   const contentTypeSchemas = [
     ...new Set(profiles.flatMap((profile) => profile.content_types.map((contentType) => contentType.schema))),
   ]
@@ -436,7 +436,7 @@ export function buildCustomHostState(): CustomHostState {
   }
 }
 
-export function CustomAppHostDemo({ state = buildCustomHostState() }: { state?: CustomHostState }) {
+export function CustomAppHostDemo({ state }: { state: CustomHostState }) {
   const datasetPreview = buildDatasetPreview({
     id: 'custom-host-demo',
     name: state.datasetTitle,

@@ -4281,7 +4281,13 @@
           "min": null,
           "max": null,
           "choices": [],
-          "recorded": false
+          "recorded": false,
+          "active_when": {
+            "parameter": "distribution",
+            "values": [
+              "uniform"
+            ]
+          }
         },
         {
           "name": "offset_max",
@@ -4291,7 +4297,13 @@
           "min": null,
           "max": null,
           "choices": [],
-          "recorded": false
+          "recorded": false,
+          "active_when": {
+            "parameter": "distribution",
+            "values": [
+              "uniform"
+            ]
+          }
         },
         {
           "name": "slope_min",
@@ -4301,7 +4313,13 @@
           "min": null,
           "max": null,
           "choices": [],
-          "recorded": false
+          "recorded": false,
+          "active_when": {
+            "parameter": "distribution",
+            "values": [
+              "uniform"
+            ]
+          }
         },
         {
           "name": "slope_max",
@@ -4311,7 +4329,13 @@
           "min": null,
           "max": null,
           "choices": [],
-          "recorded": false
+          "recorded": false,
+          "active_when": {
+            "parameter": "distribution",
+            "values": [
+              "uniform"
+            ]
+          }
         },
         {
           "name": "seed",
@@ -4322,6 +4346,83 @@
           "max": null,
           "choices": [],
           "recorded": false
+        },
+        {
+          "name": "distribution",
+          "type": "enum",
+          "required": false,
+          "default": "uniform",
+          "min": null,
+          "max": null,
+          "choices": [
+            "uniform",
+            "normal"
+          ],
+          "recorded": false
+        },
+        {
+          "name": "offset_mean",
+          "type": "double",
+          "required": false,
+          "default": 0,
+          "min": null,
+          "max": null,
+          "choices": [],
+          "recorded": false,
+          "active_when": {
+            "parameter": "distribution",
+            "values": [
+              "normal"
+            ]
+          }
+        },
+        {
+          "name": "offset_std",
+          "type": "double",
+          "required": false,
+          "default": 0.025,
+          "min": 0,
+          "max": null,
+          "choices": [],
+          "recorded": false,
+          "active_when": {
+            "parameter": "distribution",
+            "values": [
+              "normal"
+            ]
+          }
+        },
+        {
+          "name": "slope_mean",
+          "type": "double",
+          "required": false,
+          "default": 0,
+          "min": null,
+          "max": null,
+          "choices": [],
+          "recorded": false,
+          "active_when": {
+            "parameter": "distribution",
+            "values": [
+              "normal"
+            ]
+          }
+        },
+        {
+          "name": "slope_std",
+          "type": "double",
+          "required": false,
+          "default": 0.005,
+          "min": 0,
+          "max": null,
+          "choices": [],
+          "recorded": false,
+          "active_when": {
+            "parameter": "distribution",
+            "values": [
+              "normal"
+            ]
+          }
         }
       ],
       "axis_unit_required": null,
@@ -4442,7 +4543,13 @@
           "min": null,
           "max": null,
           "choices": [],
-          "recorded": false
+          "recorded": false,
+          "active_when": {
+            "parameter": "distribution",
+            "values": [
+              "uniform"
+            ]
+          }
         },
         {
           "name": "coeff_max",
@@ -4456,7 +4563,13 @@
           "min": null,
           "max": null,
           "choices": [],
-          "recorded": false
+          "recorded": false,
+          "active_when": {
+            "parameter": "distribution",
+            "values": [
+              "uniform"
+            ]
+          }
         },
         {
           "name": "seed",
@@ -4467,6 +4580,51 @@
           "max": null,
           "choices": [],
           "recorded": false
+        },
+        {
+          "name": "distribution",
+          "type": "enum",
+          "required": false,
+          "default": "uniform",
+          "min": null,
+          "max": null,
+          "choices": [
+            "uniform",
+            "normal"
+          ],
+          "recorded": false
+        },
+        {
+          "name": "coeff_mean",
+          "type": "double_array",
+          "required": false,
+          "default": [],
+          "min": null,
+          "max": null,
+          "choices": [],
+          "recorded": false,
+          "active_when": {
+            "parameter": "distribution",
+            "values": [
+              "normal"
+            ]
+          }
+        },
+        {
+          "name": "coeff_std",
+          "type": "double_array",
+          "required": false,
+          "default": [],
+          "min": null,
+          "max": null,
+          "choices": [],
+          "recorded": false,
+          "active_when": {
+            "parameter": "distribution",
+            "values": [
+              "normal"
+            ]
+          }
         }
       ],
       "axis_unit_required": null,
@@ -5353,6 +5511,143 @@
           "required": false,
           "default": false,
           "min": null,
+          "max": null,
+          "choices": [],
+          "recorded": false
+        }
+      ],
+      "axis_unit_required": null,
+      "target_domain_alignment": [],
+      "presets": []
+    },
+    {
+      "method_id": "augmentation.noise.detector_noise",
+      "fq_name": "n4m.augmentation.noise.detector_noise",
+      "kind": "procedure",
+      "roles": [
+        "augmenter"
+      ],
+      "node_kinds": [
+        "augmentation"
+      ],
+      "capabilities": [
+        "batch_dependent"
+      ],
+      "state_format": "",
+      "inputs": {
+        "y": "none",
+        "labels": "none",
+        "sample_weight": "none",
+        "groups": "none",
+        "feature_groups": "none",
+        "blocks": "none",
+        "axis": "none",
+        "target_domain": "none",
+        "fold_ids": "none",
+        "external_parameter": "none",
+        "draws": "none"
+      },
+      "required_when": [],
+      "params": [
+        {
+          "name": "signal",
+          "type": "enum",
+          "required": false,
+          "default": "absorbance",
+          "min": null,
+          "max": null,
+          "choices": [
+            "absorbance",
+            "intensity"
+          ],
+          "recorded": false
+        },
+        {
+          "name": "reference_electrons",
+          "type": "double",
+          "required": false,
+          "default": 1000000,
+          "min": 1,
+          "max": null,
+          "choices": [],
+          "recorded": false
+        },
+        {
+          "name": "dark_electrons",
+          "type": "double",
+          "required": false,
+          "default": 0,
+          "min": 0,
+          "max": null,
+          "choices": [],
+          "recorded": false
+        },
+        {
+          "name": "shot_noise",
+          "type": "bool",
+          "required": false,
+          "default": true,
+          "min": null,
+          "max": null,
+          "choices": [],
+          "recorded": false
+        },
+        {
+          "name": "read_noise",
+          "type": "double",
+          "required": false,
+          "default": 100,
+          "min": 0,
+          "max": null,
+          "choices": [],
+          "recorded": false
+        },
+        {
+          "name": "flicker_noise",
+          "type": "double",
+          "required": false,
+          "default": 0,
+          "min": 0,
+          "max": null,
+          "choices": [],
+          "recorded": false
+        },
+        {
+          "name": "flicker_exponent",
+          "type": "double",
+          "required": false,
+          "default": 1,
+          "min": 0,
+          "max": null,
+          "choices": [],
+          "recorded": false
+        },
+        {
+          "name": "full_well",
+          "type": "double",
+          "required": false,
+          "default": 0,
+          "min": 0,
+          "max": null,
+          "choices": [],
+          "recorded": false
+        },
+        {
+          "name": "adc_bits",
+          "type": "int",
+          "required": false,
+          "default": 0,
+          "min": 0,
+          "max": 32,
+          "choices": [],
+          "recorded": false
+        },
+        {
+          "name": "seed",
+          "type": "int",
+          "required": false,
+          "default": null,
+          "min": 0,
           "max": null,
           "choices": [],
           "recorded": false
@@ -7426,7 +7721,13 @@
           "min": 0,
           "max": null,
           "choices": [],
-          "recorded": false
+          "recorded": false,
+          "active_when": {
+            "parameter": "distribution",
+            "values": [
+              "uniform"
+            ]
+          }
         },
         {
           "name": "seed",
@@ -7437,6 +7738,35 @@
           "max": null,
           "choices": [],
           "recorded": false
+        },
+        {
+          "name": "distribution",
+          "type": "enum",
+          "required": false,
+          "default": "uniform",
+          "min": null,
+          "max": null,
+          "choices": [
+            "uniform",
+            "normal"
+          ],
+          "recorded": false
+        },
+        {
+          "name": "shift_std",
+          "type": "double",
+          "required": false,
+          "default": 0.5,
+          "min": 0,
+          "max": null,
+          "choices": [],
+          "recorded": false,
+          "active_when": {
+            "parameter": "distribution",
+            "values": [
+              "normal"
+            ]
+          }
         }
       ],
       "axis_unit_required": null,
@@ -7478,7 +7808,13 @@
           "min": null,
           "max": null,
           "choices": [],
-          "recorded": false
+          "recorded": false,
+          "active_when": {
+            "parameter": "distribution",
+            "values": [
+              "uniform"
+            ]
+          }
         },
         {
           "name": "shift_hi",
@@ -7488,7 +7824,13 @@
           "min": null,
           "max": null,
           "choices": [],
-          "recorded": false
+          "recorded": false,
+          "active_when": {
+            "parameter": "distribution",
+            "values": [
+              "uniform"
+            ]
+          }
         },
         {
           "name": "seed",
@@ -7499,6 +7841,51 @@
           "max": null,
           "choices": [],
           "recorded": false
+        },
+        {
+          "name": "distribution",
+          "type": "enum",
+          "required": false,
+          "default": "uniform",
+          "min": null,
+          "max": null,
+          "choices": [
+            "uniform",
+            "normal"
+          ],
+          "recorded": false
+        },
+        {
+          "name": "shift_mean",
+          "type": "double",
+          "required": false,
+          "default": 0,
+          "min": null,
+          "max": null,
+          "choices": [],
+          "recorded": false,
+          "active_when": {
+            "parameter": "distribution",
+            "values": [
+              "normal"
+            ]
+          }
+        },
+        {
+          "name": "shift_std",
+          "type": "double",
+          "required": false,
+          "default": 0.5,
+          "min": 0,
+          "max": null,
+          "choices": [],
+          "recorded": false,
+          "active_when": {
+            "parameter": "distribution",
+            "values": [
+              "normal"
+            ]
+          }
         }
       ],
       "axis_unit_required": null,
@@ -7540,7 +7927,13 @@
           "min": null,
           "max": null,
           "choices": [],
-          "recorded": false
+          "recorded": false,
+          "active_when": {
+            "parameter": "distribution",
+            "values": [
+              "uniform"
+            ]
+          }
         },
         {
           "name": "stretch_hi",
@@ -7550,7 +7943,13 @@
           "min": null,
           "max": null,
           "choices": [],
-          "recorded": false
+          "recorded": false,
+          "active_when": {
+            "parameter": "distribution",
+            "values": [
+              "uniform"
+            ]
+          }
         },
         {
           "name": "seed",
@@ -7561,6 +7960,51 @@
           "max": null,
           "choices": [],
           "recorded": false
+        },
+        {
+          "name": "distribution",
+          "type": "enum",
+          "required": false,
+          "default": "uniform",
+          "min": null,
+          "max": null,
+          "choices": [
+            "uniform",
+            "normal"
+          ],
+          "recorded": false
+        },
+        {
+          "name": "stretch_mean",
+          "type": "double",
+          "required": false,
+          "default": 1,
+          "min": null,
+          "max": null,
+          "choices": [],
+          "recorded": false,
+          "active_when": {
+            "parameter": "distribution",
+            "values": [
+              "normal"
+            ]
+          }
+        },
+        {
+          "name": "stretch_std",
+          "type": "double",
+          "required": false,
+          "default": 0.005,
+          "min": 0,
+          "max": null,
+          "choices": [],
+          "recorded": false,
+          "active_when": {
+            "parameter": "distribution",
+            "values": [
+              "normal"
+            ]
+          }
         }
       ],
       "axis_unit_required": null,
@@ -8308,6 +8752,107 @@
       },
       "required_when": [],
       "params": [],
+      "axis_unit_required": null,
+      "target_domain_alignment": [],
+      "presets": []
+    },
+    {
+      "method_id": "diagnostics.paired_bootstrap",
+      "fq_name": "n4m.stats.paired_bootstrap",
+      "kind": "procedure",
+      "roles": [
+        "generic"
+      ],
+      "node_kinds": [],
+      "capabilities": [],
+      "state_format": "",
+      "inputs": {
+        "y": "optional",
+        "labels": "none",
+        "sample_weight": "none",
+        "groups": "optional",
+        "feature_groups": "none",
+        "blocks": "none",
+        "axis": "none",
+        "target_domain": "none",
+        "fold_ids": "none",
+        "external_parameter": "none",
+        "draws": "none"
+      },
+      "required_when": [
+        {
+          "input": "y",
+          "parameter": "metric",
+          "values": [
+            "rmse",
+            "mae",
+            "r2",
+            "accuracy"
+          ]
+        }
+      ],
+      "params": [
+        {
+          "name": "metric",
+          "type": "enum",
+          "required": false,
+          "default": "mean_score",
+          "min": null,
+          "max": null,
+          "choices": [
+            "mean_score",
+            "rmse",
+            "mae",
+            "r2",
+            "accuracy"
+          ],
+          "recorded": false
+        },
+        {
+          "name": "interval",
+          "type": "enum",
+          "required": false,
+          "default": "bca",
+          "min": null,
+          "max": null,
+          "choices": [
+            "bca",
+            "percentile",
+            "basic"
+          ],
+          "recorded": false
+        },
+        {
+          "name": "confidence",
+          "type": "double",
+          "required": false,
+          "default": 0.95,
+          "min": 0,
+          "max": 1,
+          "choices": [],
+          "recorded": false
+        },
+        {
+          "name": "n_resamples",
+          "type": "int",
+          "required": false,
+          "default": 9999,
+          "min": 2,
+          "max": 10000000,
+          "choices": [],
+          "recorded": false
+        },
+        {
+          "name": "seed",
+          "type": "int",
+          "required": false,
+          "default": null,
+          "min": 0,
+          "max": null,
+          "choices": [],
+          "recorded": false
+        }
+      ],
       "axis_unit_required": null,
       "target_domain_alignment": [],
       "presets": []
@@ -14519,6 +15064,162 @@
       "presets": []
     },
     {
+      "method_id": "models.specialized.koopman_pls",
+      "fq_name": "n4m.estimators.regression.latent.koopman_pls",
+      "kind": "estimator",
+      "roles": [
+        "transformer",
+        "regressor"
+      ],
+      "node_kinds": [
+        "model",
+        "transform"
+      ],
+      "capabilities": [
+        "transform",
+        "predict",
+        "serializable"
+      ],
+      "state_format": "koopman_pls",
+      "inputs": {
+        "y": "required",
+        "labels": "none",
+        "sample_weight": "none",
+        "groups": "optional",
+        "feature_groups": "none",
+        "blocks": "none",
+        "axis": "none",
+        "target_domain": "none",
+        "fold_ids": "none",
+        "external_parameter": "optional",
+        "draws": "none"
+      },
+      "required_when": [],
+      "params": [
+        {
+          "name": "n_components",
+          "type": "int",
+          "required": false,
+          "default": 2,
+          "min": 1,
+          "max": null,
+          "choices": [],
+          "recorded": true
+        },
+        {
+          "name": "standardize",
+          "type": "bool",
+          "required": false,
+          "default": true,
+          "min": null,
+          "max": null,
+          "choices": [],
+          "recorded": false
+        },
+        {
+          "name": "feature_map",
+          "type": "enum",
+          "required": false,
+          "default": "identity",
+          "min": null,
+          "max": null,
+          "choices": [
+            "identity",
+            "polynomial",
+            "rbf"
+          ],
+          "recorded": false
+        },
+        {
+          "name": "degree",
+          "type": "int",
+          "required": false,
+          "default": 2,
+          "min": 1,
+          "max": null,
+          "choices": [],
+          "recorded": false,
+          "active_when": {
+            "parameter": "feature_map",
+            "values": [
+              "polynomial"
+            ]
+          }
+        },
+        {
+          "name": "include_original",
+          "type": "bool",
+          "required": false,
+          "default": true,
+          "min": null,
+          "max": null,
+          "choices": [],
+          "recorded": false,
+          "active_when": {
+            "parameter": "feature_map",
+            "values": [
+              "polynomial"
+            ]
+          }
+        },
+        {
+          "name": "n_random_features",
+          "type": "int",
+          "required": false,
+          "default": 100,
+          "min": 1,
+          "max": null,
+          "choices": [],
+          "recorded": false,
+          "active_when": {
+            "parameter": "feature_map",
+            "values": [
+              "rbf"
+            ]
+          }
+        },
+        {
+          "name": "gamma",
+          "type": "double",
+          "required": false,
+          "default": 0,
+          "min": 0,
+          "max": null,
+          "choices": [],
+          "recorded": false,
+          "active_when": {
+            "parameter": "feature_map",
+            "values": [
+              "rbf"
+            ]
+          }
+        },
+        {
+          "name": "seed",
+          "type": "int",
+          "required": false,
+          "default": null,
+          "min": 0,
+          "max": null,
+          "choices": [],
+          "recorded": false
+        },
+        {
+          "name": "horizon",
+          "type": "int",
+          "required": false,
+          "default": 0,
+          "min": 0,
+          "max": null,
+          "choices": [],
+          "recorded": false
+        }
+      ],
+      "axis_unit_required": null,
+      "target_domain_alignment": [],
+      "presets": []
+    },
+    {
       "method_id": "models.specialized.missing_aware_nipals",
       "fq_name": "n4m.estimators.regression.latent.missing_aware_nipals",
       "kind": "estimator",
@@ -17723,7 +18424,8 @@
         "transform",
         "serializable",
         "affine_transform",
-        "column_aligned"
+        "column_aligned",
+        "inverse_transform"
       ],
       "state_format": "column_mean",
       "inputs": {
@@ -17871,7 +18573,8 @@
         "transform",
         "serializable",
         "affine_transform",
-        "column_aligned"
+        "column_aligned",
+        "inverse_transform"
       ],
       "state_format": "column_stats",
       "inputs": {
@@ -17963,7 +18666,8 @@
         "transform",
         "serializable",
         "affine_transform",
-        "column_aligned"
+        "column_aligned",
+        "inverse_transform"
       ],
       "state_format": "column_stats",
       "inputs": {
@@ -17999,7 +18703,8 @@
         "transform",
         "serializable",
         "affine_transform",
-        "column_aligned"
+        "column_aligned",
+        "inverse_transform"
       ],
       "state_format": "components",
       "inputs": {
@@ -19193,6 +19898,115 @@
       "presets": []
     },
     {
+      "method_id": "preprocessing.signal_conversion.component_mixture",
+      "fq_name": "n4m.transform.signal_conversion.component_mixture",
+      "kind": "estimator",
+      "roles": [
+        "transformer"
+      ],
+      "node_kinds": [
+        "transform"
+      ],
+      "capabilities": [
+        "transform",
+        "serializable",
+        "affine_transform"
+      ],
+      "state_format": "width",
+      "inputs": {
+        "y": "optional",
+        "labels": "none",
+        "sample_weight": "none",
+        "groups": "none",
+        "feature_groups": "none",
+        "blocks": "none",
+        "axis": "none",
+        "target_domain": "none",
+        "fold_ids": "none",
+        "external_parameter": "none",
+        "draws": "none"
+      },
+      "required_when": [],
+      "params": [
+        {
+          "name": "wavelengths",
+          "type": "double_array",
+          "required": true,
+          "default": null,
+          "min": null,
+          "max": null,
+          "choices": [],
+          "recorded": false
+        },
+        {
+          "name": "band_centers",
+          "type": "double_array",
+          "required": true,
+          "default": null,
+          "min": null,
+          "max": null,
+          "choices": [],
+          "recorded": false
+        },
+        {
+          "name": "band_sigmas",
+          "type": "double_array",
+          "required": true,
+          "default": null,
+          "min": null,
+          "max": null,
+          "choices": [],
+          "recorded": false
+        },
+        {
+          "name": "band_amplitudes",
+          "type": "double_array",
+          "required": true,
+          "default": null,
+          "min": null,
+          "max": null,
+          "choices": [],
+          "recorded": false
+        },
+        {
+          "name": "band_gammas",
+          "type": "double_array",
+          "required": false,
+          "default": [],
+          "min": null,
+          "max": null,
+          "choices": [],
+          "recorded": false
+        },
+        {
+          "name": "band_components",
+          "type": "int_array",
+          "required": false,
+          "default": [],
+          "min": null,
+          "max": null,
+          "choices": [],
+          "recorded": false
+        },
+        {
+          "name": "band_scale",
+          "type": "enum",
+          "required": false,
+          "default": "peak",
+          "min": null,
+          "max": null,
+          "choices": [
+            "peak",
+            "area"
+          ],
+          "recorded": false
+        }
+      ],
+      "axis_unit_required": null,
+      "target_domain_alignment": [],
+      "presets": []
+    },
+    {
       "method_id": "preprocessing.signal_conversion.fraction_to_percent",
       "fq_name": "n4m.transform.signal_conversion.fraction_to_percent",
       "kind": "estimator",
@@ -19685,6 +20499,107 @@
       "presets": []
     },
     {
+      "method_id": "preprocessing.signal_conversion.to_atr",
+      "fq_name": "n4m.transform.signal_conversion.to_atr",
+      "kind": "estimator",
+      "roles": [
+        "transformer"
+      ],
+      "node_kinds": [
+        "transform"
+      ],
+      "capabilities": [
+        "transform",
+        "serializable",
+        "affine_transform",
+        "column_aligned"
+      ],
+      "state_format": "source_axis",
+      "inputs": {
+        "y": "optional",
+        "labels": "none",
+        "sample_weight": "none",
+        "groups": "none",
+        "feature_groups": "none",
+        "blocks": "none",
+        "axis": "required",
+        "target_domain": "none",
+        "fold_ids": "none",
+        "external_parameter": "none",
+        "draws": "none"
+      },
+      "required_when": [],
+      "params": [
+        {
+          "name": "crystal_index",
+          "type": "double",
+          "required": false,
+          "default": 2.42,
+          "min": 1,
+          "max": null,
+          "choices": [],
+          "recorded": false
+        },
+        {
+          "name": "sample_index",
+          "type": "double",
+          "required": false,
+          "default": 1.5,
+          "min": 1,
+          "max": null,
+          "choices": [],
+          "recorded": false
+        },
+        {
+          "name": "angle",
+          "type": "double",
+          "required": false,
+          "default": 45,
+          "min": null,
+          "max": null,
+          "choices": [],
+          "recorded": false
+        },
+        {
+          "name": "reflections",
+          "type": "double",
+          "required": false,
+          "default": 1,
+          "min": null,
+          "max": null,
+          "choices": [],
+          "recorded": false
+        },
+        {
+          "name": "polarization",
+          "type": "enum",
+          "required": false,
+          "default": "unpolarized",
+          "min": null,
+          "max": null,
+          "choices": [
+            "unpolarized",
+            "s",
+            "p"
+          ],
+          "recorded": false
+        },
+        {
+          "name": "path_length",
+          "type": "double",
+          "required": false,
+          "default": 1,
+          "min": null,
+          "max": null,
+          "choices": [],
+          "recorded": false
+        }
+      ],
+      "axis_unit_required": "nm",
+      "target_domain_alignment": [],
+      "presets": []
+    },
+    {
       "method_id": "preprocessing.smoothing.gaussian",
       "fq_name": "n4m.transform.smoothing.gaussian",
       "kind": "estimator",
@@ -19872,12 +20787,54 @@
           "min": 0,
           "max": null,
           "choices": [],
+          "recorded": false,
+          "active_when": {
+            "parameter": "kernel",
+            "values": [
+              "gaussian"
+            ]
+          }
+        },
+        {
+          "name": "kernel",
+          "type": "enum",
+          "required": false,
+          "default": "gaussian",
+          "min": null,
+          "max": null,
+          "choices": [
+            "gaussian",
+            "grunwald_letnikov"
+          ],
+          "recorded": false
+        },
+        {
+          "name": "preset",
+          "type": "enum",
+          "required": false,
+          "default": "none",
+          "min": null,
+          "max": null,
+          "choices": [
+            "none",
+            "differint"
+          ],
           "recorded": false
         }
       ],
       "axis_unit_required": null,
       "target_domain_alignment": [],
-      "presets": []
+      "presets": [
+        {
+          "id": "differint",
+          "reference": "Function GL of differint 1.0.0, with kernel_size equal to the number of channels, which is even. GL convolves without padding, so the end of the spectrum enters its first channels",
+          "fixed": {
+            "kernel": "grunwald_letnikov",
+            "mode": "wrap"
+          },
+          "defaults": {}
+        }
+      ]
     },
     {
       "method_id": "preprocessing.transfer.direct_standardization",
@@ -25479,6 +26436,88 @@
       "presets": []
     },
     {
+      "method_id": "utilities.concentration_sampler",
+      "fq_name": "n4m.utilities.concentration_sampler",
+      "kind": "procedure",
+      "roles": [
+        "generic"
+      ],
+      "node_kinds": [],
+      "capabilities": [],
+      "state_format": "",
+      "inputs": {
+        "y": "none",
+        "labels": "none",
+        "sample_weight": "none",
+        "groups": "none",
+        "feature_groups": "none",
+        "blocks": "none",
+        "axis": "none",
+        "target_domain": "none",
+        "fold_ids": "none",
+        "external_parameter": "none",
+        "draws": "none"
+      },
+      "required_when": [],
+      "params": [
+        {
+          "name": "law",
+          "type": "enum",
+          "required": false,
+          "default": "dirichlet",
+          "min": null,
+          "max": null,
+          "choices": [
+            "dirichlet",
+            "uniform",
+            "lognormal",
+            "logistic_normal"
+          ],
+          "recorded": false
+        },
+        {
+          "name": "n_samples",
+          "type": "int",
+          "required": true,
+          "default": null,
+          "min": 1,
+          "max": null,
+          "choices": [],
+          "recorded": false
+        },
+        {
+          "name": "correlation",
+          "type": "double_array",
+          "required": false,
+          "default": [],
+          "min": null,
+          "max": null,
+          "choices": [],
+          "recorded": false,
+          "active_when": {
+            "parameter": "law",
+            "values": [
+              "lognormal",
+              "logistic_normal"
+            ]
+          }
+        },
+        {
+          "name": "seed",
+          "type": "int",
+          "required": false,
+          "default": null,
+          "min": 0,
+          "max": null,
+          "choices": [],
+          "recorded": false
+        }
+      ],
+      "axis_unit_required": null,
+      "target_domain_alignment": [],
+      "presets": []
+    },
+    {
       "method_id": "utilities.finite_column_quantiles",
       "fq_name": "n4m.utilities.finite_column_quantiles",
       "kind": "procedure",
@@ -25999,6 +27038,263 @@
       ],
       "axis_unit_required": null,
       "target_domain_alignment": [],
+      "presets": []
+    },
+    {
+      "method_id": "utilities.target_sampler",
+      "fq_name": "n4m.utilities.target_sampler",
+      "kind": "procedure",
+      "roles": [
+        "generic"
+      ],
+      "node_kinds": [],
+      "capabilities": [],
+      "state_format": "",
+      "inputs": {
+        "y": "none",
+        "labels": "none",
+        "sample_weight": "none",
+        "groups": "none",
+        "feature_groups": "none",
+        "blocks": "none",
+        "axis": "none",
+        "target_domain": "none",
+        "fold_ids": "none",
+        "external_parameter": "none",
+        "draws": "none"
+      },
+      "required_when": [],
+      "params": [
+        {
+          "name": "coefficients",
+          "type": "double_array",
+          "required": true,
+          "default": null,
+          "min": null,
+          "max": null,
+          "choices": [],
+          "recorded": false
+        },
+        {
+          "name": "law",
+          "type": "enum",
+          "required": false,
+          "default": "linear",
+          "min": null,
+          "max": null,
+          "choices": [
+            "linear",
+            "uniform",
+            "normal",
+            "lognormal",
+            "classes"
+          ],
+          "recorded": false
+        },
+        {
+          "name": "lognormal_sigma",
+          "type": "double",
+          "required": false,
+          "default": 0.5,
+          "min": 0,
+          "max": null,
+          "choices": [],
+          "recorded": false,
+          "active_when": {
+            "parameter": "law",
+            "values": [
+              "lognormal"
+            ]
+          }
+        },
+        {
+          "name": "target_range",
+          "type": "double_array",
+          "required": false,
+          "default": [],
+          "min": null,
+          "max": null,
+          "choices": [],
+          "recorded": false,
+          "active_when": {
+            "parameter": "law",
+            "values": [
+              "linear",
+              "uniform",
+              "normal",
+              "lognormal"
+            ]
+          }
+        },
+        {
+          "name": "noise_std",
+          "type": "double",
+          "required": false,
+          "default": 0,
+          "min": 0,
+          "max": null,
+          "choices": [],
+          "recorded": false
+        },
+        {
+          "name": "thresholds",
+          "type": "double_array",
+          "required": false,
+          "default": [],
+          "min": null,
+          "max": null,
+          "choices": [],
+          "recorded": false,
+          "active_when": {
+            "parameter": "law",
+            "values": [
+              "classes"
+            ]
+          }
+        },
+        {
+          "name": "class_weights",
+          "type": "double_array",
+          "required": false,
+          "default": [],
+          "min": null,
+          "max": null,
+          "choices": [],
+          "recorded": false,
+          "active_when": {
+            "parameter": "law",
+            "values": [
+              "classes"
+            ]
+          }
+        },
+        {
+          "name": "seed",
+          "type": "int",
+          "required": false,
+          "default": null,
+          "min": 0,
+          "max": null,
+          "choices": [],
+          "recorded": false
+        }
+      ],
+      "axis_unit_required": null,
+      "target_domain_alignment": [],
+      "presets": []
+    },
+    {
+      "method_id": "utilities.transfer_choice",
+      "fq_name": "n4m.domain_adaptation.metrics.transfer_choice",
+      "kind": "procedure",
+      "roles": [
+        "generic"
+      ],
+      "node_kinds": [],
+      "capabilities": [],
+      "state_format": "",
+      "inputs": {
+        "y": "none",
+        "labels": "none",
+        "sample_weight": "none",
+        "groups": "none",
+        "feature_groups": "none",
+        "blocks": "none",
+        "axis": "none",
+        "target_domain": "required",
+        "fold_ids": "none",
+        "external_parameter": "none",
+        "draws": "none"
+      },
+      "required_when": [],
+      "params": [
+        {
+          "name": "n_components",
+          "type": "int",
+          "required": false,
+          "default": 10,
+          "min": 1,
+          "max": null,
+          "choices": [],
+          "recorded": false
+        },
+        {
+          "name": "depth",
+          "type": "int",
+          "required": false,
+          "default": 1,
+          "min": 1,
+          "max": null,
+          "choices": [],
+          "recorded": false
+        },
+        {
+          "name": "keep",
+          "type": "int",
+          "required": false,
+          "default": 5,
+          "min": 1,
+          "max": null,
+          "choices": [],
+          "recorded": false
+        },
+        {
+          "name": "centroid_weight",
+          "type": "double",
+          "required": false,
+          "default": 0.4,
+          "min": null,
+          "max": null,
+          "choices": [],
+          "recorded": false
+        },
+        {
+          "name": "covariance_weight",
+          "type": "double",
+          "required": false,
+          "default": 0.3,
+          "min": null,
+          "max": null,
+          "choices": [],
+          "recorded": false
+        },
+        {
+          "name": "spread_weight",
+          "type": "double",
+          "required": false,
+          "default": 0.2,
+          "min": null,
+          "max": null,
+          "choices": [],
+          "recorded": false
+        },
+        {
+          "name": "evr_weight",
+          "type": "double",
+          "required": false,
+          "default": 0.1,
+          "min": null,
+          "max": null,
+          "choices": [],
+          "recorded": false
+        },
+        {
+          "name": "seed",
+          "type": "int",
+          "required": false,
+          "default": null,
+          "min": 0,
+          "max": null,
+          "choices": [],
+          "recorded": false
+        }
+      ],
+      "axis_unit_required": null,
+      "target_domain_alignment": [
+        {
+          "alignment": "independent_rows"
+        }
+      ],
       "presets": []
     },
     {

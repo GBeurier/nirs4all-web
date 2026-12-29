@@ -3,7 +3,7 @@ import type {
   MultimodalBuilderDraft, MultimodalBuilderFile, MultimodalBuilderSource,
   MultimodalBuilderValidation,
 } from 'nirs4all-ui/datasetBuilder'
-import { loadDataIoWasm } from '../engine/nirs4all-core'
+import { load_data_io_wasm } from '../engine/nirs4all-core'
 import type { LabCase, LabDataset } from './types'
 import { withSeriesColumns } from './data'
 
@@ -88,7 +88,7 @@ export async function inspectBuilderFiles(files: readonly File[], previous?: Mul
   if (manifest && new Set(manifest.sources.map(source => source.id)).size !== manifest.sources.length) {
     throw new Error('The optional manifest must declare distinct measurement source IDs')
   }
-  const { io, formats } = await loadDataIoWasm()
+  const { io, formats } = await load_data_io_wasm()
   const ownerIo = io as unknown as OwnerIo, ownerFormats = formats as unknown as OwnerFormats
   const inputKind = (name: string): MultimodalBuilderFile['kind'] => {
     if (name === manifest?.metadata.file) return 'table'
@@ -219,7 +219,7 @@ export function inferBuilderCase(draft: MultimodalBuilderDraft): LabCase {
 export async function validateBuilderDraft(draft: MultimodalBuilderDraft, inputs: readonly BuilderInput[], provenance: Record<string, unknown>,
   declaredTarget?: DeclaredTarget, declaredSeries: readonly ManifestSource[] = []) {
   const manifest = buildBuilderManifest(draft, inferBuilderCase(draft), provenance, declaredTarget, declaredSeries)
-  const { io, formats } = await loadDataIoWasm()
+  const { io, formats } = await load_data_io_wasm()
   const ownerIo = io as unknown as OwnerIo, ownerFormats = formats as unknown as OwnerFormats
   const dataset = withSeriesColumns(ownerIo.assembleMultimodalFiles(JSON.stringify(manifest), inputs,
     (profile, bytes, budget) => ownerFormats.decodeMultimodalBytes(profile, bytes, budget), BUDGET))

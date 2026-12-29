@@ -1,5 +1,5 @@
 /** File transport only. IO and Formats parse, decode, validate and align. */
-import { loadDataIoWasm } from '../engine/nirs4all-core'
+import { load_data_io_wasm } from '../engine/nirs4all-core'
 import type { MultimodalDataPreset } from 'nirs4all-ui/multimodal'
 import type { LabCase, LabDataset } from './types'
 import { loadBundledTeachingFile } from './bundled-file'
@@ -60,7 +60,7 @@ export function withSeriesColumns(dataset: LabDataset): LabDataset {
 async function assemble(files: NamedFile[], caseId: LabCase): Promise<LabDataset> {
   const manifests = files.filter(file => file.name === 'manifest.json')
   if (manifests.length !== 1) throw new Error('Select exactly one file named manifest.json and all of its declared source files')
-  const { formats, io } = await loadDataIoWasm()
+  const { formats, io } = await load_data_io_wasm()
   const ownerIo = io as unknown as ImportIo, ownerFormats = formats as unknown as ImportFormats
   if (typeof ownerIo.assembleMultimodalFiles !== 'function' || typeof ownerFormats.decodeMultimodalBytes !== 'function') {
     throw new Error('The staged IO/Formats build lacks the declared multimodal import profile. Rebuild the owner WASM packages.')

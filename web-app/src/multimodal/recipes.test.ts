@@ -49,7 +49,7 @@ describe('editable document execution boundary', () => {
         head: { methodId: 'models.regularized.ridge', params: { alpha: i ? 17 : 2, scale_x: false } } })) })
     const result = describeRecipe(data, { ...config, strategy: 'mid', blockScaling: true, pipeline: document })
     expect(Object.values(result.operators).slice(0, 2).map(operator => operator.steps[0].params.alpha)).toEqual([2, 17])
-    expect(Object.values(result.operators).slice(0, 2).map(operator => operator.sourceOps[0].steps.length)).toEqual([1, 0])
+    expect(Object.values(result.operators).slice(0, 2).map(operator => operator.source_ops[0].steps.length)).toEqual([1, 0])
     expect(result.label).toBe('Edited experiment')
     expect(pipelineSourceIds(document)).toEqual(['NIRS'])
     expect(pipelineStrategy(document)).toBe('stacking')
@@ -89,7 +89,7 @@ describe('editable document execution boundary', () => {
   it('copies explicit RMS steps once and never applies the old global toggle to an edited document', () => {
     const scaled = createPipelinePresets(data, { ...config, blockScaling: true }).find(preset => preset.id === 'early')!
     const result = describeRecipe(data, { ...config, blockScaling: true, pipeline: scaled.document })
-    expect(result.operators['model:result'].sourceOps.every(source => source.steps.filter(step => step.methodId === 'preprocessing.scaling.block_rms').length === 1)).toBe(true)
+    expect(result.operators['model:result'].source_ops.every(source => source.steps.filter(step => step.methodId === 'preprocessing.scaling.block_rms').length === 1)).toBe(true)
   })
 
   it('derives neural geometry and an exact signed seed from the selected source layouts', () => {

@@ -23,7 +23,7 @@ import { identifyNativeFitRefusal } from '../fit-refusal'
 import { nodeByType, staleStep } from '@/catalog/nodes'
 import type { NativeMethodRef, NodeDef } from '@/catalog/types'
 import type { Mat } from '../algo/linalg'
-import { methodsWasm } from '../nirs4all-core'
+import { methods_wasm } from '../nirs4all-core'
 import type {
   Augmenter,
   Classifier,
@@ -97,7 +97,7 @@ function nativeParams(def: NodeDef, params: Record<string, unknown>): Record<str
 function create<T>(def: NodeDef & { native: NativeMethodRef }, params: Record<string, unknown>): NativeMethod & T {
   const stale = staleStep({ type: def.type, params })
   if (stale) throw new Error(stale)
-  const method = new (methodsWasm().methodClass(def.native.methodId))()
+  const method = new (methods_wasm().methodClass(def.native.methodId))()
   method.params = nativeParams(def, params)
   return method as NativeMethod & T
 }
@@ -153,7 +153,7 @@ function importStates<T>(load: () => T): T {
 
 /** Reload a fitted estimator from its N4ME bytes. */
 export function loadEstimator(n4me: Uint8Array): NativeEstimator {
-  return importStates(() => methodsWasm().NativeEstimator.fromN4me(n4me))
+  return importStates(() => methods_wasm().NativeEstimator.fromN4me(n4me))
 }
 
 /** The in-session checkpoint of a fitted estimator. Not an export: the bytes
@@ -242,7 +242,7 @@ export function rebuildRolePipeline(
     const def = nativeNode(s.type)
     return { methodId: def.native.methodId, params: nativeParams(def, s.params) }
   })
-  return importStates(() => methodsWasm().RolePipeline.fromStates(recipe, [...steps.map((s) => s.n4me), model.state.n4me], featureNames ? { featureNames } : undefined))
+  return importStates(() => methods_wasm().RolePipeline.fromStates(recipe, [...steps.map((s) => s.n4me), model.state.n4me], featureNames ? { featureNames } : undefined))
 }
 
 export function isNativeModelState(model: unknown): model is NativeModelState {

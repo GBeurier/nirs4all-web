@@ -10,8 +10,8 @@ const calls = vi.hoisted(() => ({ provider: vi.fn(), compile: vi.fn(), build: vi
 vi.mock('./orchestrate', async original => ({ ...await original<typeof import('./orchestrate')>(), trainAndPredict: calls.fit }))
 vi.mock('./dagml-data', async original => ({ ...await original<typeof import('./dagml-data')>(), materializeViaProvider: calls.provider }))
 vi.mock('./nirs4all-core', async original => ({ ...await original<typeof import('./nirs4all-core')>(),
-  loadDatasetsWasm: async () => ({ sha256: () => 'a'.repeat(64) }),
-  createDagMlModelManifest: () => ({ capabilities: [], rng_policy: 'ignores_seed' }),
+  load_datasets_wasm: async () => ({ sha256: () => 'a'.repeat(64) }),
+  create_dag_ml_model_manifest: () => ({ capabilities: [], rng_policy: 'ignores_seed' }),
 }))
 vi.mock('./dagml', () => ({ loadDagMl: async () => ({
   validate_controller_manifest_json: vi.fn(),

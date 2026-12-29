@@ -1,22 +1,5 @@
 import type { ExecutionProfiles as CoreExecutionProfileDefinitions } from 'nirs4all'
-import {
-  createDagMlModelManifest,
-  createDagMlNodeResult,
-  loadDagMlDataWasm as loadDagMlDataWasmRaw,
-  loadDagMlWasm as loadDagMlWasmRaw,
-  loadDataIoWasm as loadDataIoWasmRaw,
-  loadDatasetsWasm as loadDatasetsWasmRaw,
-  loadMethodsWasm as loadMethodsWasmRaw,
-  loadArchiveV2Native as loadArchiveV2NativeRaw,
-  inspectMethodsArchiveV2Predictors as inspectMethodsArchiveV2PredictorsRaw,
-  loadPipelineDefinition,
-  methodsWasm as methodsWasmRaw,
-  openN4aContainer as openN4aContainerRaw,
-  portableClassNames,
-  replayMethodsArchiveV2 as replayMethodsArchiveV2Raw,
-  upstreams,
-  writeN4aContainer as writeN4aContainerRaw,
-} from 'nirs4all'
+import * as core from 'nirs4all'
 import {
   CORE_EXECUTION_PROFILES_JSON,
   CORE_EXECUTION_PROFILES_SHA256,
@@ -24,12 +7,16 @@ import {
 } from './core-execution-profiles.generated'
 
 export {
-  createDagMlModelManifest,
-  createDagMlNodeResult,
-  loadPipelineDefinition,
-  portableClassNames,
+  create_dag_ml_model_manifest,
+  create_dag_ml_node_result,
+  inspect_methods_archive_v2_predictors,
+  load_pipeline_definition,
+  open_n4a_container,
+  portable_class_names,
+  replay_methods_archive_v2,
   upstreams,
-}
+  write_n4a_container,
+} from 'nirs4all'
 
 export type MethodsWasmMod = typeof import('./wasm/methods/index.js')
 export type DagMlMod = typeof import('./wasm/dagml/dag_ml_wasm.js')
@@ -43,19 +30,13 @@ export type {
   NativePredictorDescriptorV1,
 } from 'nirs4all'
 
-export const loadArchiveV2Native = loadArchiveV2NativeRaw as () => Promise<unknown>
-export const inspectMethodsArchiveV2Predictors = inspectMethodsArchiveV2PredictorsRaw
-export const replayMethodsArchiveV2 = replayMethodsArchiveV2Raw
-/** Core V1 `.n4a` storage (generic container open/write; no payload is executed). */
-export const openN4aContainer = openN4aContainerRaw
-export const writeN4aContainer = writeN4aContainerRaw
-
-export const loadMethodsWasm = loadMethodsWasmRaw as () => Promise<MethodsWasmMod>
-export const methodsWasm = methodsWasmRaw as () => MethodsWasmMod
-export const loadDagMlWasm = loadDagMlWasmRaw as () => Promise<DagMlMod>
-export const loadDagMlDataWasm = loadDagMlDataWasmRaw as () => Promise<DagMlDataMod>
-export const loadDatasetsWasm = loadDatasetsWasmRaw as () => Promise<DatasetsMod>
-export const loadDataIoWasm = loadDataIoWasmRaw as () => Promise<{ formats: FormatsMod; io: IoMod }>
+export const load_archive_v2_native = core.load_archive_v2_native as () => Promise<unknown>
+export const load_methods_wasm = core.load_methods_wasm as () => Promise<MethodsWasmMod>
+export const methods_wasm = core.methods_wasm as () => MethodsWasmMod
+export const load_dag_ml_wasm = core.load_dag_ml_wasm as () => Promise<DagMlMod>
+export const load_dag_ml_data_wasm = core.load_dag_ml_data_wasm as () => Promise<DagMlDataMod>
+export const load_datasets_wasm = core.load_datasets_wasm as () => Promise<DatasetsMod>
+export const load_data_io_wasm = core.load_data_io_wasm as () => Promise<{ formats: FormatsMod; io: IoMod }>
 
 export type {
   RuntimeSurface as CoreRuntimeSurface,

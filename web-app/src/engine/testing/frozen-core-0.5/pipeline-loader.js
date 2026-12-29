@@ -1,6 +1,6 @@
 // Test-only module wiring; all owner blocks below are verbatim source excerpts.
 // Only the numerical module bridge is current; historical parsing is self-contained.
-import { loadMethodsWasm as loadMethods } from '../../nirs4all-core';
+import { load_methods_wasm as loadMethods } from '../../nirs4all-core';
 
 import { parse as parseYaml } from 'yaml';
 import { NATIVE_X_AUGMENTATION_CLASS, parseTrainAugmentation } from './native-augmentation.js';

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, it, vi } from 'vitest'
 import { isArchiveV2Model, type ArchiveV2Model } from '@/engine/archive-v2'
-import { loadArchiveV2Native, loadMethodsWasm, openN4aContainer } from '@/engine/nirs4all-core'
+import { load_archive_v2_native, load_methods_wasm, open_n4a_container } from '@/engine/nirs4all-core'
 import { parseN4aFile } from './n4a'
 
 // Exact accepted frozen Core V1 fixture, never rewritten or fitted here.
@@ -16,9 +16,9 @@ const fixtureSha256 = '631584d0ec1eb332099f8013120de947f06ca5e9b6e89e5ef9f63c343
 it('imports the genuine entrypoint-feature Package2 without fitting', async () => {
   const bytes = new Uint8Array(readFileSync(join(fixtures, 'shared-model.n4a')))
   expect(createHash('sha256').update(bytes).digest('hex')).toBe(fixtureSha256)
-  const container = await openN4aContainer(bytes)
+  const container = await open_n4a_container(bytes)
   try {
-    const manifest = JSON.parse(new TextDecoder().decode(container.manifestBytes()))
+    const manifest = JSON.parse(new TextDecoder().decode(container.manifest_bytes()))
     expect(manifest.required_features).toEqual([])
     expect(manifest.entrypoints).toEqual(expect.arrayContaining([
       expect.objectContaining({ owner: 'dag-ml', operation: 'predict-external', root_artifact: 'model', required_features: ['native-methods-package@1'] }),
@@ -27,14 +27,14 @@ it('imports the genuine entrypoint-feature Package2 without fitting', async () =
   } finally {
     container.close()
   }
-  const native = await loadArchiveV2Native() as { ValidatedMethodsArchiveV2: {
+  const native = await load_archive_v2_native() as { ValidatedMethodsArchiveV2: {
     with_entrypoint(bytes: Uint8Array, entrypoint: string, memoryBudget: undefined): unknown
   } }
   // Unchanged genuine bytes: Core must reject unknown IDs and the separate calibration operation.
   for (const selected of ['missing-entrypoint', 'calibrate-external']) {
     expect(() => native.ValidatedMethodsArchiveV2.with_entrypoint(bytes, selected, undefined)).toThrow(/selected native entrypoint\/operation is unavailable/)
   }
-  const methods = await loadMethodsWasm()
+  const methods = await load_methods_wasm()
   await methods.loadModule()
   const module = methods.getModule() as { ccall(symbol: string, ...args: unknown[]): unknown }
   const calls = vi.spyOn(module, 'ccall')

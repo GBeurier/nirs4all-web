@@ -1,7 +1,7 @@
 import {
-  inspectMethodsArchiveV2Predictors,
-  loadArchiveV2Native,
-  replayMethodsArchiveV2,
+  inspect_methods_archive_v2_predictors,
+  load_archive_v2_native,
+  replay_methods_archive_v2,
 } from './nirs4all-core'
 import type { NativePredictorDescriptorV1 } from './nirs4all-core'
 import type { FittedPipeline, PredictResult } from './types'
@@ -231,12 +231,12 @@ export async function importArchiveV2Model(
   fileName = 'Imported Archive V2',
 ): Promise<ImportedArchiveV2Model> {
   const bytes = archiveBytes(value)
-  const descriptors = await inspectMethodsArchiveV2Predictors(bytes)
+  const descriptors = await inspect_methods_archive_v2_predictors(bytes)
   if (!Array.isArray(descriptors) || descriptors.length !== 1) {
     throw new TypeError('Core Archive V2 import requires exactly one native predictor descriptor.')
   }
   const descriptor = nativePredictorDescriptor(descriptors[0])
-  const native = await loadArchiveV2Native() as ArchiveNativeModule
+  const native = await load_archive_v2_native() as ArchiveNativeModule
   if (typeof native?.ValidatedMethodsArchiveV2 !== 'function') {
     throw new TypeError('Core Archive V2 native validator is unavailable or incompatible.')
   }
@@ -310,26 +310,26 @@ export async function predictArchiveV2(
   if (model.nFeatures !== expectedDescriptor.dimensions.n_features || cols !== model.nFeatures) {
     throw new RangeError(`Archive model expects ${model.nFeatures} features; received ${cols}.`)
   }
-  const result = await replayMethodsArchiveV2(model.state.archiveBytes, {
+  const result = await replay_methods_archive_v2(model.state.archiveBytes, {
     X,
     rows,
     cols,
   })
-  const actualDescriptor = nativePredictorDescriptor(result.nativePredictorDescriptor)
+  const actualDescriptor = nativePredictorDescriptor(result.native_predictor_descriptor)
   if (result.schema !== 'nirs4all.core.archive-v2-replay.v1'
     || result.engine !== 'nirs4all-methods-wasm'
     || result.fallback !== false
-    || result.archiveId !== model.state.archiveId
-    || result.archiveSha256 !== model.state.archiveSha256
-    || result.artifactId !== model.state.artifactId
-    || result.bindingId !== model.state.bindingId
-    || result.nodeId !== model.state.nodeId
-    || result.portName !== model.state.portName
+    || result.archive_id !== model.state.archiveId
+    || result.archive_sha256 !== model.state.archiveSha256
+    || result.artifact_id !== model.state.artifactId
+    || result.binding_id !== model.state.bindingId
+    || result.node_id !== model.state.nodeId
+    || result.port_name !== model.state.portName
     || !sameNativePredictor(expectedDescriptor, actualDescriptor)
     || result.rows !== rows
     || result.cols !== expectedDescriptor.dimensions.n_targets
-    || result.sampleIds.length !== rows
-    || result.targetNames.join('\u0000') !== model.state.targetNames.join('\u0000')
+    || result.sample_ids.length !== rows
+    || result.target_names.join('\u0000') !== model.state.targetNames.join('\u0000')
     || result.data.length !== result.rows * result.cols) {
     throw new Error('Core Archive V2 replay returned inconsistent identity or shape metadata.')
   }
@@ -337,10 +337,10 @@ export async function predictArchiveV2(
     values: Float64Array.from(result.data),
     rows: result.rows,
     cols: result.cols,
-    sampleIds: [...result.sampleIds],
-    targetNames: [...result.targetNames],
+    sampleIds: [...result.sample_ids],
+    targetNames: [...result.target_names],
     engine: result.engine,
     fallback: false,
-    archiveSha256: result.archiveSha256,
+    archiveSha256: result.archive_sha256,
   }
 }

@@ -64,12 +64,12 @@ function verifyRuns(document, count) {
       groupMembers.set(group, [...(groupMembers.get(group) || []), id])
     }
     for (const audit of candidate.diagnostics) {
-      assert.ok(audit.sampleIds.every(id => calibration.has(id)), 'fit included a held-out identity')
-      const ids = new Set(audit.sampleIds)
+      assert.ok(audit.sample_ids.every(id => calibration.has(id)), 'fit included a held-out identity')
+      const ids = new Set(audit.sample_ids)
       for (const members of groupMembers.values()) {
         assert.ok(members.every(id => ids.has(id)) || members.every(id => !ids.has(id)), 'fit divided a biological group')
       }
-      const fold = protocol.folds.folds.find(fold => fold.fold_id === audit.foldId)
+      const fold = protocol.folds.folds.find(fold => fold.fold_id === audit.fold_id)
       if (fold) assert.ok(fold.validation_sample_ids.every(id => !ids.has(id)), 'fit included outer validation')
     }
   }

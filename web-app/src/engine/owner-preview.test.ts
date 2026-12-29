@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import type { PlaygroundResult, PlaygroundRunRequest } from 'nirs4all-ui/playground'
 import { initSync as initDagMl } from './wasm/dagml/dag_ml_wasm.js'
 import { runOwnerPreview, type OwnerPreviewMessage } from './owner-preview'
-import { loadDagMlWasm, loadMethodsWasm } from './nirs4all-core'
+import { load_dag_ml_wasm, load_methods_wasm } from './nirs4all-core'
 import { buildNativeFolds, expandFoldRows } from './grouped-cv'
 import { hasTarget, missingTargetCount, trainRowsOf } from './partition'
 import { physicalIdentity } from './relations'
@@ -56,7 +56,7 @@ function outputRows(result: PlaygroundResult): number[][] {
 }
 
 async function directMsc(ds: MaterializedDataset, rows: readonly number[]): Promise<number[][]> {
-  const methods = await loadMethodsWasm()
+  const methods = await load_methods_wasm()
   const operator = new (methods.methodClass('preprocessing.scatter.msc'))() as NativeEstimator & Transformer
   const fit = Float64Array.from(rows.flatMap((row) => Array.from(ds.X.subarray(row * ds.nFeatures, (row + 1) * ds.nFeatures))))
   try {
@@ -130,7 +130,7 @@ describe('DatasetView native owner preview contracts (conditions 2–5)', () => 
 
   it('projects raw X even when a DatasetView request accidentally contains preprocessing steps', async () => {
     const ds = dataset()
-    const methods = await loadMethodsWasm()
+    const methods = await load_methods_wasm()
     const expected = methods.preflightPca(asMatrix(ds), 4)
     const result = await runPreview(request(ds, { operator: 'n4m:preprocessing.scatter.snv', projection: true }))
     expect(outputRows(result)[0]).not.toEqual(Array.from(ds.X.subarray(0, ds.nFeatures)))
@@ -142,7 +142,7 @@ describe('DatasetView native owner preview contracts (conditions 2–5)', () => 
   it('identifies unresolved native PCA components instead of displaying zero explained variance', async () => {
     const ds = dataset()
     ds.X = Float64Array.from(Array.from({ length: ds.nSamples }, (_, row) => [row, row * 2, row * 3, row * 4]).flat())
-    const methods = await loadMethodsWasm()
+    const methods = await load_methods_wasm()
     const expected = methods.preflightPca(asMatrix(ds), 4)
     const unresolved = Array.from(expected.unresolved).flatMap((flag, index) => flag ? [index] : [])
     expect(unresolved.length).toBeGreaterThan(0)
@@ -173,7 +173,7 @@ describe('DatasetView native owner preview contracts (conditions 2–5)', () => 
     }
     if (profile === 'no-train') ds.partitions = ds.partitions.map((partition) => partition === 'train' ? 'test' : partition)
     if (profile === 'missing-target') ds.y[2] = NaN
-    const dagml = await loadDagMlWasm()
+    const dagml = await load_dag_ml_wasm()
     const identity = physicalIdentity(ds)
     const cohort = trainRowsOf(ds)
     const runFolds = buildNativeFolds(dagml, ds, cv, cohort)
@@ -224,7 +224,7 @@ describe('DatasetView native owner preview contracts (conditions 2–5)', () => 
     const missing = [3, 13]
     for (const row of missing) ds.X[row * ds.nFeatures + 1] = NaN
     const kept = Array.from({ length: ds.nSamples }, (_, row) => row).filter((row) => !missing.includes(row))
-    const methods = await loadMethodsWasm()
+    const methods = await load_methods_wasm()
     const cv: Cv = { folds: 3, seed: 17, strategy: 'sample' }
     const result = await runPreview(request(ds, { operator: 'n4m:preprocessing.scatter.snv', projection: true, cv }))
     expect(result.rows).toEqual(kept) // dataset rows of the output rows; nothing is filled

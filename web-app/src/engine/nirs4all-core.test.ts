@@ -2,16 +2,16 @@ import { describe, expect, it } from 'vitest'
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { readPortableArchiveV2 } from 'nirs4all'
+import { read_portable_archive_v2 } from 'nirs4all'
 import {
-  inspectMethodsArchiveV2Predictors,
-  loadArchiveV2Native,
-  loadDatasetsWasm,
-  loadMethodsWasm,
-  openN4aContainer,
-  replayMethodsArchiveV2,
+  inspect_methods_archive_v2_predictors,
+  load_archive_v2_native,
+  load_datasets_wasm,
+  load_methods_wasm,
+  open_n4a_container,
+  replay_methods_archive_v2,
   upstreams,
-  writeN4aContainer,
+  write_n4a_container,
   coreExecutionProfileDefinitions,
   coreExecutionProfileDefinitionsSha256,
 } from './nirs4all-core'
@@ -108,13 +108,13 @@ describe('nirs4all-core aggregate loaders', () => {
 
   it('keeps current storage/loaders without retired runner exports', () => {
     for (const retired of ['parseExecutionPlan', 'runPortablePipeline', 'predictPortablePipeline']) expect(retired in nirs4allCore).toBe(false)
-    expect(typeof openN4aContainer).toBe('function')
-    expect(typeof writeN4aContainer).toBe('function')
-    expect(typeof loadArchiveV2Native).toBe('function')
-    expect(typeof inspectMethodsArchiveV2Predictors).toBe('function')
-    expect(typeof replayMethodsArchiveV2).toBe('function')
-    expect(typeof loadMethodsWasm).toBe('function')
-    expect(typeof loadDatasetsWasm).toBe('function')
+    expect(typeof open_n4a_container).toBe('function')
+    expect(typeof write_n4a_container).toBe('function')
+    expect(typeof load_archive_v2_native).toBe('function')
+    expect(typeof inspect_methods_archive_v2_predictors).toBe('function')
+    expect(typeof replay_methods_archive_v2).toBe('function')
+    expect(typeof load_methods_wasm).toBe('function')
+    expect(typeof load_datasets_wasm).toBe('function')
   })
 
   it('publishes only the native execution-profile definitions and no coarse capability metadata', () => {
@@ -141,13 +141,10 @@ describe('nirs4all-core aggregate loaders', () => {
     expect(workflow.content_types).toEqual([
       { schema: 'nirs4all.native-pipeline.v1', owner: 'nirs4all-core', carried_in: 'native pipeline JSON envelope' },
     ])
-    expect(conformal.content_types.map((item) => [item.schema, item.owner])).toEqual([['nirs4all.calibrated.v1', 'nirs4all-core']])
+    expect(conformal.content_types.map((item) => [item.schema, item.owner])).toEqual([['nirs4all.conformal.v1', 'nirs4all-core']])
     expect(conformal.dependencies).toContain('dag_ml')
     expect(workflow.content_routes).toEqual([])
-    const wasmRoutes = conformal.content_routes.filter((route) => route.surface === 'javascript_wasm')
-    expect(wasmRoutes.map((route) => route.schema)).toEqual([undefined, undefined, undefined, undefined, undefined])
-    expect(wasmRoutes.filter((route) => route.route === 'archive_transfer').every((route) => route.archive_schema_version === 2)).toBe(true)
-    expect(conformal.content_routes.filter((route) => route.schema).map((route) => route.schema)).not.toContain(undefined)
+    expect(conformal.content_routes).toEqual([])
     expect(JSON.stringify(definitions)).not.toMatch(/legacy|portable_pipeline|runtime_contract|parity-validated|conformal_store/)
   })
 
@@ -155,10 +152,10 @@ describe('nirs4all-core aggregate loaders', () => {
     // Metadata and exported functions are not numerical qualification.
     const profiles = new Map(coreExecutionProfileDefinitions().profiles.map((profile) => [String(profile.id), profile]))
     for (const [profileId, operation, symbol, entrypoint] of [
-      ['native-methods-package', 'import', 'readPortableArchiveV2', readPortableArchiveV2],
-      ['native-methods-package', 'predict', 'replayMethodsArchiveV2', replayMethodsArchiveV2],
-      ['n4a-container', 'read', 'openN4aContainer', openN4aContainer],
-      ['n4a-container', 'write', 'writeN4aContainer', writeN4aContainer],
+      ['native-methods-package', 'import', 'read_portable_archive_v2', read_portable_archive_v2],
+      ['native-methods-package', 'predict', 'replay_methods_archive_v2', replay_methods_archive_v2],
+      ['n4a-container', 'read', 'open_n4a_container', open_n4a_container],
+      ['n4a-container', 'write', 'write_n4a_container', write_n4a_container],
     ] as const) {
       const profile = profiles.get(profileId)
       expect(profile, profileId).toBeDefined()
@@ -184,16 +181,16 @@ describe('nirs4all-core aggregate loaders', () => {
       const entry = profile.operations[operation].javascript_wasm
       return entry.status === 'supported' ? entry.entrypoints.map((item) => item.symbol) : entry.reason
     }
-    expect(symbols(workflow, 'fit')).toEqual(['runBrowserPipeline'])
-    expect(symbols(workflow, 'predict')).toEqual(['BrowserNativePipeline.predict', 'predictBrowserPipeline'])
-    expect(symbols(workflow, 'import')).toEqual(['loadBrowserPipeline'])
-    expect(symbols(workflow, 'export')).toEqual(['BrowserNativePipeline.export'])
+    expect(symbols(workflow, 'fit')).toEqual(['run'])
+    expect(symbols(workflow, 'predict')).toEqual(['predict'])
+    expect(symbols(workflow, 'import')).toEqual(['load_model'])
+    expect(symbols(workflow, 'export')).toEqual(['export'])
     expect(workflow.operations.compile.javascript_wasm.status).toBe('unsupported')
     expect(symbols(conformal, 'fit')).toEqual(['calibrate'])
     expect(conformal.operations.compile.javascript_wasm.status).toBe('unsupported')
     for (const profile of [workflow, conformal]) {
-      expect(profile.runtime_requirements.javascript_wasm.join(' ')).toMatch(/WASM builds.*no native library path and no CLI/)
-      expect(profile.runtime_requirements.python.join(' ')).toContain('nirs4all-core-archive CLI')
+      expect(profile.runtime_requirements.javascript_wasm.join(' ')).toMatch(/NIRS4ALL_CORE_CLI.*Node.js.*Core and Methods WASM builds in a browser/)
+      expect(profile.runtime_requirements.python.join(' ')).toContain('nirs4all-core native extension')
     }
   })
 
@@ -209,11 +206,9 @@ describe('nirs4all-core aggregate loaders', () => {
         const cell = surfaces[surface]
         return cell.status === 'supported' ? [[operation, cell.entrypoints.map(({ symbol }) => symbol)]] : []
       })
-    expect(entrypoints('python')).toEqual([
-      ['predict', ['predict_onnx_linear']], ['inspect', ['inspect_onnx_linear']], ['write', ['write_onnx_linear']],
-    ])
+    expect(entrypoints('python')).toEqual([['write', ['export_onnx_linear']]])
     expect(entrypoints('javascript_wasm')).toEqual([
-      ['predict', ['predictOnnxLinear']], ['inspect', ['inspectOnnxLinear']], ['write', ['writeOnnxLinear']],
+      ['predict', ['predict_onnx_linear']], ['inspect', ['inspect_onnx_linear']], ['write', ['write_onnx_linear']],
     ])
     expect(entrypoints('rust')).toEqual([['inspect', ['inspect']], ['write', ['write']]])
     expect(entrypoints('matlab_octave')).toEqual([])

@@ -1,4 +1,4 @@
-import { createMlJsEstimator, loadMlJs, type MlJsModelName } from 'nirs4all/classic-ml'
+import { create_ml_js_estimator, load_ml_js, type MlJsModelName } from 'nirs4all/classic-ml'
 import type { Mat } from './algo/linalg'
 import { loadLibn4mBackend } from './backends'
 import type { ModelBackend } from './orchestrate'
@@ -32,7 +32,7 @@ function matrixRows(matrix: Mat): number[][] {
 
 /** Load ml.js once before DAG-ML starts. Every fold callback remains synchronous. */
 export async function loadMlJsBackend(): Promise<ModelBackend> {
-  const [ml, n4m] = await Promise.all([loadMlJs(), loadLibn4mBackend()])
+  const [ml, n4m] = await Promise.all([load_ml_js(), loadLibn4mBackend()])
   return {
     id: 'mljs-classic',
     preproc: n4m.preproc,
@@ -85,7 +85,7 @@ export async function loadMlJsBackend(): Promise<ModelBackend> {
         }
         params = { k }
       }
-      const estimator = createMlJsEstimator({ ml, estimatorName, params })
+      const estimator = create_ml_js_estimator({ ml, estimator_name: estimatorName, params })
       estimator.fit(Xrows, y)
       return {
         provider: 'mljs', estimatorName, nFeatures: X.cols, nTargets: Y.cols,
@@ -108,7 +108,7 @@ export async function loadMlJsBackend(): Promise<ModelBackend> {
         throw new TypeError('Invalid ml.js model artifact.')
       }
       if (stored.nFeatures !== X.cols) throw new RangeError('Feature count differs from ml.js training.')
-      const estimator = createMlJsEstimator({ ml, estimatorName: stored.estimatorName }).load(stored.artifact)
+      const estimator = create_ml_js_estimator({ ml, estimator_name: stored.estimatorName }).load(stored.artifact)
       const labels = estimator.predict(matrixRows(X)) as number[]
       if (labels.length !== X.rows || labels.some((value) => !Number.isFinite(value))) {
         throw new Error('ml.js returned an invalid prediction shape or non-finite values.')

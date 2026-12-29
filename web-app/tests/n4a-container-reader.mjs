@@ -2,16 +2,16 @@
 // parser): the verified manifest, the host bundle member and its raw SHA-256.
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import { inspectMethodsArchiveV2Predictors, openN4aContainer } from 'nirs4all'
+import { inspect_methods_archive_v2_predictors, open_n4a_container } from 'nirs4all'
 
 const OWNER = 'nirs4all.web-host'
 const FEATURE = 'nirs4all-web-host@1'
 const BUNDLE = 'host/bundle.json'
 
 export async function readWebHostContainer(path) {
-  const container = await openN4aContainer(new Uint8Array(await readFile(path)))
+  const container = await open_n4a_container(new Uint8Array(await readFile(path)))
   try {
-    const manifest = JSON.parse(new TextDecoder().decode(container.manifestBytes()))
+    const manifest = JSON.parse(new TextDecoder().decode(container.manifest_bytes()))
     const member = container.member(BUNDLE)
     if (!member) throw new Error(`the container has no ${BUNDLE} member`)
     return {
@@ -27,7 +27,7 @@ export async function readWebHostContainer(path) {
 /** Core's refusal text when the Methods-only route is given this container, or null if it was (wrongly) accepted. */
 export async function methodsOnlyRefusal(path) {
   try {
-    await inspectMethodsArchiveV2Predictors(new Uint8Array(await readFile(path)))
+    await inspect_methods_archive_v2_predictors(new Uint8Array(await readFile(path)))
     return null
   } catch (error) {
     return error instanceof Error ? error.message : String(error)

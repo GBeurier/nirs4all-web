@@ -7,7 +7,7 @@ import { isRelationColumn, metadataRelations } from '@/engine/relations'
 // single-file build lean. Delimited text (CSV/TSV/TXT) is read by nirs4all-io
 // itself: Web keeps no local assembler or parser for it.
 import { IO_RECORD, type DatasetTarget, type MaterializedDataset, type Partition } from '@/engine/types'
-import { loadDataIoWasm } from '@/engine/nirs4all-core'
+import { load_data_io_wasm } from '@/engine/nirs4all-core'
 import { columnName } from '@/engine/feature-identity'
 import { numericCoordinates } from '@/engine/wasm/io/numeric-wire'
 import type { AssembledAxis } from '@/engine/wasm/io/types/nirs4all-io'
@@ -69,7 +69,7 @@ type IoMod = typeof import('@/engine/wasm/io/nirs4all_io_wasm.js')
 let modsPromise: Promise<{ formats: FormatsMod; io: IoMod }> | null = null
 async function mods() {
   if (!modsPromise) {
-    modsPromise = loadDataIoWasm()
+    modsPromise = load_data_io_wasm()
   }
   return modsPromise
 }

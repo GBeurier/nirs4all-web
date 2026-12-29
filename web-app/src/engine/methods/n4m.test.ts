@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { augmentRows, loadEstimator, rebuildRolePipeline, splitRows } from './n4m'
 
 const stub = vi.hoisted(() => ({ augment: vi.fn(), split: vi.fn(), fromStates: vi.fn(), fromN4me: vi.fn(), created: [] as { params: unknown }[] }))
-vi.mock('../nirs4all-core', () => ({ methodsWasm: () => ({
+vi.mock('../nirs4all-core', () => ({ methods_wasm: () => ({
   methodClass: () => class {
     params = {}
     augment = stub.augment

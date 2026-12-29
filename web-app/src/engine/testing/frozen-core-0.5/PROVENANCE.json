@@ -29,8 +29,8 @@
     {
       "file": "pipeline-loader.js",
       "source": "original owner index.js blocks assembled with explicitly new test-only module wiring",
-      "sha256": "0e1519116eaaca8f4a58d350cdae5fd57458d25544a946c04fcbedafb5f4127e",
-      "byte_length": 6159,
+      "sha256": "a8514256f4a52212c454d2fecd85491305600ab393031ce747ae5255ebe51726",
+      "byte_length": 6161,
       "verbatim": false,
       "owner_source_file": "package/src/index.js",
       "owner_source_sha256": "4664ef5ca25bc1ef2593de4fa0d29c6cfe4844c0f1de613da32e8a3356a4332c",
@@ -72,8 +72,8 @@
           "byte_length": 1754
         }
       ],
-      "new_wiring": "comments, separators and one import: current loadMethodsWasm as loadMethods; no newly authored parser or alias implementation"
+      "new_wiring": "comments, separators and one import: current load_methods_wasm as loadMethods; no newly authored parser or alias implementation"
     }
   ],
-  "adapter": "index.js is new test-only export wiring. pipeline-loader.js contains verbatim original owner parser/alias/cache source blocks plus a current loadMethodsWasm bridge. No current loadPipelineDefinition dependency or retired production runner export remains. No fitted models, kernels, fixtures or generated numerical values were copied."
+  "adapter": "index.js is new test-only export wiring. pipeline-loader.js contains verbatim original owner parser/alias/cache source blocks plus a current load_methods_wasm bridge. No current loadPipelineDefinition dependency or retired production runner export remains. No fitted models, kernels, fixtures or generated numerical values were copied."
 }

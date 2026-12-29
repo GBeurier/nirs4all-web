@@ -190,19 +190,19 @@ export async function executeLab(dataset: LabDataset, configs: LabConfig[], onPr
     try {
       const description = describeRecipe(dataset, config)
       controller = new N4mWasmSourceController({ methods, operators: description.operators, digest: hash,
-        targetNames: [dataset.target.name],
-        ...(dataset.target.kind === 'categorical' ? { task: 'classification' as const, classLabels: dataset.target.classes ?? [] } : {}),
-        resolveSource: ({ sourceId, sampleIds }) => {
-          const source = dataset.sources.find(source => source.id === sourceId)!
-          const lookup = sourceRows.get(sourceId)!, width = widthOf(source), data = new Float64Array(sampleIds.length * width)
-          sampleIds.forEach((id, row) => { const index = lookup.get(id); assertLab(index !== undefined, `Unknown source identity ${id}`)
+        target_names: [dataset.target.name],
+        ...(dataset.target.kind === 'categorical' ? { task: 'classification' as const, class_labels: dataset.target.classes ?? [] } : {}),
+        resolve_source: ({ source_id, sample_ids }) => {
+          const source = dataset.sources.find(source => source.id === source_id)!
+          const lookup = sourceRows.get(source_id)!, width = widthOf(source), data = new Float64Array(sample_ids.length * width)
+          sample_ids.forEach((id, row) => { const index = lookup.get(id); assertLab(index !== undefined, `Unknown source identity ${id}`)
             data.set(source.data.subarray(index! * width, (index! + 1) * width), row * width) })
-          return { sampleIds: [...sampleIds], matrix: { data, rows: sampleIds.length, cols: width }, featureNames: [...source.featureNames] }
+          return { sample_ids: [...sample_ids], matrix: { data, rows: sample_ids.length, cols: width }, feature_names: [...source.featureNames] }
         },
-        resolveTargets: ({ sampleIds }) => ({ sampleIds: [...sampleIds], matrix: {
-          data: Float64Array.from(sampleIds, id => { assertLab(targetRows.has(id), `Unknown target identity ${id}`); return dataset.target.values[targetRows.get(id)!] }),
-          rows: sampleIds.length, cols: 1 } }),
-        onTask: task => { noteModelTask(task); reportProgress(task.phase, 'Native DAG task executing', task.nodeId, task.foldId) },
+        resolve_targets: ({ sample_ids }) => ({ sample_ids: [...sample_ids], matrix: {
+          data: Float64Array.from(sample_ids, id => { assertLab(targetRows.has(id), `Unknown target identity ${id}`); return dataset.target.values[targetRows.get(id)!] }),
+          rows: sample_ids.length, cols: 1 } }),
+        on_task: task => { noteModelTask(task); reportProgress(task.phase, 'Native DAG task executing', task.node_id, task.fold_id) },
       })
       const manifests: Json[] = [controller.manifest(dag)]
       if (description.targetNode === 'merge:mean') manifests.push(JSON.parse(dag.derive_controller_manifest_json(JSON.stringify({

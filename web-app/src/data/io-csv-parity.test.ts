@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { loadSampleDataset, loadSampleDatasetOracle, SAMPLES } from './samples'
 import { ioRetainedOf, mapAssembledToMaterialized, type AssembledFull } from './wasm-io'
-import { loadDataIoWasm } from '@/engine/nirs4all-core'
+import { load_data_io_wasm } from '@/engine/nirs4all-core'
 
 // Parity gate for retiring the local CSV builder: the bundled samples assembled by
 // nirs4all-io (active path) must equal the former local builder's output (test oracle)
@@ -55,7 +55,7 @@ describe.each(SAMPLES.map((s) => s.id))('io vs local-builder oracle parity: %s',
     if (id === 'corn') {
       // A genuine second X source in the SAME partition still needs source
       // selection. Assemble the original corn bytes through IO, not a fake DTO.
-      const { io: nativeIo } = await loadDataIoWasm()
+      const { io: nativeIo } = await load_data_io_wasm()
       const source = retained.spec.sources!.find((s) => s.role === 'features' && s.partition === 'train')!
       const original = retained.inputs.find((f) => f.name === source.input)!
       const second = { name: 'Xtrain_second.csv', bytes: original.bytes }

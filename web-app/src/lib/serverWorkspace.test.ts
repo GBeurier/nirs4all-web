@@ -14,14 +14,14 @@ const core = vi.hoisted(() => ({
   members: new Map<string, Uint8Array>(),
   closed: false,
   sha: 'a'.repeat(64),
-  readMember: vi.fn(),
+  read_member: vi.fn(),
   close: vi.fn(),
   exportModel: vi.fn(),
   exportN4a: vi.fn(async () => new Uint8Array([78, 52, 65])),
   importN4a: vi.fn(),
 }))
 vi.mock('@/engine/nirs4all-core', () => ({
-  writeN4aContainer: vi.fn(async (manifest: Record<string, unknown>, members: { path: string; bytes: Uint8Array }[]) => {
+  write_n4a_container: vi.fn(async (manifest: Record<string, unknown>, members: { path: string; bytes: Uint8Array }[]) => {
     core.manifest = manifest
     core.members = new Map(members.map((member) => [member.path, member.bytes.slice()]))
     const inventory = await Promise.all(members.map(async (member) => ({
@@ -29,15 +29,15 @@ vi.mock('@/engine/nirs4all-core', () => ({
       sha256: Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', member.bytes as BufferSource)), (byte) => byte.toString(16).padStart(2, '0')).join(''),
     })))
     core.manifest.members = inventory
-    return { archiveBytes: new Uint8Array([1, 2, 3]), receipt: { members: inventory } }
+    return { archive_bytes: new Uint8Array([1, 2, 3]), receipt: { members: inventory } }
   }),
-  openN4aContainer: vi.fn(async () => {
+  open_n4a_container: vi.fn(async () => {
     core.closed = false
     return {
       view: () => ({ readability: { container_sha256: core.sha } }),
-      manifestBytes: () => new TextEncoder().encode(JSON.stringify(core.manifest)),
-      readMember: async (path: string) => {
-        core.readMember(path)
+      manifest_bytes: () => new TextEncoder().encode(JSON.stringify(core.manifest)),
+      read_member: async (path: string) => {
+        core.read_member(path)
         await Promise.resolve()
         if (core.closed) throw new Error('Core handle closed before async read completed')
         return core.members.get(path)?.slice()
@@ -192,7 +192,7 @@ describe('project-scoped server references', () => {
     } as unknown as ServerClient
     const onRestore = vi.fn()
     await expect(loadWebWorkspace(client, 'workspace-1').then(({ state }) => onRestore(state))).rejects.toThrow(/server artifact SHA-256/)
-    expect(core.readMember).not.toHaveBeenCalled()
+    expect(core.read_member).not.toHaveBeenCalled()
     expect(core.importN4a).not.toHaveBeenCalled()
     expect(onRestore).not.toHaveBeenCalled()
     expect(core.close).toHaveBeenCalledOnce()

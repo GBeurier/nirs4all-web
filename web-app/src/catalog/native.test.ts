@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { loadMethodsWasm } from '@/engine/nirs4all-core'
+import { load_methods_wasm } from '@/engine/nirs4all-core'
 import manifest from './n4m-manifest.json'
 import {
   NATIVE_AUGMENTATION_NODES,
@@ -84,7 +84,7 @@ describe('native catalog generated from the n4m manifest', () => {
   })
 
   it('resolves every native node to a role class of the staged @nirs4all/methods', async () => {
-    const n4m = await loadMethodsWasm()
+    const n4m = await load_methods_wasm()
     for (const node of NATIVE) {
       const method = new (n4m.methodClass(node.id))()
       expect(method.methodId).toBe(node.id)

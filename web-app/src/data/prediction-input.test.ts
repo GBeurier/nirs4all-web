@@ -17,7 +17,7 @@ const io = vi.hoisted(() => ({
   next: (() => null) as (spec: unknown, files: { name: string }[]) => unknown,
 }))
 vi.mock('@/engine/nirs4all-core', () => ({
-  loadDataIoWasm: async () => ({ formats: {}, io: {
+  load_data_io_wasm: async () => ({ formats: {}, io: {
     inferDataset: (files: { name: string }[], _records: unknown, options: { file_params?: Record<string, { has_header: boolean }> }) => {
       io.inferenceOptions.push(options)
       const hasHeader = options.file_params?.[files[0].name]?.has_header ?? io.hasHeader

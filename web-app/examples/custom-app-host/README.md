@@ -34,8 +34,8 @@ The host owns:
 
 The reusable packages own:
 
-- the capability manifest from `nirs4all` (`capabilityManifest()`: `schema`, `aggregate`,
-  `runtimeSurfaces` and `executionProfiles`)
+- the capability manifest from `nirs4all` (`await capability_manifest()`: `schema`, `aggregate`,
+  `runtime_surfaces` and `execution_profiles`)
 - public native execution, generic role and storage APIs, each with its own accepted data and recipe contract
 - dataset/runtime/score view-models from `nirs4all-ui`
 - presentational React components from `nirs4all-ui/components`
@@ -51,10 +51,8 @@ availability, not qualification, and does not mean a model fitted on one runtime
 this standalone metadata template has no owner-backed adapter for that holdout
 request. It is not wired to a visible button. Core retired the former
 `runPortablePipeline` / `predictPortablePipeline` runner and its result types.
-The public `runBrowserPipeline` API accepts native steps/candidates and a
-CV/OOF protocol; it is not a drop-in executor for this KS declaration.
-`N4mRolePipeline.fit` runs a native recipe on supplied training rows and does
-not schedule the requested holdout. The example does not replace the request
+The example reads the manifest without calling Core’s `run` function.
+The example does not replace the request
 with training on all rows or import Web app internals. This operation-specific
 refusal does not change the Core capability declarations displayed above.
 

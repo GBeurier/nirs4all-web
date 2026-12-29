@@ -1,5 +1,5 @@
 import { nodeByType } from '@/catalog/nodes'
-import { loadDagMlWasm, loadMethodsWasm } from './nirs4all-core'
+import { load_dag_ml_wasm, load_methods_wasm } from './nirs4all-core'
 import { buildNativeFolds, expandFoldRows } from './grouped-cv'
 import { physicalIdentity } from './relations'
 import { trainRowsOf } from './partition'
@@ -21,7 +21,7 @@ export interface OwnerPreviewMessage {
 export async function runOwnerPreview(msg: OwnerPreviewMessage, signal: AbortSignal): Promise<PlaygroundResult> {
   const { ds, request } = msg
   if (msg.id !== request.id || msg.datasetKey !== request.datasetId) throw new Error('Preview dataset/request mismatch.')
-  const methods = await loadMethodsWasm()
+  const methods = await load_methods_wasm()
   signal.throwIfAborted()
   // Missing spectral values (NaN under the owner mask) never reach Methods: the preview runs on the
   // rows with complete spectra and says which rows it left out. The dataset itself is unchanged.
@@ -111,7 +111,7 @@ export async function runOwnerPreview(msg: OwnerPreviewMessage, signal: AbortSig
   if (request.needs.outliers) warnings.push('Outlier monitoring is unavailable in Web: a reference/monitored protocol has not been configured.')
   if (request.needs.folds && msg.options?.folds) {
     try {
-      const dagml = await loadDagMlWasm()
+      const dagml = await load_dag_ml_wasm()
       signal.throwIfAborted()
       const identity = physicalIdentity(ds)
       const native = buildNativeFolds(dagml, ds, msg.options.folds, trainRowsOf(ds))

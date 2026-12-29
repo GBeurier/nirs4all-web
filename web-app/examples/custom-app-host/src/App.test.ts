@@ -3,11 +3,11 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
 import { buildCustomHostState, createDemoDataset, createDemoPipeline, CustomAppHostDemo, runDemoPipeline } from './App'
 
-it('presents the Core execution profiles and the UI artifact guarantees in an independent host', () => {
-  const state = buildCustomHostState()
+it('presents the Core execution profiles and the UI artifact guarantees in an independent host', async () => {
+  const state = await buildCustomHostState()
   expect(state.executionProfileCount).toBeGreaterThan(0)
   expect(state.executionProfileIds).toContain('native-workflow')
-  expect(state.javascriptWasmPredict).toContain('native-workflow: BrowserNativePipeline.predict, predictBrowserPipeline')
+  expect(state.javascriptWasmPredict).toContain('native-workflow: predict')
   expect(state.profileContentTypeSchemas).toContain('nirs4all.native-pipeline.v1')
   expect(state.conformalStatus).toBe('active')
   expect(state.robustnessGuaranteeStatus).toBe('invalidated')
@@ -32,8 +32,8 @@ it('refuses the unchanged holdout demo when this standalone host has no executio
   )
 })
 
-it('renders the unavailable execution status alongside the metadata demonstration', () => {
-  const html = renderToStaticMarkup(createElement(CustomAppHostDemo))
+it('renders the unavailable execution status alongside the metadata demonstration', async () => {
+  const html = renderToStaticMarkup(createElement(CustomAppHostDemo, { state: await buildCustomHostState() }))
 
   expect(html).toContain(
     '<p>Pipeline execution is unavailable in this standalone template pending a DAG holdout adapter. '

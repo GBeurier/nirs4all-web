@@ -8,7 +8,7 @@ import { nativePlanForVariant } from './native-plan'
 // degrades exist only in the explicit transitional profile; strict-wasm fails closed.
 import { loadLibn4mBackend } from './backends'
 import { isMlJsModelType, loadMlJsBackend } from './mljs-backend'
-import { createDagMlModelManifest, createDagMlNodeResult } from './nirs4all-core'
+import { create_dag_ml_model_manifest, create_dag_ml_node_result } from './nirs4all-core'
 import { activeOrGenerator, compileWithDagMl, dagMlAvailable, dagMlRtSmokeForcedFailure, expandGeneratorVariants, hasUnsupportedGenerator, loadDagMl, toCompatDsl, type DagMlMod } from './dagml'
 import { materializeViaProvider } from './dagml-data'
 import {
@@ -39,10 +39,10 @@ import { buildWebRuntimeProfile, type WebRuntimePolicy, type WebRuntimeProfile, 
 const MODEL_CONTROLLER = 'controller:model'
 
 function modelManifest(dagml: Awaited<ReturnType<typeof loadDagMl>>) {
-  return [createDagMlModelManifest({
-    dagMl: dagml,
-    controllerId: MODEL_CONTROLLER,
-    controllerVersion: '0.1.0',
+  return [create_dag_ml_model_manifest({
+    dag_ml: dagml,
+    controller_id: MODEL_CONTROLLER,
+    controller_version: '0.1.0',
   })]
 }
 
@@ -504,10 +504,10 @@ export class DagMlEngine implements Omit<Engine, 'explain' | 'explainBatch' | 'i
         throw error
       }
       const valSampleIds = valIdx.map(dagId)
-      const result = createDagMlNodeResult(t, {
-        sampleIds: valSampleIds,
+      const result = create_dag_ml_node_result(t, {
+        sample_ids: valSampleIds,
         values: matToRows(pred),
-        targetNames: task === 'regression' ? [ds.targetName] : classNames,
+        target_names: task === 'regression' ? [ds.targetName] : classNames,
       })
       return JSON.stringify(result)
     }
@@ -856,7 +856,7 @@ export class DagMlEngine implements Omit<Engine, 'explain' | 'explainBatch' | 'i
         }
         const valHandles = handlesOf(identity, valRows)
         return JSON.stringify({
-          ...createDagMlNodeResult(task, null),
+          ...create_dag_ml_node_result(task, null),
           predictions: [],
           observation_predictions: [{
             prediction_id: `pred:${task.node_plan.node_id}:${variant.variant_id}:${task.fold_id}:obs`, producer_node: task.node_plan.node_id, producer_port: 'oof',

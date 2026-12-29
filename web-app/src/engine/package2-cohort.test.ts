@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { parseN4aFile } from '@/lib/n4a'
 import { isArchiveV2Model, predictArchiveV2 } from './archive-v2'
 import { MainEngine } from './main-engine'
-import { loadMethodsWasm } from './nirs4all-core'
+import { load_methods_wasm } from './nirs4all-core'
 import type { FittedPipeline } from './types'
 
 // The accepted genuine Core V1 Package2 scenario (SNV + Savitzky-Golay + PLS, width 7) opened
@@ -64,7 +64,7 @@ describe('genuine Core V1 Package2 cohort (Web host route)', () => {
     const descriptor = model.state.nativePredictorDescriptor
     expect(descriptor).toMatchObject({ descriptor_type: 'dagml.native_predictor_descriptor.v1', format: 'N4MM', dimensions: { n_features: WIDTH, n_targets: 1 } })
     expect(descriptor.capabilities & 1).toBe(1)
-    const methods = await loadMethodsWasm()
+    const methods = await load_methods_wasm()
     await methods.loadModule()
     const module = methods.getModule() as { ccall(symbol: string, ...args: unknown[]): unknown }
     const original = module.ccall.bind(module)

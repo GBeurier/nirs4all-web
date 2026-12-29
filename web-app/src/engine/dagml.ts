@@ -4,7 +4,7 @@
 // and its SequentialScheduler runs FIT_CV in-browser (see dagml-engine.ts), invoking
 // a JS controller that runs the numerics via libn4m. This module is the lighter
 // compile/validate entry (used for the badge + as a fallback probe).
-import { loadDagMlWasm } from './nirs4all-core'
+import { load_dag_ml_wasm } from './nirs4all-core'
 import type { ContainerNode, ParamSweep, PipelineDSL, PipelineStep, StepVariant } from './types'
 
 export interface DagMlLineage {
@@ -37,7 +37,7 @@ let modPromise: Promise<DagMlMod> | null = null
 /** Lazily load + init the dag-ml-wasm module (shared by the badge + the executor). */
 export async function loadDagMl(): Promise<DagMlMod> {
   if (!modPromise) {
-    modPromise = loadDagMlWasm()
+    modPromise = load_dag_ml_wasm()
   }
   return modPromise
 }

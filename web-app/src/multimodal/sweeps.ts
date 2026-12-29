@@ -185,7 +185,7 @@ export async function expandSweeps(chain: PipelineChainDocument, laneLabel?: (id
   }
   const { generate } = await import('nirs4all')
   const choices = Object.fromEntries(plan.labels.map((_, index) => [`s${index}`, Array.from({ length: plan.sizes[index] }, (_, value) => value)]))
-  const generated = await generate(choices, { strategy: 'cartesian', maxVariants: MAX_VARIANTS }) as Array<{ choices: Record<string, { value: number }> }>
+  const generated = await generate(choices, { strategy: 'cartesian', max_variants: MAX_VARIANTS }) as Array<{ choices: Record<string, { value: number }> }>
   return generated.map(item => {
     const indices = plan.labels.map((_, index) => item.choices[`s${index}`].value)
     const variant = plan.variant(indices)

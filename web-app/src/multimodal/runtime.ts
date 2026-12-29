@@ -1,10 +1,10 @@
-import { loadDagMlWasm, loadDatasetsWasm, loadMethodsWasm, upstreams } from '../engine/nirs4all-core'
+import { load_dag_ml_wasm, load_datasets_wasm, load_methods_wasm, upstreams } from '../engine/nirs4all-core'
 import { N4mWasmSourceController } from 'nirs4all/methods/n4m-source-controller'
 
 export { N4mWasmSourceController }
-export type LabDag = Awaited<ReturnType<typeof loadDagMlWasm>>
+export type LabDag = Awaited<ReturnType<typeof load_dag_ml_wasm>>
 export async function loadLabRuntime() {
-  const [dag, methods, datasets] = await Promise.all([loadDagMlWasm(), loadMethodsWasm(), loadDatasetsWasm()])
+  const [dag, methods, datasets] = await Promise.all([load_dag_ml_wasm(), load_methods_wasm(), load_datasets_wasm()])
   const hash = (bytes: Uint8Array) => datasets.sha256(bytes)
   const fingerprint = (value: unknown) => hash(new TextEncoder().encode(stableJson(value)))
   return { dag, methods, hash, fingerprint, ownerVersions: {

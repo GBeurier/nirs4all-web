@@ -2,7 +2,7 @@ import type { ServerClient, WorkspaceRecord, WorkspaceSnapshot } from '@nirs4all
 import { packState, unpackState } from '@nirs4all/server-client/state'
 import { ioRetainedOf, rehydrateIoRetained, type IoRetained } from '@/data/wasm-io'
 import { IO_RECORD, type Engine, type MaterializedDataset, type PipelineDSL, type RunResult } from '@/engine/types'
-import { openN4aContainer, writeN4aContainer } from '@/engine/nirs4all-core'
+import { open_n4a_container, write_n4a_container } from '@/engine/nirs4all-core'
 import { exportN4aContainer, parseN4aFile, type LoadedModel } from './n4a'
 import type { Theme } from './persist'
 
@@ -155,21 +155,21 @@ export async function createWebWorkspaceArchive(input: WebWorkspaceInput, consen
     links: [],
     entrypoints: [{ id: 'workspace-open', owner: WEB_WORKSPACE.owner, operation: 'host.workspace.open', root_artifact: WEB_WORKSPACE.path, input_artifacts: [], required_features: [WEB_WORKSPACE.feature], requirements: null }],
   }
-  const result = await writeN4aContainer(manifest, bytes)
+  const result = await write_n4a_container(manifest, bytes)
   if (result.receipt.members.find((member) => member.path === WEB_WORKSPACE.path)?.sha256 !== fingerprint) throw new Error('Core workspace fingerprint verification failed.')
-  return new Blob([result.archiveBytes as BlobPart], { type: 'application/octet-stream' })
+  return new Blob([result.archive_bytes as BlobPart], { type: 'application/octet-stream' })
 }
 
 /** Core verifies every read; keep its handle alive until the asynchronous codec has finished. */
 export async function readWebWorkspaceArchive(blob: Blob, expectedSha256: string): Promise<RestoredWebWorkspace> {
-  const container = await openN4aContainer(blob)
+  const container = await open_n4a_container(blob)
   try {
     // Internal validity is insufficient: bind this exact container to the server reference.
     // Core exposes the digest for Blob/external sources without another scan or byte copy.
     if (!/^[a-f0-9]{64}$/.test(expectedSha256) || container.view().readability.container_sha256 !== expectedSha256) {
       throw new Error('The downloaded workspace does not match its server artifact SHA-256. Local work was kept.')
     }
-    const manifest = JSON.parse(new TextDecoder().decode(container.manifestBytes())) as Record<string, unknown>
+    const manifest = JSON.parse(new TextDecoder().decode(container.manifest_bytes())) as Record<string, unknown>
     if (!Array.isArray(manifest.required_features) || manifest.required_features.length !== 1 || manifest.required_features[0] !== WEB_WORKSPACE.feature
       || !Array.isArray(manifest.artifacts) || manifest.artifacts.length !== 1 || !Array.isArray(manifest.entrypoints) || manifest.entrypoints.length !== 1 || !Array.isArray(manifest.links) || manifest.links.length) refuse()
     const artifact = manifest.artifacts[0] as Record<string, unknown>
@@ -183,11 +183,11 @@ export async function readWebWorkspaceArchive(blob: Blob, expectedSha256: string
       || !Array.isArray(entry.input_artifacts) || entry.input_artifacts.length || !Array.isArray(entry.required_features) || entry.required_features.length !== 1 || entry.required_features[0] !== WEB_WORKSPACE.feature || entry.requirements !== null) refuse()
     const paths = new Set(artifact.storage.member_paths)
     if (!paths.has(WEB_WORKSPACE.path) || paths.size !== artifact.storage.member_paths.length) refuse()
-    const document = await container.readMember(WEB_WORKSPACE.path)
+    const document = await container.read_member(WEB_WORKSPACE.path)
     if (!document) refuse()
     const state = await unpackState(document, async (path) => {
       if (!paths.has(path)) refuse()
-      const member = await container.readMember(path)
+      const member = await container.read_member(path)
       if (!member) refuse()
       return member
     })

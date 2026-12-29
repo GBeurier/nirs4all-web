@@ -22,7 +22,7 @@ const io = vi.hoisted(() => ({
   record: null as unknown,
 }))
 vi.mock('@/engine/nirs4all-core', () => ({
-  loadDataIoWasm: async () => ({ formats: {}, io: {
+  load_data_io_wasm: async () => ({ formats: {}, io: {
     assembleDataset: (_files: unknown, _records: unknown, spec: string) => {
       io.specs.push(spec)
       return io.record

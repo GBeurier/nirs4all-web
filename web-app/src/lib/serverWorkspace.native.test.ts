@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { openN4aContainer } from '@/engine/nirs4all-core'
+import { open_n4a_container } from '@/engine/nirs4all-core'
 import { createWebWorkspaceArchive, readWebWorkspaceArchive, type WebWorkspaceInput } from './serverWorkspace'
 
 it('rejects another internally valid same-size Core workspace before applying restored state', async () => {
@@ -12,8 +12,8 @@ it('rejects another internally valid same-size Core workspace before applying re
   const expected = await createWebWorkspaceArchive(input('Workspace A'), consent, engine)
   const substitute = await createWebWorkspaceArchive(input('Workspace B'), consent, engine)
   expect(substitute.size).toBe(expected.size)
-  const first = await openN4aContainer(expected)
-  const second = await openN4aContainer(substitute)
+  const first = await open_n4a_container(expected)
+  const second = await open_n4a_container(substitute)
   let expectedSha = ''
   try {
     expect(first.kind).toBe('external')

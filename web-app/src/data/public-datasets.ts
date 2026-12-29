@@ -1,7 +1,7 @@
 // Public origin acquisition belongs to nirs4all-datasets; Web transports only the
 // declared resource kit and delegates its preparation and assembly to Data + IO.
 // No dataset recipe, parser, inference or numerical fallback lives in this host.
-import { loadDatasetsWasm, loadDataIoWasm } from '@/engine/nirs4all-core'
+import { load_datasets_wasm, load_data_io_wasm } from '@/engine/nirs4all-core'
 import type { MaterializedDataset } from '@/engine/types'
 import { mapAssembledToMaterialized, type AssembledFull, type IoProjectionChoice } from './wasm-io'
 
@@ -80,7 +80,7 @@ const SHA256_HEX = /^[0-9a-f]{64}$/i
 const schemaError = (message: string) => new PublicDatasetError(`The public dataset owner returned malformed metadata: ${message}`, 'schema')
 
 async function originOwner(): Promise<PublicOriginOwner> {
-  const owner = await loadDatasetsWasm() as unknown as Partial<PublicOriginOwner>
+  const owner = await load_datasets_wasm() as unknown as Partial<PublicOriginOwner>
   if (typeof owner.browserCatalog !== 'function' || typeof owner.resolveBrowserPlan !== 'function' || typeof owner.prepareBrowserDataset !== 'function') {
     throw new PublicDatasetError('This build cannot import datasets from their original sources. Update the application or choose a local file.', 'owner')
   }
@@ -260,7 +260,7 @@ export interface PublicDatasetRetained {
   record: AssembledFull
 }
 export type PublicAssembler = (files: PublicInputFile[], recordSets: unknown[], specJson: string) => AssembledFull | Promise<AssembledFull>
-const assembleOwner: PublicAssembler = async (files, records, spec) => (await loadDataIoWasm()).io.assembleDataset(files, records, spec) as unknown as AssembledFull
+const assembleOwner: PublicAssembler = async (files, records, spec) => (await load_data_io_wasm()).io.assembleDataset(files, records, spec) as unknown as AssembledFull
 
 /** Resolve the owner's source plan, fetch its kit, then prepare and assemble it with owners. */
 export async function downloadPublicDataset(catalog: PublicCatalog, dataset: PublicDatasetEntry, sourceId: string | undefined, options: PublicFetchOptions & { onProgress?: (p: PublicImportProgress) => void; assemble?: PublicAssembler } = {}): Promise<PublicDatasetRetained> {

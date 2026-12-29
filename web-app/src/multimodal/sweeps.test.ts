@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { use_wasm } from 'nirs4all'
 import { fromCanonicalPipeline, toCanonicalPipeline } from 'nirs4all-ui/pipelineEditor'
 import { MAX_VARIANTS, SweepError, expandSweeps, sweepPlan } from './sweeps'
+
+// Use the browser runtime for Core generation in Node.
+use_wasm()
 
 const pipeline = (pls: unknown, extra: unknown[] = []) => fromCanonicalPipeline({
   name: 'Sweep test',

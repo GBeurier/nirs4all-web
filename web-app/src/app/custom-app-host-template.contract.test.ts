@@ -27,8 +27,8 @@ describe('standalone custom app host template', () => {
     expect(readme).toContain('tuning.summary')
     expect(readme).toContain('tuning.ordered_search_space')
     expect(readme).toContain('keyword.registry')
-    expect(readme).toContain('capabilityManifest()')
-    expect(readme).toContain('executionProfiles')
+    expect(readme).toContain('capability_manifest()')
+    expect(readme).toContain('execution_profiles')
     expect(readme).toContain('availability, not qualification')
     expect(readme).toContain('metadata artifacts')
     expect(readme).toContain('not a Core capability or a required-entry contract')
@@ -47,10 +47,10 @@ describe('standalone custom app host template', () => {
     expect(published.indexOf(guard)).toBeLessThan(published.indexOf('const workdir = await mkdtemp'))
   })
 
-  it('reports the Core execution profiles, their content types and JavaScript/WASM predict declarations', () => {
-    const state = buildCustomHostState()
+  it('reports the Core execution profiles, their content types and JavaScript/WASM predict declarations', async () => {
+    const state = await buildCustomHostState()
 
-    // Expected values are the owner declarations in vendor/nirs4all/src/capability-profiles.js
+    // Expected values are Core's execution profile declarations
     // (generated from nirs4all-core compat/capabilities.toml), written out independently of the host.
     expect(state.executionProfileCount).toBe(6)
     expect(state.executionProfileIds).toBe(
@@ -58,22 +58,22 @@ describe('standalone custom app host template', () => {
     )
     expect(state.profileContentTypeCount).toBe(7)
     expect(state.profileContentTypeSchemas).toBe(
-      'nirs4all.native-pipeline.v1, nirs4all.calibrated.v1, dagml.portable_predictor_package, '
+      'nirs4all.native-pipeline.v1, nirs4all.conformal.v1, dagml.portable_predictor_package, '
         + 'dagml.portable_refit_package, nirs4all.n4a.container.v1, nirs4all.dataset.v1, nirs4all.onnx-linear.v1',
     )
     expect(state.javascriptWasmPredict).toBe(
-      'native-workflow: BrowserNativePipeline.predict, predictBrowserPipeline; '
-        + 'native-conformal: predictCalibrated; '
-        + 'native-methods-package: replayMethodsArchiveV2; '
-        + 'native-n4a-canonical: predictN4aNative; '
+      'native-workflow: predict; '
+        + 'native-conformal: predict_calibrated; '
+        + 'native-methods-package: replay_methods_archive_v2; '
+        + 'native-n4a-canonical: predict_n4a_native; '
         + 'n4a-container: unsupported (stored host or foreign models are opaque bytes and are never executed '
         + 'or deserialized by Core; closed native-produced models are predicted by native-n4a-canonical); '
-        + 'onnx-linear-regression: predictOnnxLinear',
+        + 'onnx-linear-regression: predict_onnx_linear',
     )
   })
 
-  it('exposes reusable core and UI surfaces without app internals', () => {
-    const state = buildCustomHostState()
+  it('exposes reusable core and UI surfaces without app internals', async () => {
+    const state = await buildCustomHostState()
     const source = readFileSync(join(exampleRoot, 'src', 'App.tsx'), 'utf8')
 
     expect(state.conformalCoverageLabel).toBe('80%, 90%')

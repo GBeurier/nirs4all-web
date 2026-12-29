@@ -8,7 +8,7 @@ import { buildN4aBundle, parseN4a, serializeTyped } from '@/lib/n4a'
 import { initSync as initDagMl } from './wasm/dagml/dag_ml_wasm.js'
 import { initSync as initData } from './wasm/dagml-data/dag_ml_data_wasm.js'
 import { initSync as initDatasets } from './wasm/datasets/nirs4all_datasets_wasm.js'
-import { loadMethodsWasm } from './nirs4all-core'
+import { load_methods_wasm } from './nirs4all-core'
 import { MainEngine } from './main-engine'
 import * as nativeRoles from './methods/n4m'
 import { libn4mPreprocessor } from './methods/preproc'
@@ -31,7 +31,7 @@ beforeAll(async () => {
   initDagMl({ module: readFileSync(new URL('./wasm/dagml/dag_ml_wasm_bg.wasm', import.meta.url)) })
   initData({ module: readFileSync(new URL('./wasm/dagml-data/dag_ml_data_wasm_bg.wasm', import.meta.url)) })
   initDatasets({ module: readFileSync(new URL('./wasm/datasets/nirs4all_datasets_wasm_bg.wasm', import.meta.url)) })
-  await loadMethodsWasm()
+  await load_methods_wasm()
 })
 
 describe('RowL2Normalize through the generic Web role path', () => {

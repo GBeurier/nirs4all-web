@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
 import { plsFit, plsPredict, type PlsModel } from '@/engine/algo/pls'
-import { inspectMethodsArchiveV2Predictors, openN4aContainer, writeN4aContainer } from '@/engine/nirs4all-core'
+import { inspect_methods_archive_v2_predictors, open_n4a_container, write_n4a_container } from '@/engine/nirs4all-core'
 import type { FittedPipeline, RunResult, ScoreNode } from '@/engine/types'
 import { buildN4aBundle, deserializeTyped, exportN4aContainer, N4A_VERSION, parseN4a, parseN4aFile, serializeTyped, webHostManifest } from './n4a'
 
@@ -123,9 +123,9 @@ describe('.n4a host payload', () => {
 describe('Core V1 host container', () => {
   it('declares the Web host owner, feature, entrypoint and the raw SHA-256 of the bundle member', async () => {
     const run = tinyRun()
-    const container = await openN4aContainer(await exportN4aContainer(run, run.model))
+    const container = await open_n4a_container(await exportN4aContainer(run, run.model))
     try {
-      const manifest = JSON.parse(new TextDecoder().decode(container.manifestBytes()))
+      const manifest = JSON.parse(new TextDecoder().decode(container.manifest_bytes()))
       expect(manifest).toMatchObject({
         schema: 'nirs4all.n4a.container.v1',
         schema_version: 1,
@@ -175,7 +175,7 @@ describe('Core V1 host container', () => {
 
   it('stays readable but not executable by the Methods-only route, keeping Core\'s refusal', async () => {
     const run = tinyRun()
-    await expect(inspectMethodsArchiveV2Predictors(await exportN4aContainer(run, run.model))).rejects.toThrow()
+    await expect(inspect_methods_archive_v2_predictors(await exportN4aContainer(run, run.model))).rejects.toThrow()
   })
 
   it('refuses a bare JSON file instead of reading it as a model', async () => {
@@ -195,19 +195,25 @@ describe('Core V1 host container', () => {
   it('refuses a host fingerprint that is not the verified inventory SHA-256 of the bundle', async () => {
     const run = tinyRun()
     const payload = new TextEncoder().encode(serializeTyped(buildN4aBundle(run)))
-    const forged = await writeN4aContainer(webHostManifest('0'.repeat(64)), [{ path: 'host/bundle.json', bytes: payload }])
-    await expect(parseN4aFile(fileOf(forged.archiveBytes))).rejects.toThrow(/fingerprint is not the verified inventory SHA-256/)
+    const forged = await write_n4a_container(webHostManifest('0'.repeat(64)), [{ path: 'host/bundle.json', bytes: payload }])
+    await expect(parseN4aFile(fileOf(forged.archive_bytes))).rejects.toThrow(/fingerprint is not the verified inventory SHA-256/)
   })
 
   it('refuses a container of another owner by its declared features, never by suffix', async () => {
     const manifest = webHostManifest('0'.repeat(64)) as { required_features: string[]; artifacts: { owner: string; identity: { owner: string } }[]; entrypoints: { owner: string; required_features: string[] }[] }
-    manifest.required_features = ['nirs4all-python-host@1']
-    manifest.artifacts[0].owner = 'nirs4all.python-host'
-    manifest.artifacts[0].identity.owner = 'nirs4all.python-host'
-    manifest.entrypoints[0].owner = 'nirs4all.python-host'
-    manifest.entrypoints[0].required_features = ['nirs4all-python-host@1']
-    const foreign = await writeN4aContainer(manifest, [{ path: 'host/bundle.json', bytes: new TextEncoder().encode('{}') }])
-    await expect(parseN4aFile(fileOf(foreign.archiveBytes, 'looks-like-web.n4a'))).rejects.toThrow(/nirs4all for Python.*cannot run it.*requires nirs4all-python-host@1/)
+    manifest.required_features = ['foreign-host@1']
+    manifest.artifacts[0].owner = 'foreign-host'
+    manifest.artifacts[0].identity.owner = 'foreign-host'
+    manifest.entrypoints[0].owner = 'foreign-host'
+    manifest.entrypoints[0].required_features = ['foreign-host@1']
+    const foreign = await write_n4a_container(manifest, [{ path: 'host/bundle.json', bytes: new TextEncoder().encode('{}') }])
+    await expect(parseN4aFile(fileOf(foreign.archive_bytes, 'looks-like-web.n4a'))).rejects.toThrow(/cannot run it.*requires foreign-host@1/)
+  })
+
+  it('refuses the old Python host feature at the Core container boundary', async () => {
+    const manifest = { ...webHostManifest('0'.repeat(64)), required_features: ['nirs4all-python-host@1'] }
+    await expect(write_n4a_container(manifest, [{ path: 'host/bundle.json', bytes: new TextEncoder().encode('{}') }]))
+      .rejects.toThrow(/nirs4all 1\.10 or an earlier version wrote it/)
   })
 
   // The native-methods-package route (open + replay of the genuine Core V1 Package2) is exercised

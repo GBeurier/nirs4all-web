@@ -49,7 +49,7 @@ for (const caseId of ['spectroscopy', 'genetics', 'images'] as const) {
           const head = operator.steps[0]
           expect(head.params.seed).toBe(config.validation.seed)
           if (preset.id.startsWith('cnn-burn')) {
-            const sources = operator.sourceOps.map(op => data.sources.find(source => source.id === op.source_id)!)
+            const sources = operator.source_ops.map(op => data.sources.find(source => source.id === op.source_id)!)
             expect(head.params.branch_kinds).toEqual(sources.map(source => source.modality === 'image' ? 2 : 1))
             expect((head.params.branch_shapes as number[]).length).toBe(sources.length * 3)
           }
@@ -58,14 +58,14 @@ for (const caseId of ['spectroscopy', 'genetics', 'images'] as const) {
         if (preset.id === 'late-aom') {
           // AOM-PLS per spectrum (native Methods calibration), PLS for other sources, Ridge meta-model.
           for (const operator of Object.values(actual.operators)) {
-            const source = data.sources.find(item => item.id === operator.sourceOps[0]?.source_id)
+            const source = data.sources.find(item => item.id === operator.source_ops[0]?.source_id)
             if (source) expect(operator.steps[0].methodId).toBe(source.modality === 'spectroscopy' ? 'aom_pop.calibration' : 'models.pls.pls_regression')
           }
           expect(actual.steps.at(-1)).toMatchObject({ kind: 'merge_model' })
           return
         }
         if (preset.id === 'mid-pca') {
-          expect(Object.values(actual.operators)[0].sourceOps.every(source => source.steps.at(-1)!.methodId === 'preprocessing.feature_selection.flexible_pca')).toBe(true)
+          expect(Object.values(actual.operators)[0].source_ops.every(source => source.steps.at(-1)!.methodId === 'preprocessing.feature_selection.flexible_pca')).toBe(true)
           return
         }
         const single = preset.id.startsWith('single:') ? preset.id.slice('single:'.length) : null

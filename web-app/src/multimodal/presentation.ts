@@ -31,7 +31,7 @@ export function toWorkbenchResult(result: LabRunResult): MultimodalRunResult {
       const config = (candidate.recipe as { config: LabConfig }).config
       const scope = (value: typeof candidate.oof) => ({ n: value.n, rmse: value.rmse, mae: value.mae,
         r2: value.r2, rows: value.rows, folds: value.perFold })
-      const outerFit = candidate.diagnostics.find(diagnostic => diagnostic.phase === 'REFIT' && diagnostic.nodeId === 'model:result')
+      const outerFit = candidate.diagnostics.find(diagnostic => diagnostic.phase === 'REFIT' && diagnostic.node_id === 'model:result')
       const sourceIds = config.pipeline ? pipelineSourceIds(config.pipeline) : config.strategy === 'single' ? [config.singleSourceId] : config.sourceIds
       const neuralBranches = config.pipeline?.branches.filter(branch => branch.head.methodId === NEURAL)
       const modelName = (methodId: string) => findModelOption(methodId)?.label ?? methodId

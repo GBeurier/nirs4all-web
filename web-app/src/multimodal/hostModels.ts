@@ -10,7 +10,7 @@
  * exception for the training laboratory.
  */
 import { summarizeAomFit, type AomSelection } from '../engine/aomSelection'
-import { createMlJsEstimator, loadMlJs } from 'nirs4all/classic-ml'
+import { create_ml_js_estimator, load_ml_js } from 'nirs4all/classic-ml'
 
 import { BURN_CNN, BURN_CNN_CLASSIFIER, HOST_CLASSIFIERS, HOST_MODELS, RANDOM_FOREST, RANDOM_FOREST_CLASSIFIER, TFJS_CNN } from './hostModelIds'
 import initBurn, { CnnRegressor } from '../engine/wasm/lab-burn/lab_burn_cnn.js'
@@ -29,7 +29,7 @@ export async function loadHostModels(methodIds: Iterable<string>): Promise<Recor
   const ids = new Set(methodIds)
   const versions: Record<string, string> = {}
   if (ids.has(RANDOM_FOREST) || ids.has(RANDOM_FOREST_CLASSIFIER)) {
-    mlModule ??= await loadMlJs()
+    mlModule ??= await load_ml_js()
     versions.mljs = 'ml 8.0.0'
   }
   if (ids.has(BURN_CNN) || ids.has(BURN_CNN_CLASSIFIER)) {
@@ -115,7 +115,7 @@ function randomForest(params: Record<string, unknown>, classifier: boolean, save
     seed: seed32(params.seed),
     treeOptions: { maxDepth: Number(params.max_depth ?? 12), minNumSamples: Number(params.min_samples_leaf ?? 3) },
   }
-  const estimator = createMlJsEstimator({ ml: mlModule, estimatorName: classifier ? 'RandomForestClassifier' : 'RandomForestRegressor', params: options })
+  const estimator = create_ml_js_estimator({ ml: mlModule, estimator_name: classifier ? 'RandomForestClassifier' : 'RandomForestRegressor', params: options })
   if (saved !== undefined) estimator.load(saved)
   // Class ids 0..k-1 of the declared vocabulary; probabilities are tree-vote shares (Core adapter).
   const ids = classifier ? Array.from({ length: nClasses(params) }, (_, id) => id) : []
@@ -123,7 +123,7 @@ function randomForest(params: Record<string, unknown>, classifier: boolean, save
     fit(X, y) { estimator.fit(rowsOf(X), column(y)) },
     predict(X) { return asMatrix((estimator.predict(rowsOf(X)) as number[]).map(Number)) },
     ...(classifier ? { predictProba(X: Matrix): Matrix {
-      const rows = (estimator as unknown as { predictProba(X: number[][], classes: number[]): number[][] }).predictProba(rowsOf(X), ids)
+      const rows = (estimator as unknown as { predict_proba(X: number[][], classes: number[]): number[][] }).predict_proba(rowsOf(X), ids)
       return { data: Float64Array.from(rows.flat()), rows: rows.length, cols: ids.length }
     } } : {}),
     state() { return estimator.toJSON() },
@@ -352,8 +352,8 @@ let selections: ModelSelection[] = []
 /** Selections recorded since the last call (the last one per source is the refit's). */
 export function takeModelSelections(): ModelSelection[] { const taken = selections; selections = []; return taken }
 let currentTask: { phase: string; foldId: string | null } | undefined
-/** The native DAG task about to fit (the source controller's onTask), recorded with each selection. */
-export function noteModelTask(task: { phase: string; foldId: string | null }) { currentTask = { phase: task.phase, foldId: task.foldId } }
+/** The native DAG task about to fit (the source controller's on_task), recorded with each selection. */
+export function noteModelTask(task: { phase: string; fold_id: string | null }) { currentTask = { phase: task.phase, foldId: task.fold_id } }
 const SELECTING_HEADS = new Set(['aom_pop.calibration'])
 const SELECTION_KEYS = ['selected_branch', 'selected_chain_index', 'selected_n_components', 'selected_alpha']
 

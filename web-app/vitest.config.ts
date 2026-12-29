@@ -20,7 +20,7 @@ const expectedDagSha: string = pinnedDag.files['dag_ml_wasm_bg.wasm'].sha256
 if (digest(dagAsset) !== expectedDagSha || digest(stagedDagAsset) !== expectedDagSha) {
   throw new Error(`Vitest DAG npm asset and staged browser asset must both match the pinned DAG ${pinnedDag.version} bytes (${expectedDagSha}).`)
 }
-const coreIndex = path.resolve(__dirname, './vendor/nirs4all/src/index.js')
+const coreUpstreams = path.resolve(__dirname, './vendor/nirs4all/src/upstreams.js')
 const nodeAssetCall = "import.meta.resolve('dag-ml-wasm/dag_ml_wasm_bg.wasm')"
 
 // Standalone vitest config (no app/tailwind plugins) so engine unit tests run fast in node.
@@ -29,7 +29,7 @@ export default defineConfig({
     name: 'core-node-wasm-asset',
     enforce: 'pre',
     transform(code, id) {
-      if (id.split('?')[0] !== coreIndex) return null
+      if (id.split('?')[0] !== coreUpstreams) return null
       if (code.split(nodeAssetCall).length !== 2) {
         throw new Error('Expected the staged Core Node DAG asset resolver exactly once.')
       }

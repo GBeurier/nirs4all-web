@@ -10,8 +10,8 @@ describe('catalog model defaults against staged WASM', () => {
     const backend = await loadLibn4mBackend()
     const train = ds.partitions.flatMap((part, i) => part === 'train' ? [i] : [])
     const test = ds.partitions.flatMap((part, i) => part === 'test' ? [i] : [])
-    for (const type of ['PLSCanonical', 'PLSSVD', 'n4m:models.regularized.ridge_pls']) {
-      // Older saved Canonical/SVD pipelines requested ten components for one
+    for (const type of ['PLSCanonical', 'n4m:models.regularized.ridge_pls']) {
+      // Older saved Canonical pipelines requested ten components for one
       // target. They must still fit through the target-aware component bound.
       const params = type === 'n4m:models.regularized.ridge_pls' ? defaultParams(type) : { n_components: 10 }
       const result = trainAndPredict(ds, {

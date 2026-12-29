@@ -1,7 +1,7 @@
 // Native REFIT/PREDICT control plane; the existing browser backend owns numerics.
 // A composite host controller deliberately represents the complete browser pipeline.
 // This is a host-sidecar package, not a claim of portable native estimator state.
-import { createDagMlModelManifest, createDagMlNodeResult, loadDatasetsWasm } from './nirs4all-core'
+import { create_dag_ml_model_manifest, create_dag_ml_node_result, load_datasets_wasm } from './nirs4all-core'
 import { loadDagMl, type DagMlMod } from './dagml'
 import { materializeViaProvider, providerCohort } from './dagml-data'
 import { datasetRelations } from './relations'
@@ -66,8 +66,8 @@ interface NativeTask extends Record<string, unknown> {
 interface BrowserNodeResult extends Record<string, unknown> {
   predictions: Record<string, unknown>[]; lineage: Record<string, unknown>
 }
-function nodeResult(task: NativeTask, prediction: { sampleIds: string[]; values: number[][]; targetNames: string[] }): BrowserNodeResult {
-  const result = createDagMlNodeResult(task, prediction)
+function nodeResult(task: NativeTask, prediction: { sample_ids: string[]; values: number[][]; target_names: string[] }): BrowserNodeResult {
+  const result = create_dag_ml_node_result(task, prediction)
   if (!Array.isArray(result.predictions) || !result.lineage || typeof result.lineage !== 'object') throw new Error('Core returned an invalid node-result skeleton')
   return result as BrowserNodeResult
 }
@@ -111,7 +111,7 @@ function takeRows(X: Float64Array, indices: number[], width: number): Float64Arr
  *  controller) plus its single data port, compiled natively. Shared by REFIT and by the
  *  relation-attested FIT_CV of repeated-scan datasets. */
 export function compositeModelPlan(dagml: DagMlMod, ds: MaterializedDataset, dsl: PipelineDSL, graphId: string) {
-  const manifest = createDagMlModelManifest({ dagMl: dagml, controllerId: OWNER, controllerVersion: '1.0.0' })
+  const manifest = create_dag_ml_model_manifest({ dag_ml: dagml, controller_id: OWNER, controller_version: '1.0.0' })
   // No false RNG/determinism promise for browser backends with their own params.
   manifest.rng_policy = 'ignores_seed'
   if (!Array.isArray(manifest.capabilities)) throw new Error('Native controller manifest lacks capabilities')
@@ -156,7 +156,7 @@ export async function refitWithDagMl(ds: MaterializedDataset, dsl: PipelineDSL, 
   validatePartitionGroups(ds)
   if (scoreRows.some((i) => ds.augmented?.[i])) throw new Error('REFIT scoring cannot include augmented observations')
   const dagml = requireRefitRuntime(await loadDagMl())
-  const hashes = await loadDatasetsWasm()
+  const hashes = await load_datasets_wasm()
   if (!Number.isSafeInteger(dsl.cv?.seed ?? 0) || (dsl.cv?.seed ?? 0) < 0) throw new Error('Native REFIT requires a nonnegative safe integer root seed')
   // Keep the existing full numerical/class-domain and scoring context separate
   // from the source authority admitted for training below.
@@ -209,12 +209,12 @@ export async function refitWithDagMl(ds: MaterializedDataset, dsl: PipelineDSL, 
     learnedState.fitted = { dsl: concreteDsl, taskType: ds.taskType, nFeatures: ds.nFeatures, features: datasetFeatureIdentity(ds), classes: classNames.length ? classNames : undefined, state: { chain: learned.descriptors, branch: learned.branch, model: learned.model, classNames: classNames.length ? classNames : undefined, backendId: backend.id } satisfies FittedState }
     artifactId = `artifact:${task.node_plan.node_id}:web`
     const result = repeated
-      ? { ...nodeResult(task, { sampleIds: [], values: [], targetNames }), predictions: [], observation_predictions: [{
+      ? { ...nodeResult(task, { sample_ids: [], values: [], target_names: targetNames }), predictions: [], observation_predictions: [{
           prediction_id: `pred:${task.node_plan.node_id}:refit:obs`, producer_node: task.node_plan.node_id, producer_port: 'oof',
           partition: 'final', fold_id: null, observation_ids: nativeRows.map((i) => identity.observationHandle[i]),
           values: rows(learned.pred), target_names: targetNames,
         }] }
-      : nodeResult(task, { sampleIds: handles, values: rows(learned.pred), targetNames })
+      : nodeResult(task, { sample_ids: handles, values: rows(learned.pred), target_names: targetNames })
     const bytes = carrierBytes(learnedState.fitted, backend)
     carrierSha256 = hashes.sha256(bytes)
     const reference = { id: artifactId, kind: 'web_pipeline', controller_id: OWNER, backend: 'json', content_fingerprint: carrierSha256, size_bytes: bytes.byteLength }
@@ -286,7 +286,7 @@ export async function replayWithDagMl(model: FittedPipeline, X: Float64Array, nR
     // DAG owns task order; align real feature rows by identity before numerics.
     const nativeRows = indices(nativeIds, inputRows, 'predict:s')
     const prediction = predictPipelineMatrix(model, takeRows(X, nativeRows, nFeatures), nRows, nFeatures, backend, featureNames)
-    const result = nodeResult(task, { sampleIds: nativeIds, values: rows(prediction), targetNames: state.targetNames })
+    const result = nodeResult(task, { sample_ids: nativeIds, values: rows(prediction), target_names: state.targetNames })
     return JSON.stringify({ ...result, predictions: result.predictions.map((block: object) => ({ ...block, producer_port: pkg.outputs[0].port_name })) })
   }
   const replay = JSON.parse(dagml.replay_initial_full_refit_json(state.packageJson, envelope, JSON.stringify(pkg.outputs.map((o) => o.output_id)), JSON.stringify({ [state.artifactId]: { handle: 1, kind: 'model', owner_controller: OWNER } }), 'run:web-predict', invoke))

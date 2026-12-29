@@ -3,15 +3,15 @@ import { parseN4aFile } from './n4a'
 
 const route = vi.hoisted(() => ({
   manifest: {} as Record<string, unknown>,
-  readArchive: vi.fn(async () => new Uint8Array([1])),
+  read_archive: vi.fn(async () => new Uint8Array([1])),
   close: vi.fn(),
   nativeImport: vi.fn(),
 }))
 vi.mock('@/engine/nirs4all-core', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/engine/nirs4all-core')>(),
-  openN4aContainer: async () => ({
-    manifestBytes: () => new TextEncoder().encode(JSON.stringify(route.manifest)),
-    readArchive: route.readArchive,
+  open_n4a_container: async () => ({
+    manifest_bytes: () => new TextEncoder().encode(JSON.stringify(route.manifest)),
+    read_archive: route.read_archive,
     close: route.close,
   }),
 }))
@@ -39,7 +39,7 @@ it('delegates a declared prediction operation to the native validator even witho
 it('does not borrow a calibration entrypoint feature to execute an unknown operation', async () => {
   route.manifest.entrypoints = [{ ...prediction, operation: 'future.predict' }, calibration]
   await expect(parseN4aFile(file())).rejects.toThrow(/can open the file but cannot run it/)
-  expect(route.readArchive).not.toHaveBeenCalled()
+  expect(route.read_archive).not.toHaveBeenCalled()
   expect(route.nativeImport).not.toHaveBeenCalled()
   expect(route.close).toHaveBeenCalledOnce()
 })

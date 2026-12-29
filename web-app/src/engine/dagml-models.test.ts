@@ -1,7 +1,8 @@
-import { loadMethodsWasm } from './nirs4all-core'
+import { load_methods_wasm } from './nirs4all-core'
 import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { DagMlEngine } from './dagml-engine'
+import { modelsForTask, nodeByType } from '@/catalog/nodes'
 import { loadSampleDataset } from '@/data/samples'
 import type { MaterializedDataset } from './types'
 import { initSync as initDagMl } from './wasm/dagml/dag_ml_wasm.js'
@@ -14,6 +15,33 @@ beforeAll(() => {
   initDagMl({ module: readFileSync(new URL('./wasm/dagml/dag_ml_wasm_bg.wasm', import.meta.url)) })
   initData({ module: readFileSync(new URL('./wasm/dagml-data/dag_ml_data_wasm_bg.wasm', import.meta.url)) })
   initDatasets({ module: readFileSync(new URL('./wasm/datasets/nirs4all_datasets_wasm_bg.wasm', import.meta.url)) })
+})
+
+it('uses PLS-SVD scores before regression and replays the saved transform', async () => {
+  const ds = await loadSampleDataset('corn')
+  const engine = new DagMlEngine({ profile: 'strict-wasm' })
+  const step = { id: 'svd', type: 'PLSSVD', params: { n_components: 1 } }
+  expect(nodeByType(step.type)?.category).toBe('preprocessing')
+  expect(modelsForTask('regression')).not.toContain(nodeByType(step.type))
+  const result = await engine.run(ds, {
+    name: 'PLS-SVD then Ridge', steps: [step],
+    model: { id: 'model', type: 'n4m:models.regularized.ridge', params: { alpha: 1 } },
+    cv: { folds: 3, seed: 42 },
+  })
+  const saved = await engine.exportModel(result.model, { allowTrainingRows: false })
+  const replay = await engine.predict(saved, ds.X, ds.nSamples, ds.nFeatures)
+  expect(replay.values.every(Number.isFinite)).toBe(true)
+  expect(new Set(replay.values).size).toBeGreaterThan(1)
+  for (const row of result.refit.predictions) {
+    expect(replay.values[ds.sampleIds.indexOf(row.sampleId)]).toBe(row.predicted)
+  }
+})
+
+it('refuses a saved recipe with PLS-SVD in the model slot', async () => {
+  const ds = await loadSampleDataset('corn')
+  await expect(new DagMlEngine({ profile: 'strict-wasm' }).run(ds, {
+    name: 'old PLS-SVD', steps: [], model: { id: 'model', type: 'PLSSVD', params: { n_components: 10 } },
+  })).rejects.toThrow(/PLS-SVD.*regression after it/)
 })
 
 describe('model-only classification through the real WASM scheduler', () => {
@@ -83,7 +111,7 @@ it('continues native model-only sweeps after a failing variant without duplicati
 
 
 it('stops a native variant search on backend failure instead of trying another variant', async () => {
-  const methods = await loadMethodsWasm()
+  const methods = await load_methods_wasm()
   const failure = new methods.N4mError(methods.Status.ERR_BACKEND_UNAVAILABLE, 'backend unavailable')
   const fit = vi.spyOn(methods.NativeEstimator.prototype, 'fit').mockImplementationOnce(() => { throw failure })
   try {

@@ -7,7 +7,7 @@
 // is readable by Core but executable only by this Web host (no portability claim).
 import type { FittedPipeline, Metrics, RunResult, TaskType } from '@/engine/types'
 import { importArchiveV2Model } from '@/engine/archive-v2'
-import { openN4aContainer, writeN4aContainer } from '@/engine/nirs4all-core'
+import { open_n4a_container, write_n4a_container } from '@/engine/nirs4all-core'
 import { trainingRowSteps } from '@/engine/orchestrate'
 import { parseFeatureIdentity } from '@/engine/feature-identity'
 
@@ -194,10 +194,10 @@ export function webHostManifest(fingerprint: string): Record<string, unknown> {
 export async function exportN4aContainer(run: RunResult, model: FittedPipeline): Promise<Uint8Array> {
   const payload = new TextEncoder().encode(serializeTyped(buildN4aBundle({ ...run, model })))
   const fingerprint = await sha256Hex(payload)
-  const { archiveBytes, receipt } = await writeN4aContainer(webHostManifest(fingerprint), [{ path: WEB_HOST.bundlePath, bytes: payload }])
+  const { archive_bytes, receipt } = await write_n4a_container(webHostManifest(fingerprint), [{ path: WEB_HOST.bundlePath, bytes: payload }])
   const written = receipt.members.find((member) => member.path === WEB_HOST.bundlePath)?.sha256
   if (written !== fingerprint) throw new Error('Core wrote a host bundle whose SHA-256 differs from the declared fingerprint; the export was discarded.')
-  return archiveBytes
+  return archive_bytes
 }
 
 interface ContainerManifest {
@@ -256,11 +256,11 @@ export async function parseN4aFile(file: Blob & { name?: string }): Promise<Load
   if (!Number.isSafeInteger(file.size) || file.size <= 0) {
     throw new RangeError('The .n4a file is empty or its size is not a safe integer.')
   }
-  const container = await openN4aContainer(file)
+  const container = await open_n4a_container(file)
   try {
-    const manifest = JSON.parse(new TextDecoder().decode(container.manifestBytes())) as ContainerManifest
+    const manifest = JSON.parse(new TextDecoder().decode(container.manifest_bytes())) as ContainerManifest
     if (isWebHostManifest(manifest)) {
-      const bytes = await container.readMember(WEB_HOST.bundlePath)
+      const bytes = await container.read_member(WEB_HOST.bundlePath)
       if (!bytes) throw new Error(`The Web host container has no ${WEB_HOST.bundlePath} member.`)
       return parseN4a(new TextDecoder().decode(bytes))
     }
@@ -268,7 +268,7 @@ export async function parseN4aFile(file: Blob & { name?: string }): Promise<Load
     // closure and global + selected-entrypoint requirements. Other entrypoints
     // (including calibration) do not grant or deny prediction capabilities.
     if (manifest.entrypoints.some((entry) => entry.owner === 'dag-ml' && entry.operation === 'predict-external')) {
-      return importArchiveV2Model(await container.readArchive(), file.name)
+      return importArchiveV2Model(await container.read_archive(), file.name)
     }
     throw new Error(unsupportedN4aMessage(manifest.required_features))
   } finally {

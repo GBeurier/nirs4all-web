@@ -22,7 +22,7 @@ text/root/comment/class helpers as exact source blocks. PROVENANCE.json records
 the full original index hash and each block's line range, byte length and hash.
 No parser body, alias value or admission rule was newly authored or changed.
 
-The only new module wiring imports the current public `loadMethodsWasm` as the
+The only new module wiring imports the current public `load_methods_wasm` as the
 module-supplying `loadMethods` dependency of the original cached loader. The
 existing `yaml` dependency remains the original owner parser's dependency; no
 package or dependency change is introduced. Historical recipe parsing no longer

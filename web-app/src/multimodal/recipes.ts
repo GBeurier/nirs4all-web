@@ -13,8 +13,8 @@ export const CLASSIFIER_HEADS: ReadonlySet<string> = new Set([...PROBABILITY_HEA
 export const BLOCK_RMS = 'preprocessing.scaling.block_rms'
 export interface SourceOperator {
   type: 'N4mSourcePipeline'
-  sourceOps: Array<{ source_id: string; steps: LabStep[] }>
-  sourceSchemas: Record<string, { representation: string; input_shape: number[]; feature_names: string[]; identity: string }>
+  source_ops: Array<{ source_id: string; steps: LabStep[] }>
+  source_schemas: Record<string, { representation: string; input_shape: number[]; feature_names: string[]; identity: string }>
   steps: LabStep[]
   hybrid: boolean
 }
@@ -49,7 +49,7 @@ export function defaultLabConfig(dataset: LabDataset): LabConfig {
 }
 
 function sourceOperator(sources: LabSource[], config: LabConfig, head: LabStep, hybrid = false): SourceOperator {
-  const sourceOps = sources.map(source => {
+  const source_ops = sources.map(source => {
     const declarations = config.sourceChains.filter(chain => chain.sourceId === source.id)
     if (declarations.length !== 1) throw new Error(`Declare exactly one preprocessing chain for ${source.id}`)
     const steps = structuredClone(declarations[0].steps)
@@ -59,8 +59,8 @@ function sourceOperator(sources: LabSource[], config: LabConfig, head: LabStep, 
     if (config.blockScaling) steps.push({ methodId: BLOCK_RMS, params: {} })
     return { source_id: source.id, steps }
   })
-  return { type: 'N4mSourcePipeline', sourceOps, hybrid, steps: [head],
-    sourceSchemas: Object.fromEntries(sources.map(source => [source.id, {
+  return { type: 'N4mSourcePipeline', source_ops, hybrid, steps: [head],
+    source_schemas: Object.fromEntries(sources.map(source => [source.id, {
       representation: source.representation, input_shape: [...source.shape], feature_names: [...source.featureNames],
       identity: JSON.stringify({ source_id: source.id, representation: source.representation, shape: source.shape,
         feature_names: source.featureNames, axis: source.axis ?? null }),
@@ -215,8 +215,8 @@ export function pipelineStrategy(document: LabPipelineDocument): LabStrategy {
 
 function documentFromLegacy(dataset: LabDataset, config: LabConfig): LabPipelineDocument {
   const recipe = describeLegacyRecipe(dataset, config)
-  const input = (operator: SourceOperator) => ({ sourceIds: operator.sourceOps.map(source => source.source_id),
-    sourceChains: operator.sourceOps.map(source => ({ sourceId: source.source_id, steps: structuredClone(source.steps) })) })
+  const input = (operator: SourceOperator) => ({ sourceIds: operator.source_ops.map(source => source.source_id),
+    sourceChains: operator.source_ops.map(source => ({ sourceId: source.source_id, steps: structuredClone(source.steps) })) })
   const head = (operator: SourceOperator): LabStep => {
     const result = structuredClone(operator.steps[0])
     if (result.methodId === NEURAL) {

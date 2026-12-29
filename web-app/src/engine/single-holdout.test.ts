@@ -11,7 +11,7 @@ import type { MaterializedDataset, PipelineDSL } from './types'
 const calls = vi.hoisted(() => ({ split: vi.fn(), loadMethods: vi.fn(), provider: vi.fn(), compile: vi.fn(), build: vi.fn(), bank: vi.fn(), refit: vi.fn(), replay: vi.fn(), validate: vi.fn(), close: vi.fn(), unrelated: vi.fn() }))
 vi.mock('./methods/n4m', () => ({ splitRows: calls.split }))
 vi.mock('./dagml-engine', () => ({ DagMlEngine: class { run = calls.unrelated } }))
-vi.mock('./nirs4all-core', async original => ({ ...await original<typeof import('./nirs4all-core')>(), loadMethodsWasm: calls.loadMethods, loadDatasetsWasm: async () => ({ sha256: () => 'a'.repeat(64) }) }))
+vi.mock('./nirs4all-core', async original => ({ ...await original<typeof import('./nirs4all-core')>(), load_methods_wasm: calls.loadMethods, load_datasets_wasm: async () => ({ sha256: () => 'a'.repeat(64) }) }))
 vi.mock('./dagml-data', async importOriginal => ({ ...await importOriginal<typeof import('./dagml-data')>(), materializeViaProvider: calls.provider }))
 vi.mock('nirs4all/methods/n4m-controller', () => ({ N4mWasmRegressionController: class {
   callback = vi.fn(() => { throw new Error('Contract tests must not call numerical controllers') })

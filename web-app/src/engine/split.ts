@@ -7,7 +7,7 @@
 // numerics never live here; this only marshals X/y and rewrites partitions.
 import { nodeByType } from '@/catalog/nodes'
 import { splitRows } from './methods/n4m'
-import { loadMethodsWasm } from './nirs4all-core'
+import { load_methods_wasm } from './nirs4all-core'
 import { hasTarget } from './partition'
 import type { MaterializedDataset, PipelineStep, Partition } from './types'
 
@@ -24,7 +24,7 @@ export function isSplitType(type: string): boolean {
  */
 export async function applySplit(ds: MaterializedDataset, step: PipelineStep): Promise<MaterializedDataset> {
   if (!isSplitType(step.type)) throw new Error(`Unknown split operator: ${step.type}`)
-  await loadMethodsWasm()
+  await load_methods_wasm()
 
   // Address only the labeled non-predict universe (y-reading splitters need a
   // target); map split rows back to original indices. Rows without a target keep

@@ -5,7 +5,7 @@ import { loadDagMl } from './dagml'
 import { materializeViaProvider, providerCohort, type DataProviderResult, type ProviderBinding } from './dagml-data'
 import { datasetFeatureIdentity, checkInputColumns } from './feature-identity'
 import { splitRows } from './methods/n4m'
-import { loadDatasetsWasm, loadMethodsWasm } from './nirs4all-core'
+import { load_datasets_wasm, load_methods_wasm } from './nirs4all-core'
 import { decodeRows } from './orchestrate'
 import { physicalIdentity, type PhysicalIdentity } from './relations'
 import { makeRtError, RtErrorException } from './rt'
@@ -117,23 +117,23 @@ function binding(served: DataProviderResult, envelopeJson: string, input: string
     feature_set_id: 'X', source_ids: ['nir'], require_relations: true,
   }] }
 }
-function controller(methods: Awaited<ReturnType<typeof loadMethodsWasm>>, hash: Hash, served: Pick<DataProviderResult, 'X' | 'y'> & { identity: Pick<PhysicalIdentity, 'rowsOf'> }, featureNames: string[], targetNames: [string], signal?: AbortSignal) {
+function controller(methods: Awaited<ReturnType<typeof load_methods_wasm>>, hash: Hash, served: Pick<DataProviderResult, 'X' | 'y'> & { identity: Pick<PhysicalIdentity, 'rowsOf'> }, featureNames: string[], targetNames: [string], signal?: AbortSignal) {
   const row = (id: string) => {
     const indices = served.identity.rowsOf.get(id)
     if (indices?.length !== 1) refuse('identity', `Owner requested unavailable or repeated sample '${id}'.`)
     return indices[0]
   }
   const check = () => { if (signal?.aborted) throw new DOMException('Run cancelled', 'AbortError') }
-  return new N4mWasmRegressionController({ methods, operators: { [NODE]: OPERATOR }, controllerVersion: VERSION, digest: hash, targetNames,
-    resolveFeatures: ({ view }) => {
+  return new N4mWasmRegressionController({ methods, operators: { [NODE]: OPERATOR }, controller_version: VERSION, digest: hash, target_names: targetNames,
+    resolve_features: ({ view }) => {
       check()
       const data = new Float64Array(view.sample_ids.length * featureNames.length)
       view.sample_ids.forEach((id, i) => data.set(served.X.subarray(row(id) * featureNames.length, (row(id) + 1) * featureNames.length), i * featureNames.length))
-      return { sampleIds: [...view.sample_ids], matrix: { data, rows: view.sample_ids.length, cols: featureNames.length }, featureNames }
+      return { sample_ids: [...view.sample_ids], matrix: { data, rows: view.sample_ids.length, cols: featureNames.length }, feature_names: featureNames }
     },
-    resolveTargets: ({ sampleIds }) => {
+    resolve_targets: ({ sample_ids }) => {
       check()
-      return { sampleIds: [...sampleIds], matrix: { data: Float64Array.from(sampleIds, id => served.y[row(id)]), rows: sampleIds.length, cols: 1 } }
+      return { sample_ids: [...sample_ids], matrix: { data: Float64Array.from(sample_ids, id => served.y[row(id)]), rows: sample_ids.length, cols: 1 } }
     },
   })
 }
@@ -192,7 +192,7 @@ export async function tryRunSingleHoldout(ds: MaterializedDataset, dsl: Pipeline
   const identity = physicalIdentity(ds)
   if (identity.repeated || ds.X.length !== ds.nSamples * ds.nFeatures || ds.y.length !== ds.nSamples || !ds.X.every(Number.isFinite) || !ds.y.every(Number.isFinite)) refuse('dense_data', 'This holdout profile requires complete finite independent rows; masked or repeated data are not projected away.')
   if (opts.signal?.aborted) throw new DOMException('Run cancelled', 'AbortError')
-  const methods = await loadMethodsWasm()
+  const methods = await load_methods_wasm()
   const [fold] = splitRows(dsl.split.type, dsl.split.params, { data: ds.X, rows: ds.nSamples, cols: ds.nFeatures }, ds.y)
   if (!fold) refuse('split', 'Native KennardStone returned no holdout.')
   const train = singleHoldoutCohort(ds, identity, fold.train)
@@ -204,7 +204,7 @@ export async function tryRunSingleHoldout(ds: MaterializedDataset, dsl: Pipeline
   if (components.some(n => n > bound)) refuse('component_bound', `Declared components exceed min(features, KS-train rows - 1)=${bound}; no values are clamped or dropped.`)
   const dag = await loadDagMl()
   if (typeof dag.execute_single_holdout_bank_json !== 'function') refuse('owner_api', 'The staged DAG lacks the single-resampled-holdout bank; no alternate execution is used.')
-  const hash = (await loadDatasetsWasm()).sha256
+  const hash = (await load_datasets_wasm()).sha256
   const full = await materializeViaProvider(ds, { identity, featureNames, targetNames })
   const envelope = contentEnvelope(full, hash)
   const owner = controller(methods, hash, full, featureNames, targetNames, opts.signal)
@@ -295,7 +295,7 @@ export async function predictSingleHoldout(model: FittedPipeline, X: Float64Arra
 export async function openSingleHoldoutPredictor(model: FittedPipeline, names?: string[]): Promise<(X: Float64Array, n: number, p: number) => Promise<PredictResult>> {
   const state = model.state as SingleHoldoutState
   const dag = await loadDagMl(), pkg = checkedPackage(dag, state)
-  const methods = await loadMethodsWasm(), hash = (await loadDatasetsWasm()).sha256
+  const methods = await load_methods_wasm(), hash = (await load_datasets_wasm()).sha256
   return async (X, n, p) => {
     checkInputColumns(model, p, names)
     if (!Number.isSafeInteger(n) || n < 1 || X.length !== n * p) refuse('predict_shape', 'Prediction matrix shape does not match its buffer.')
@@ -304,7 +304,7 @@ export async function openSingleHoldoutPredictor(model: FittedPipeline, names?: 
   }
 }
 
-async function replaySingleHoldout(dag: Dag, pkg: PackageView, methods: Awaited<ReturnType<typeof loadMethodsWasm>>, hash: Hash, state: SingleHoldoutState, X: Float64Array, n: number): Promise<PredictResult> {
+async function replaySingleHoldout(dag: Dag, pkg: PackageView, methods: Awaited<ReturnType<typeof load_methods_wasm>>, hash: Hash, state: SingleHoldoutState, X: Float64Array, n: number): Promise<PredictResult> {
   const ids = Array.from({ length: n }, (_, i) => `predict:s${i}`)
   const identity = { rowsOf: new Map(ids.map((id, i) => [id, [i]])) }
   const owner = controller(methods, hash, { X, y: new Float64Array(), identity }, state.featureNames, state.targetNames)

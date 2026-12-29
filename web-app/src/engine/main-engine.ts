@@ -13,7 +13,7 @@ import { missingTargetCount } from './partition'
 import { physicalIdentity } from './relations'
 import { backendIdOf, exportPipeline, predictPipeline, predictPipelineMatrix, type ModelBackend } from './orchestrate'
 import { explainRefusal, type ExplainBinding, type PredictionMatrix, runExplain, validateExplainRequest } from './explain'
-import { loadMethodsWasm } from './nirs4all-core'
+import { load_methods_wasm } from './nirs4all-core'
 import { isPortableCoreModel, portableCoreRefusal } from './portable-core'
 import { exportSingleHoldoutModel, isSingleHoldoutModel, openSingleHoldoutPredictor, predictSingleHoldout, tryRunSingleHoldout } from './single-holdout'
 import { withWasmRobustnessEvidencePublicationTrace } from './robustness-evidence'
@@ -176,7 +176,7 @@ export class MainEngine implements Engine {
   async explain(request: ExplainRequest, opts: ExplainOptions = {}): Promise<ExplainResponse> {
     // Validation (task type, shapes, settings) precedes any WASM load or model evaluation.
     validateExplainRequest(request)
-    const methods: ExplainBinding = await loadMethodsWasm()
+    const methods: ExplainBinding = await load_methods_wasm()
     if (typeof methods.explainModel !== 'function') {
       throw explainRefusal(
         'The staged Methods WASM does not expose the explain API.',
@@ -237,7 +237,7 @@ export class MainEngine implements Engine {
   }
 
   private async importanceBinding(): Promise<ImportanceBinding> {
-    const methods = await loadMethodsWasm() as unknown as Partial<ImportanceBinding>
+    const methods = await load_methods_wasm() as unknown as Partial<ImportanceBinding>
     for (const key of ['modelImportance', 'aggregateProfile', 'compareProfiles', 'perturbRows', 'version'] as const) {
       if (typeof methods[key] !== 'function') {
         throw explainRefusal(`The staged Methods WASM does not expose ${key}.`, 'Restage a Methods build with the model-importance API (ABI 2.24).', 'methods_importance_api')

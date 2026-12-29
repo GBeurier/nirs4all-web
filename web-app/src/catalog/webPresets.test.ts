@@ -9,6 +9,7 @@ import { expandGeneratorVariants } from '@/engine/dagml'
 
 const PLS = 'n4m:models.pls.pls_regression'
 const PLS_DA = 'n4m:models.classification.pls_da'
+const OPLS_DA = 'n4m:models.classification.opls_da'
 const RIDGE = 'n4m:models.regularized.ridge'
 const AOM = 'n4m:aom_pop.aom_pls'
 const AOM_DA = 'n4m:aom_pop.aom_pls_da'
@@ -40,7 +41,7 @@ it('gives every preset model the values written in the recipe', () => {
     ['ultra_pls-classification-0', 'PLSDA-15', PLS_DA, { n_components: 15 }, [CENTER], { folds: 3, seed: 42 }],
     ['ultra_pls-classification-1', 'AOM-PLS', AOM_DA, { n_components: 15 }, [], { folds: 3, seed: 42 }],
     ['ultra_pls-classification-2', 'RidgeClassifier-Finetuned', RIDGE, { scale_x: false }, [CENTER], { folds: 3, seed: 42 }],
-    ['ultra_pls-classification-3', 'OPLSDA', PLS_DA, { n_components: 15 }, [CENTER, osc(1)], { folds: 3, seed: 42 }],
+    ['ultra_pls-classification-3', 'OPLSDA', OPLS_DA, { n_components: 16, pls_components: 15 }, [CENTER], { folds: 3, seed: 42 }],
     ['ultra_slow-classification-0', 'PLSDA-Finetuned', PLS_DA, { n_components: 5 }, [CENTER], { folds: 3, seed: 42 }],
     ['ultra_slow-classification-1', 'RidgeClassifier-Finetuned', RIDGE, { scale_x: false }, [CENTER], { folds: 3, seed: 42 }],
     ['ultra_slow-classification-2', 'AOM-PLS-Finetuned', AOM_DA, {}, [], { folds: 3, seed: 42 }],
