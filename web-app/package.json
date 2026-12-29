@@ -10,7 +10,7 @@
     "build": "npm run check:wasm-artifacts && vite build && node scripts/sync-component-legal.mjs --check --dist=dist && node scripts/validate-web-profile.mjs dist strict-wasm",
     "build:strict": "npm run check:wasm-artifacts && vite build --mode strict && node scripts/sync-component-legal.mjs --check --dist=dist-strict && node scripts/validate-web-profile.mjs dist-strict strict-wasm",
     "build:transitional": "npm run check:wasm-artifacts && vite build --mode transitional && node scripts/sync-component-legal.mjs --check --dist=dist-transitional && node scripts/validate-web-profile.mjs dist-transitional transitional",
-    "build:single": "npm run check:wasm-artifacts && vite build --mode singlefile && node scripts/sync-component-legal.mjs --check --dist=dist-single",
+    "build:single": "npm run check:wasm-artifacts && node --max-old-space-size=10240 node_modules/vite/bin/vite.js build --mode singlefile && node scripts/sync-component-legal.mjs --check --dist=dist-single",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "npm run check:wasm-artifacts && vitest run",
