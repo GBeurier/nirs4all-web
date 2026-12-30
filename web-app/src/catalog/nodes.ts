@@ -178,12 +178,20 @@ const BY_TYPE = new Map(ALL_NODES.map((n) => [n.type, n]))
 export function nodeByType(type: string): NodeDef | undefined {
   return BY_TYPE.get(type)
 }
+// A binary one-hot matrix has two columns too, but cannot encode survival data.
+function targetIssue(type: string): string | null {
+  return type === 'n4m:models.heads.pls_cox'
+    ? 'PLS Cox requires survival time and event targets. Choose a regression or classification model.'
+    : null
+}
+
 export function modelsForTask(task: 'regression' | 'binary' | 'multiclass', repeated = false): NodeDef[] {
   // Regression keeps only regression/any models. Classification adds the native
   // classifiers (task 'binary'). Only independent scans can use the separate
   // one-hot regressor route, which lacks physical-sample label aggregation.
-  if (task === 'regression') return MODEL_NODES.filter((m) => m.task === 'any' || m.task === 'regression')
-  return MODEL_NODES.filter((m) => m.task === 'any' || m.task === task || (task === 'multiclass' && m.task === 'binary') || (!repeated && m.native?.role === 'regressor'))
+  const available = MODEL_NODES.filter(m => !targetIssue(m.type))
+  if (task === 'regression') return available.filter((m) => m.task === 'any' || m.task === 'regression')
+  return available.filter((m) => m.task === 'any' || m.task === task || (task === 'multiclass' && m.task === 'binary') || (!repeated && m.native?.role === 'regressor'))
 }
 /** default params object for a node type (params the manifest leaves unset are omitted) */
 export function defaultParams(type: string): Record<string, unknown> {
@@ -195,6 +203,8 @@ export function defaultParams(type: string): Record<string, unknown> {
 /** Why a step saved with an earlier version cannot run as it is (it sets a
  *  parameter its node does not have), or null. */
 export function staleStep(step: { type: string; params: Record<string, unknown> }): string | null {
+  const issue = targetIssue(step.type)
+  if (issue) return issue
   const def = nodeByType(step.type)
   if (!def?.native) return null
   const unknown = Object.keys(step.params).filter((name) => {

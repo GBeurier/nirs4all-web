@@ -15,11 +15,11 @@ const icons = { simple_pls: Calculator, fast_result: Zap, simple_trees_boosting:
   ultra_pls: Boxes, ultra_trees: Cpu, deep_nonlinear_exploration: Cpu, ultra_slow: Flame }
 const complexityIcons = { starter: Zap, quick: Sparkles, balanced: Gauge, heavy: Boxes, exhaustive: Flame }
 
-export function StudioPresetGallery({ taskType, onSelect }: { taskType: TaskType; onSelect: (pipeline: PipelineDSL) => void }) {
+export function StudioPresetGallery({ taskType, repeated, onSelect }: { taskType: TaskType; repeated?: boolean; onSelect: (pipeline: PipelineDSL) => void }) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
   const task: PipelinePresetVariantId = taskType === 'regression' ? 'regression' : 'classification'
-  const entries = webPresetsFor(taskType)
+  const entries = webPresetsFor(taskType, repeated)
   const presets = PRESETS.filter((preset) => entries.some((entry) => entry.presetId === preset.id))
     .filter((preset) => `${preset.name} ${preset.description}`.toLowerCase().includes(search.toLowerCase()))
   const unavailable = PRESETS.filter((preset) => preset.available_variants?.includes(task) && !entries.some((entry) => entry.presetId === preset.id))
@@ -39,7 +39,7 @@ export function StudioPresetGallery({ taskType, onSelect }: { taskType: TaskType
             const Icon = icons[preset.id as keyof typeof icons] ?? GitBranch
             const meta = getPresetComplexityMeta(preset.complexity)
             const ComplexityIcon = complexityIcons[meta.key]
-            return <PipelinePresetCard key={preset.id} preset={browserPreset(preset, task)}
+            return <PipelinePresetCard key={preset.id} preset={browserPreset(preset, task, repeated)}
               templateIcon={<Icon />} complexityIcon={<ComplexityIcon />}
               complexityBadge={<span className={`n4-preset-complexity n4-preset-${meta.key}`}><ComplexityIcon />{preset.complexity}/10 <span>{meta.key}</span></span>}
               previewIcons={{ branch: <GitBranch />, model: <Cpu />, step: <Boxes />, generator: <Sparkles className="text-amber-500" /> }}

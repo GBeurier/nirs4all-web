@@ -27,14 +27,20 @@ try {
       await page.getByRole('dialog').waitFor({ state: 'hidden' })
       const started = Date.now()
       await page.getByRole('button', { name: /Run pipeline/i }).click()
+      // The full grids take minutes per fit in WASM. Keep the time budget local to those presets.
+      const minutes = id.startsWith('ultra_slow-') ? 120
+        : ['ultra_pls-regression-2', 'complex_pls-classification-1'].includes(id) ? 45 : 10
+      const timeout = minutes * 60_000
       const outcome = await Promise.race([
-        page.waitForSelector('text=/CV Scores/', { timeout: 600000 }).then(() => 'ok'),
-        page.waitForSelector('[data-run-error]', { timeout: 600000 }).then(async (el) => `error: ${(await el.innerText()).slice(0, 200)}`),
+        page.waitForSelector('text=/CV Scores/', { timeout }).then(() => 'ok'),
+        page.waitForSelector('[data-run-error]', { timeout }).then(async (el) => `error: ${(await el.innerText()).slice(0, 200)}`),
       ]).catch((e) => `timeout: ${e.message}`)
       const seconds = ((Date.now() - started) / 1000).toFixed(1)
       if (outcome === 'ok') console.log(`✓ ${task} ${id} ran in ${seconds}s`)
       else if (EXPECTED_REFUSAL[id]?.test(outcome)) console.log(`✓ ${task} ${id} refused as expected: ${outcome}`)
       else { console.log(`✗ ${task} ${id} ${outcome} (${seconds}s)`); failed++ }
+      // Close the page and its worker instead of starting another run over an active search.
+      if (outcome.startsWith('timeout:')) break
       await page.locator('[data-step="pipeline"]').click()
     }
     if (errors.length) { console.log(`✗ console errors: ${errors.join(' | ')}`); failed++ }

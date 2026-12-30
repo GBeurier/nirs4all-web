@@ -1,7 +1,7 @@
 import { cartesianCombinations } from '@/engine/dagml'
 import { getPresetPipeline, type PipelinePreset, type PipelinePresetVariantId } from 'nirs4all-ui/pipelines'
 import { PRESETS } from './presets'
-import { ALL_NODES, nodeByType } from './nodes'
+import { ALL_NODES, modelsForTask, nodeByType } from './nodes'
 import type { ContainerNode, PipelineDSL, PipelineStep, TaskType } from '@/engine/types'
 
 // The Studio presets as ready-to-run browser pipelines: the same preprocessing
@@ -151,10 +151,13 @@ export function buildWebPresets(presetId: string, presetName: string, descriptio
 }
 
 /** The Studio preset as shown in the browser gallery: one task, impossible models removed. */
-export function browserPreset(preset: PipelinePreset, task: PipelinePresetVariantId): PipelinePreset {
+export function browserPreset(preset: PipelinePreset, task: PipelinePresetVariantId, repeated = false): PipelinePreset {
+  const available = modelsForTask(task === 'classification' ? 'multiclass' : 'regression', repeated)
   const pipeline = getPresetPipeline(preset, task).filter((value) => {
     const item = obj(value)
-    return item?.model === undefined || modelStep(item, '') !== null
+    if (item?.model === undefined) return true
+    const step = modelStep(item, '')
+    return available.some(node => node.type === step?.type)
   })
   return { ...preset, default_variant: task, available_variants: [task], variants: { [task]: { ...preset.variants?.[task], pipeline } } } as PipelinePreset
 }
@@ -170,5 +173,8 @@ export function unavailableReason(preset: PipelinePreset, task: PipelinePresetVa
 export const WEB_PRESETS: WebPreset[] = PRESETS.flatMap((preset) =>
   (preset.available_variants ?? []).flatMap((task) => buildWebPresets(preset.id, preset.name, preset.description, task, getPresetPipeline(preset, task))))
 
-export const webPresetsFor = (task: TaskType): WebPreset[] =>
-  WEB_PRESETS.filter((preset) => (preset.task === 'regression') === (task === 'regression'))
+export function webPresetsFor(task: TaskType, repeated = false): WebPreset[] {
+  const available = modelsForTask(task, repeated)
+  return WEB_PRESETS.filter(preset => (preset.task === 'regression') === (task === 'regression')
+    && available.some(node => node.type === preset.pipeline.model?.type))
+}

@@ -342,7 +342,7 @@ export function PipelineBuilder({ dataset, pipeline, taskType, datasetLabel, run
           ) : null}
         </div>
         <div className="flex items-center gap-2">
-          <StudioPresetGallery taskType={taskType} onSelect={applyPreset} />
+          <StudioPresetGallery repeated={identity.repeated} taskType={taskType} onSelect={applyPreset} />
           <input ref={fileInputRef} type="file" accept="application/json,.json" className="hidden" onChange={handleImport} />
           <Button variant="outline" size="sm" className="gap-1.5" onClick={() => fileInputRef.current?.click()} title="Import pipeline (.json)">
             <Upload className="size-4" /> <span className="hidden sm:inline">Import</span>

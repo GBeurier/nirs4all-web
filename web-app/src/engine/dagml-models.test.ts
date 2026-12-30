@@ -18,6 +18,14 @@ beforeAll(() => {
   initDatasets({ module: readFileSync(new URL('./wasm/datasets/nirs4all_datasets_wasm_bg.wasm', import.meta.url)) })
 })
 
+it.each(['corn', 'anopheles'] as const)('rejects imported survival models on %s before scoring', async sample => {
+  const ds = await loadSampleDataset(sample)
+  const type = 'n4m:models.heads.pls_cox'
+  await expect(new DagMlEngine({ profile: 'strict-wasm' }).run(ds, {
+    name: 'Cox', steps: [], cv: { folds: 3, seed: 7 }, model: { id: 'm', type, params: defaultParams(type) },
+  })).rejects.toThrow(/PLS Cox requires survival time and event targets/)
+})
+
 it('preserves the unscaled Canonical prediction on Corn with the editor defaults', async () => {
   const ds = await loadSampleDataset('corn')
   const type = 'n4m:models.pls.pls_canonical'

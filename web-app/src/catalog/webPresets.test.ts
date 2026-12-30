@@ -5,7 +5,7 @@ import { expect, it } from 'vitest'
 import { n4mToken } from './native'
 import { nodeByType } from './nodes'
 import { PRESETS } from './presets'
-import { browserPreset, buildWebPresets, operatorStep, unavailableReason, WEB_PRESETS } from './webPresets'
+import { browserPreset, buildWebPresets, operatorStep, unavailableReason, WEB_PRESETS, webPresetsFor } from './webPresets'
 import { expandGeneratorVariants } from '@/engine/dagml'
 
 const PLS = 'n4m:models.pls.pls_regression'
@@ -153,4 +153,15 @@ it('reopens every gallery entry without changing its pipeline', () => {
   for (const { id, pipeline } of WEB_PRESETS) {
     expect(normalizeImportedPipeline(JSON.parse(JSON.stringify(pipeline))), id).toEqual(pipeline)
   }
+})
+
+it('keeps the card counts and actions aligned for repeated classification scans', () => {
+  const entries = webPresetsFor('multiclass', true)
+  expect(entries).toEqual(webPresetsFor('multiclass').filter(entry => entry.pipeline.model!.type !== RIDGE))
+  expect(entries).toHaveLength(10)
+  for (const preset of PRESETS.filter(preset => entries.some(entry => entry.presetId === preset.id))) {
+    const card = buildPresetCardModel(browserPreset(preset, 'classification', true))
+    expect(card.stats.models).toBe(entries.filter(entry => entry.presetId === preset.id).length)
+  }
+  expect(webPresetsFor('regression', true)).toEqual(webPresetsFor('regression'))
 })

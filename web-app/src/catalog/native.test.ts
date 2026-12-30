@@ -85,9 +85,12 @@ describe('native catalog generated from the n4m manifest', () => {
     expect(modelsForTask('regression', true)).toEqual(modelsForTask('regression'))
   })
 
-  it('offers native classifiers and every native regressor for single-scan classification', () => {
+  it('keeps survival targets out of both classification and ordinary regression', () => {
     const classification = modelsForTask('multiclass').map((m) => m.id)
-    for (const node of NATIVE_MODEL_NODES) expect(classification.includes(node.id)).toBe(true)
+    for (const node of NATIVE_MODEL_NODES) expect(classification.includes(node.id)).toBe(node.id !== 'models.heads.pls_cox')
+    for (const task of ['binary', 'multiclass', 'regression'] as const) {
+      expect(modelsForTask(task)).not.toContain(nodeByType('n4m:models.heads.pls_cox'))
+    }
     expect(modelsForTask('regression').some((m) => m.native?.role === 'classifier')).toBe(false)
   })
 

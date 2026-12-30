@@ -4,7 +4,7 @@
 // callback and hid its incorrect one-hot target metadata in older smoke tests.
 //
 // Independent scans also support regressors on one-hot targets. The
-// single-target ones, and PLS-Cox (survival targets), must refuse natively with
+// single-target ones must refuse natively with
 // the typed "could not fit … n4m error" diagnostic rather than fail silently.
 // Models with a required parameter that has no manifest default cannot run on
 // catalog defaults by design and are skipped (the inspector marks them).
@@ -15,7 +15,6 @@ import { chromium } from 'playwright-core'
 const url = process.env.SMOKE_URL || 'http://localhost:4345/'
 const samples = (process.env.MODEL_SAMPLES || 'corn,meat,anopheles').split(',')
 const sampleNames = { corn: 'Corn protein', beer: 'Beer extract', meat: 'Meat species', anopheles: 'Anopheles oocyst' }
-const timeout = Number(process.env.MODEL_TIMEOUT_MS || 180000)
 const selectedNames = process.env.MODEL_NAMES?.split(',')
 const keepPreprocessing = process.env.MODEL_PREPROCESSING === 'preset'
 const browser = await chromium.launch({
@@ -24,8 +23,8 @@ const browser = await chromium.launch({
 const report = []
 const EXPECTED_REFUSALS = {
   // The O2PLS defaults (two predictive components, one orthogonal) need at least four targets.
-  corn: new Set(['PLS Cox', 'O2PLS']),
-  anopheles: new Set(['PLS Cox', 'O2PLS', 'Calibration', 'Operator PLS Stack', 'Robust HPO', 'Robust PLS', 'GPR PLS', 'Componentwise Boosting']),
+  corn: new Set(['O2PLS']),
+  anopheles: new Set(['O2PLS', 'Calibration', 'Operator PLS Stack', 'Robust HPO', 'Robust PLS', 'GPR PLS', 'Componentwise Boosting']),
 }
 
 // Minutes per fit in WASM with the default grids: run only when MODEL_NAMES asks for them,
@@ -47,11 +46,13 @@ async function openSample(page, sample) {
 
 try {
   for (const sample of samples) {
+    // The full Anopheles spectra can take several minutes for a single search.
     assert(sampleNames[sample], `unknown sample ${sample}`)
     const discovery = await browser.newPage()
     await openSample(discovery, sample)
     await discovery.locator('#model-select').click()
     const offeredNames = await discovery.getByRole('option').allTextContents()
+    assert(!offeredNames.includes('PLS Cox'), 'survival models need explicit time and event targets')
     if (sample === 'meat') {
       assert(!offeredNames.includes('AOM Chain Ridge PLS'))
       assert(!offeredNames.includes('AOM PLS'))
@@ -67,6 +68,9 @@ try {
         console.log(`• ${sample}: ${name} — skipped (slow with the default grid)`)
         continue
       }
+      // At the default 100 trees, each Anopheles fold can take seven minutes.
+      const minutes = sample !== 'anopheles' ? 3 : name === 'Random forest classifier (ml.js)' ? 120 : 20
+      const timeout = Number(process.env.MODEL_TIMEOUT_MS || minutes * 60_000)
       const page = await browser.newPage()
       const errors = []
       page.on('pageerror', (error) => errors.push(error.message))
@@ -88,7 +92,7 @@ try {
         await page.waitForFunction(() => window.__n4aLastRun || document.querySelector('[data-run-error]'), null, { timeout })
         if (EXPECTED_REFUSALS[sample]?.has(name)) {
           const body = await page.locator('body').innerText()
-          const refusal = name === 'PLS Cox' ? /PLS[-_ ]Cox.*time, event/i : name === 'O2PLS' ? /O2PLS.*needs at least 4 targets/i : /n4m error/i
+          const refusal = name === 'O2PLS' ? /O2PLS.*needs at least 4 targets/i : /n4m error/i
           assert(!await page.evaluate(() => window.__n4aLastRun) && refusal.test(body), `${name} must refuse natively on ${sample}`)
           report.push({ sample, name, status: 'refused', milliseconds: Date.now() - start })
           console.log(`✓ ${sample}: ${name} — refused natively (${body.match(refusal)?.[0]})`)
