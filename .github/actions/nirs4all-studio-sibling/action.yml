@@ -11,17 +11,8 @@ runs:
         sibling="$GITHUB_WORKSPACE/../nirs4all-studio"
         rm -rf "$sibling"
         git clone --depth 1 https://github.com/GBeurier/nirs4all-studio.git "$sibling"
-        ref="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
-        if [ -n "$ref" ]; then
-          if git -C "$sibling" fetch --depth 1 origin "$ref"; then
-            git -C "$sibling" checkout --detach FETCH_HEAD
-            echo "nirs4all-studio sibling: using ref $ref @ $(git -C "$sibling" rev-parse HEAD)"
-          elif [[ "$ref" == rc/* ]]; then
-            echo "nirs4all-studio sibling: missing required RC ref '$ref' upstream" >&2
-            exit 1
-          else
-            echo "nirs4all-studio sibling: no matching feature ref '$ref'; using default branch @ $(git -C "$sibling" rev-parse HEAD)"
-          fi
-        else
-          echo "nirs4all-studio sibling: no GitHub ref provided; using default branch @ $(git -C "$sibling" rev-parse HEAD)"
-        fi
+        # Studio ships independently. Check the registry used to qualify Web 0.8.
+        ref="82a5338f6d8e63b1c0097c3fa72b2b4f506e43bd"
+        git -C "$sibling" fetch --depth 1 origin "$ref"
+        git -C "$sibling" checkout --detach FETCH_HEAD
+        test "$(git -C "$sibling" rev-parse HEAD)" = "$ref"
