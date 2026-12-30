@@ -22,7 +22,7 @@ import {
   Settings2,
   Table2,
 } from 'lucide-react'
-import { fmt } from '@/lib/format'
+import { fmt, spectralCoordinate } from '@/lib/format'
 import type { MaterializedDataset, PipelineDSL } from '@/engine/types'
 import type { DatasetViewProps } from '@/components/contracts'
 import { Badge } from '@/app/components/ui/badge'
@@ -123,7 +123,9 @@ export function DatasetView({ ds, summary, onOpenConfig, cv, pipeline, onSelectT
   const [opId, setOpId] = useState('none')
   const [viewMode, setViewMode] = useState<ViewMode>('processed')
 
-  const axisLabel = summary.axisUnit === 'index' ? 'Feature index (positional axis)' : `Wavelength (${summary.axisUnit})`
+  const coordinate = spectralCoordinate(summary.axisUnit)
+  const title = coordinate.charAt(0).toUpperCase() + coordinate.slice(1)
+  const axisLabel = summary.axisUnit === 'index' ? 'Feature index (positional axis)' : `${title} (${summary.axisUnit})`
   const hasTest = summary.nTest > 0
   const isReg = ds.taskType === 'regression'
 
@@ -163,7 +165,7 @@ export function DatasetView({ ds, summary, onOpenConfig, cv, pipeline, onSelectT
           <div>
             <h3 className="font-semibold text-foreground">{summary.name || 'Dataset'}</h3>
             <Badge variant="secondary" className="mt-1 font-mono">
-              {summary.nSamples} samples × {summary.nFeatures} wavelengths
+              {summary.nSamples} samples × {summary.nFeatures} {coordinate}s
             </Badge>
           </div>
         </div>
@@ -188,7 +190,7 @@ export function DatasetView({ ds, summary, onOpenConfig, cv, pipeline, onSelectT
         <p role="status" data-dataset-missing className="mb-3 text-sm text-muted-foreground">
           {targets.length > 1 ? `nirs4all-io assembled ${targets.length} targets; all are kept. The views show “${ds.targetName}” (change it above); the target to model is chosen in the run settings of the Pipeline step. ` : ''}
           {missingViewTargets > 0 ? `${missingViewTargets} of ${ds.nSamples} samples have no value for “${ds.targetName}”: they stay in the dataset and are omitted from target statistics and colours. ` : ''}
-          {ds.missingFeatures ? `${ds.missingFeatures.cells} spectral value${ds.missingFeatures.cells === 1 ? ' is' : 's are'} missing (${ds.missingFeatures.rows} sample${ds.missingFeatures.rows === 1 ? '' : 's'}, ${ds.missingFeatures.columns} wavelength${ds.missingFeatures.columns === 1 ? '' : 's'}): they are shown as gaps in the spectra, and the ${ds.missingFeatures.rows} sample${ds.missingFeatures.rows === 1 ? '' : 's'} concerned ${ds.missingFeatures.rows === 1 ? 'is' : 'are'} left out of the computations that need complete values (preprocessing and PCA previews). ` : ''}
+          {ds.missingFeatures ? `${ds.missingFeatures.cells} spectral value${ds.missingFeatures.cells === 1 ? ' is' : 's are'} missing (${ds.missingFeatures.rows} sample${ds.missingFeatures.rows === 1 ? '' : 's'}, ${ds.missingFeatures.columns} ${coordinate}${ds.missingFeatures.columns === 1 ? '' : 's'}): they are shown as gaps in the spectra, and the ${ds.missingFeatures.rows} sample${ds.missingFeatures.rows === 1 ? '' : 's'} concerned ${ds.missingFeatures.rows === 1 ? 'is' : 'are'} left out of the computations that need complete values (preprocessing and PCA previews). ` : ''}
           No row is dropped; what a run does with missing values is chosen in its run settings.
         </p>
       )}
@@ -343,7 +345,7 @@ export function DatasetView({ ds, summary, onOpenConfig, cv, pipeline, onSelectT
             </ComposedChart>
           </ResponsiveContainer>
           <details className="mt-3 text-sm">
-            <summary>Spectra values and range by {summary.axisUnit === 'index' ? 'feature index' : 'wavelength'}</summary>
+            <summary>Spectra values and range by {summary.axisUnit === 'index' ? 'feature index' : coordinate}</summary>
             <div role="region" aria-label="Spectra display values" tabIndex={0} className="max-h-80 overflow-auto">
               <table className="w-full text-left text-xs">
                 <caption>{op.label}, {effectiveMode}, {filter} partitions. Values are display summaries of the owner output; missing values are shown as —.</caption>
@@ -435,7 +437,7 @@ export function DatasetView({ ds, summary, onOpenConfig, cv, pipeline, onSelectT
           {identitySummary.error && <p role="status" className="mb-3 text-sm">{identitySummary.error}</p>}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <Stat label="Samples" value={summary.nSamples} />
-            <Stat label={summary.axisUnit === 'index' ? 'Features (positional)' : 'Wavelengths'} value={summary.nFeatures} />
+            <Stat label={summary.axisUnit === 'index' ? 'Features (positional)' : `${title}s`} value={summary.nFeatures} />
             <Stat label="Physical samples" value={identitySummary.count ?? (identitySummary.positional ? 'Unknown (positional rows)' : 'Unavailable: invalid identity')} />
             <Stat label="Repetition column" value={ds.repetition ?? 'Not declared'} />
             <Stat label="Missing targets (train/test)" value={missingTargetCount(ds)} />
@@ -447,7 +449,7 @@ export function DatasetView({ ds, summary, onOpenConfig, cv, pipeline, onSelectT
             <Stat label="Task" value={summary.taskType} />
             <Stat label="Target" value={summary.targetName} />
             <Stat label="Targets" value={ds.targets ? targets.length : 1} />
-            <Stat label="Missing spectral values" value={ds.missingFeatures ? `${ds.missingFeatures.cells} (${ds.missingFeatures.rows} samples, ${ds.missingFeatures.columns} wavelengths)` : 0} />
+            <Stat label="Missing spectral values" value={ds.missingFeatures ? `${ds.missingFeatures.cells} (${ds.missingFeatures.rows} samples, ${ds.missingFeatures.columns} ${coordinate}s)` : 0} />
           </div>
           {targets.length > 0 && (
             <details className="mt-4 text-sm" open={targets.length > 1} data-targets-table>

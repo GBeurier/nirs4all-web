@@ -37,6 +37,7 @@ import { engine } from '@/engine/client'
 import { rtResultEnvelopeToDisplayRunResult, type RtResultWire } from '@/engine/rt-result'
 import { type ArrayDataset, type DatasetSummary, materializeArrays, summarize } from '@/data/dataset'
 import { keptMissingSpectraNotice, prepareRunDataset, renameTarget, selectDatasetTarget, setTargetTask } from '@/data/targets'
+import { spectralCoordinate } from '@/lib/format'
 import { loadSampleDataset, SAMPLES, type SampleId } from '@/data/samples'
 import { type LoadedModel, parseN4aFile } from '@/lib/n4a'
 import { applyTheme, clearServerSessionModel, hasEarlierSession, loadSession, loadTheme, saveSession, type Theme } from '@/lib/persist'
@@ -533,7 +534,7 @@ export default function App() {
             <Database className="size-3.5 text-brand-teal" />
             <span className="max-w-[14rem] truncate text-xs font-medium text-foreground">{datasetInfo?.name || dataset.targetName || 'dataset'}</span>
             <span className="font-mono text-[11px] text-muted-foreground">
-              {summary.nSamples} samples × {summary.nFeatures} wavelengths
+              {summary.nSamples} samples × {summary.nFeatures} {spectralCoordinate(summary.axisUnit)}s
             </span>
             <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] uppercase text-muted-foreground">{dataset.taskType}</span>
           </div>

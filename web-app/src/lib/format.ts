@@ -1,6 +1,8 @@
 import { getMetricDefinition, isLowerBetter } from 'nirs4all-ui/score'
 import type { Metrics, TaskType } from '@/engine/types'
 
+export const spectralCoordinate = (unit?: string) => unit === 'cm-1' ? 'wavenumber' : 'wavelength'
+
 export function fmt(v: number | undefined | null, digits = 3): string {
   if (v == null || !Number.isFinite(v)) return '—'
   if (Math.abs(v) >= 1000 || (Math.abs(v) < 0.001 && v !== 0)) return v.toExponential(2)

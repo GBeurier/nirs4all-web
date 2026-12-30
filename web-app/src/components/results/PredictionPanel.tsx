@@ -18,7 +18,7 @@ import type { PredictionPanelProps } from '@/components/contracts'
 import type { Confusion, Engine, FittedPipeline, Metrics, PredictResult, PredRow } from '@/engine/types'
 import { columnContract, type PredictionInput, readPredictionFile, readReferenceFile } from '@/data/prediction-input'
 import { classificationMetrics, regressionMetrics } from '@/engine/metrics'
-import { fmt } from '@/lib/format'
+import { fmt, spectralCoordinate } from '@/lib/format'
 import { downloadPredictionsCsv } from '@/lib/download'
 import { predictionCsv, validatePredictionResult } from '@/lib/prediction-csv'
 import { Button } from '@/app/components/ui/button'
@@ -254,7 +254,7 @@ export function PredictionPanel({ model, sourceName, targetName, engine, onImpor
             <h3 className="text-base font-semibold text-foreground">Predict on new spectra</h3>
             <p className="text-xs text-muted-foreground">
               Model: <span className="font-medium text-foreground">{sourceName}</span> ·{' '}
-              <span className="font-mono">{nFeatures}</span> wavelengths · {model.taskType}
+              <span className="font-mono">{nFeatures}</span> {spectralCoordinate(model.features?.unit)}s · {model.taskType}
             </p>
           </div>
         </div>

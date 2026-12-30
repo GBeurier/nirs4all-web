@@ -22,11 +22,17 @@ try {
   // the classification sample is the 3-class "Meat species" button
   await page.locator('button').filter({ hasText: 'Meat species' }).first().click()
   await page.waitForSelector('text=/samples ×/', { timeout: 20000 })
-  console.log('✓ NIR classification sample loaded')
+  const view = page.getByTestId('n4a-dataset-view')
+  await view.getByText('Wavenumber (cm-1)', { exact: true }).filter({ visible: true }).first().waitFor()
+  await view.getByRole('tab', { name: 'Summary', exact: true }).click()
+  await view.getByText('Wavenumbers', { exact: true }).waitFor()
+  await view.getByText('sample_id', { exact: true }).waitFor()
+  console.log('✓ FTIR classification sample loaded with wavenumbers and a repetition key')
 
   await page.locator('[data-step="pipeline"]').click()
   await page.getByRole('button', { name: /Run pipeline/i }).click()
   await page.waitForSelector('text=/CV Scores/', { timeout: 60000 })
+  await page.getByText(/60 observations; 30 physical samples/).first().waitFor()
   const body = (await page.textContent('body')) || ''
   if (!/Acc|Accuracy/i.test(body)) fail('expected Accuracy metric for classification')
   else console.log('✓ classification ran — Accuracy metric present')
