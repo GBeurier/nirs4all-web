@@ -178,12 +178,12 @@ const BY_TYPE = new Map(ALL_NODES.map((n) => [n.type, n]))
 export function nodeByType(type: string): NodeDef | undefined {
   return BY_TYPE.get(type)
 }
-export function modelsForTask(task: 'regression' | 'binary' | 'multiclass'): NodeDef[] {
+export function modelsForTask(task: 'regression' | 'binary' | 'multiclass', repeated = false): NodeDef[] {
   // Regression keeps only regression/any models. Classification adds the native
-  // classifiers (task 'binary') plus every native regressor, which classifies
-  // through one-hot targets + argmax (single-target methods refuse that natively).
+  // classifiers (task 'binary'). Only independent scans can use the separate
+  // one-hot regressor route, which lacks physical-sample label aggregation.
   if (task === 'regression') return MODEL_NODES.filter((m) => m.task === 'any' || m.task === 'regression')
-  return MODEL_NODES.filter((m) => m.task === 'any' || m.task === task || (task === 'multiclass' && m.task === 'binary') || m.native?.role === 'regressor')
+  return MODEL_NODES.filter((m) => m.task === 'any' || m.task === task || (task === 'multiclass' && m.task === 'binary') || (!repeated && m.native?.role === 'regressor'))
 }
 /** default params object for a node type (params the manifest leaves unset are omitted) */
 export function defaultParams(type: string): Record<string, unknown> {

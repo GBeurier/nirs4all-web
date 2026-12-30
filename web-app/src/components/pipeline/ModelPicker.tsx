@@ -15,6 +15,7 @@ import { iconByName } from './_helpers'
 export interface ModelPickerProps {
   model: PipelineStep
   taskType: TaskType
+  repeated?: boolean
   onChangeType: (type: string, params: Record<string, unknown>) => void
   onChangeParam: (name: string, value: ParamValue) => void
   /** optional per-param renderer (lets the Inspector pair each field with a sweep activator) */
@@ -22,8 +23,8 @@ export interface ModelPickerProps {
 }
 
 /** Terminal estimator selector + its parameters. */
-export function ModelPicker({ model, taskType, onChangeType, onChangeParam, renderParam }: ModelPickerProps) {
-  const models = modelsForTask(taskType)
+export function ModelPicker({ model, taskType, repeated, onChangeType, onChangeParam, renderParam }: ModelPickerProps) {
+  const models = modelsForTask(taskType, repeated)
   const def = nodeByType(model.type)
   const Icon = iconByName(def?.icon)
 
@@ -50,6 +51,9 @@ export function ModelPicker({ model, taskType, onChangeType, onChangeParam, rend
         </Select>
       </div>
 
+      {repeated && (
+        <p className="text-xs text-muted-foreground">For repeated scans, choose a classifier that scores each specimen once.</p>
+      )}
       {def ? (
         <div className="rounded-xl border border-border bg-muted/40 p-4">
           <div className="flex items-start gap-3">

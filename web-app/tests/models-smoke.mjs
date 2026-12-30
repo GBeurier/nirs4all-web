@@ -3,7 +3,7 @@
 // Model-only classification is deliberate: preprocessing bypassed the scheduler
 // callback and hid its incorrect one-hot target metadata in older smoke tests.
 //
-// Every n4m regressor is offered for classification (one-hot targets); the
+// Independent scans also support regressors on one-hot targets. The
 // single-target ones, and PLS-Cox (survival targets), must refuse natively with
 // the typed "could not fit … n4m error" diagnostic rather than fail silently.
 // Models with a required parameter that has no manifest default cannot run on
@@ -13,7 +13,7 @@ import { writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 
 const url = process.env.SMOKE_URL || 'http://localhost:4345/'
-const samples = (process.env.MODEL_SAMPLES || 'corn,meat').split(',')
+const samples = (process.env.MODEL_SAMPLES || 'corn,meat,anopheles').split(',')
 const sampleNames = { corn: 'Corn protein', beer: 'Beer extract', meat: 'Meat species', anopheles: 'Anopheles oocyst' }
 const timeout = Number(process.env.MODEL_TIMEOUT_MS || 180000)
 const selectedNames = process.env.MODEL_NAMES?.split(',')
@@ -25,7 +25,7 @@ const report = []
 const EXPECTED_REFUSALS = {
   // The O2PLS defaults (two predictive components, one orthogonal) need at least four targets.
   corn: new Set(['PLS Cox', 'O2PLS']),
-  meat: new Set(['PLS Cox', 'O2PLS', 'Calibration', 'Operator PLS Stack', 'Robust HPO', 'Robust PLS', 'GPR PLS', 'Componentwise Boosting']),
+  anopheles: new Set(['PLS Cox', 'O2PLS', 'Calibration', 'Operator PLS Stack', 'Robust HPO', 'Robust PLS', 'GPR PLS', 'Componentwise Boosting']),
 }
 
 // Minutes per fit in WASM with the default grids: run only when MODEL_NAMES asks for them,
@@ -52,6 +52,11 @@ try {
     await openSample(discovery, sample)
     await discovery.locator('#model-select').click()
     const offeredNames = await discovery.getByRole('option').allTextContents()
+    if (sample === 'meat') {
+      assert(!offeredNames.includes('AOM Chain Ridge PLS'))
+      assert(!offeredNames.includes('AOM PLS'))
+      assert(offeredNames.includes('PLS LDA'))
+    }
     const names = selectedNames ? offeredNames.filter((name) => selectedNames.includes(name)) : offeredNames
     await discovery.close()
     assert(names.length > 0, 'the model picker must expose models')
@@ -80,7 +85,7 @@ try {
         await page.getByRole('button', { name: /Run pipeline/i }).click()
         // Stop on an error banner as well as success, avoiding a slow timeout
         // for a caught native exception that does not reach the JS console.
-        await page.waitForFunction(() => window.__n4aLastRun || /Run refused|could not fit|n4m error/i.test(document.body.innerText), null, { timeout })
+        await page.waitForFunction(() => window.__n4aLastRun || document.querySelector('[data-run-error]'), null, { timeout })
         if (EXPECTED_REFUSALS[sample]?.has(name)) {
           const body = await page.locator('body').innerText()
           const refusal = name === 'PLS Cox' ? /PLS[-_ ]Cox.*time, event/i : name === 'O2PLS' ? /O2PLS.*needs at least 4 targets/i : /n4m error/i
@@ -89,6 +94,8 @@ try {
           console.log(`✓ ${sample}: ${name} — refused natively (${body.match(refusal)?.[0]})`)
           continue
         }
+        const error = page.locator('[data-run-error]')
+        if (await error.count()) throw new Error(await error.innerText())
         const result = await page.evaluate(() => {
           const run = window.__n4aLastRun
           if (!run) return null
@@ -112,6 +119,10 @@ try {
         assert.equal(result.lineage.dataProvider.status, 'materialized')
         for (const score of [result.cv, result.refit]) {
           assert(score.predictions.length > 0)
+          if (sample === 'meat') {
+            assert.equal(score.predictions.length, 30)
+            assert.equal(score.scoreContext.nObservations, 60)
+          }
           assert(score.predictions.every((row) => Number.isFinite(row.predicted)))
           assert.equal(new Set(score.predictions.map((row) => row.sampleId)).size, score.predictions.length)
           assert(Object.values(score.metrics).every(Number.isFinite))

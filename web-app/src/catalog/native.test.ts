@@ -77,7 +77,15 @@ describe('native catalog generated from the n4m manifest', () => {
     expect(nodeByType('n4m:preprocessing.derivatives.savitzky_golay')!.params.some((p) => p.recorded)).toBe(false)
   })
 
-  it('offers native classifiers and every native regressor for classification', () => {
+  it('offers only classifiers for repeated scans without restricting regression', () => {
+    const models = modelsForTask('multiclass', true)
+    expect(models).toContain(nodeByType('n4m:models.classification.pls_lda'))
+    expect(models.some(m => m.native?.role === 'regressor')).toBe(false)
+    expect(modelsForTask('binary', true)).toEqual(models)
+    expect(modelsForTask('regression', true)).toEqual(modelsForTask('regression'))
+  })
+
+  it('offers native classifiers and every native regressor for single-scan classification', () => {
     const classification = modelsForTask('multiclass').map((m) => m.id)
     for (const node of NATIVE_MODEL_NODES) expect(classification.includes(node.id)).toBe(true)
     expect(modelsForTask('regression').some((m) => m.native?.role === 'classifier')).toBe(false)

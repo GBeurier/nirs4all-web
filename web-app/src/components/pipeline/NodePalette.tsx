@@ -10,6 +10,7 @@ import { DND_NEW_NODE, iconByName } from './_helpers'
 export interface NodePaletteProps {
   onAdd: (type: string) => void
   taskType: TaskType
+  repeated?: boolean
   /** Limit the catalog to one category when used as an explicit chooser. */
   category?: NodeCategory
 }
@@ -45,13 +46,13 @@ const SUBCAT_LABEL: Record<string, string> = {
  * "auto" badge so users don't stack redundant preprocessing on them.
  * Styling echoes the nirs4all-formats demo (mono eyebrows, pill counts, glass).
  */
-export function NodePalette({ onAdd, taskType, category }: NodePaletteProps) {
+export function NodePalette({ onAdd, taskType, repeated, category }: NodePaletteProps) {
   const [q, setQ] = useState('')
   // Keep the catalog compact on first render. An expanded preprocessing family
   // can be taller than the canvas and push its Run action below the viewport.
   const [openManual, setOpenManual] = useState<Record<string, boolean>>({})
 
-  const models = useMemo(() => modelsForTask(taskType), [taskType])
+  const models = useMemo(() => modelsForTask(taskType, repeated), [taskType, repeated])
   const catalog = useMemo(() => ({
     split: SPLIT_NODES,
     filter: FILTER_NODES,

@@ -14,6 +14,7 @@ import type { Selection } from './CanvasFlow'
 export interface InspectorProps {
   pipeline: PipelineDSL
   taskType: TaskType
+  repeated?: boolean
   selected: Selection
   onStepParam: (id: string, name: string, value: ParamValue) => void
   onStepSweep: (id: string, param: string, sweep: ParamSweep | undefined) => void
@@ -78,7 +79,7 @@ function InspectorShell({ icon, eyebrow, title, children }: { icon: React.ReactN
 }
 
 /** Right rail of the editor: parameters for whatever node is selected on the canvas. */
-export function Inspector({ pipeline, taskType, selected, onStepParam, onStepSweep, onStepVariants, onModelType, onModelParam, onModelSweep, onSplitParam, onCv, onContainerStepParam, onContainerStepSweep, onAddContainerBranch, onRemoveContainerBranch, onSetContainerMode }: InspectorProps) {
+export function Inspector({ pipeline, taskType, repeated, selected, onStepParam, onStepSweep, onStepVariants, onModelType, onModelParam, onModelSweep, onSplitParam, onCv, onContainerStepParam, onContainerStepSweep, onAddContainerBranch, onRemoveContainerBranch, onSetContainerMode }: InspectorProps) {
   if (selected.kind === 'split') {
     const split = pipeline.split
     const def = split ? nodeByType(split.type) : undefined
@@ -286,6 +287,7 @@ export function Inspector({ pipeline, taskType, selected, onStepParam, onStepSwe
           <ModelPicker
             model={model}
             taskType={taskType}
+            repeated={repeated}
             onChangeType={onModelType}
             onChangeParam={onModelParam}
             renderParam={(p, value) => (

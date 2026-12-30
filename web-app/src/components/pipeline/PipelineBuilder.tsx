@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Download, Upload } from 'lucide-react'
 import type { PipelineBuilderProps } from '@/components/contracts'
 import type { ParamValue } from '@/catalog/types'
 import type { ContainerNode, GeneratorMode, ParamSweep, PipelineDSL, PipelineStep, StepVariant } from '@/engine/types'
+import { physicalIdentity } from '@/engine/relations'
 import { hasSearch, validationSteps } from '@/engine/core-recipe'
 import { createPreviewWorker } from '@/engine/preview-worker'
 import { WorkerEngine } from '@/engine/worker-engine'
-import { dagNodeFor, defaultParams, modelsForTask, nodeByType } from '@/catalog/nodes'
+import { dagNodeFor, defaultParams, nodeByType } from '@/catalog/nodes'
 import { findStudioPresetRecipe, importStudioPreset } from '@/catalog/studioPresets'
 import { downloadPipeline } from '@/lib/download'
 import { Button } from '@/app/components/ui/button'
@@ -249,8 +250,16 @@ export function PipelineBuilder({ dataset, pipeline, taskType, datasetLabel, run
     const pause = setTimeout(count, 300)
     return () => { clearTimeout(pause); controller.abort() }
   }, [dataset, pipeline, search])
+  const identity = useMemo(() => {
+    if (taskType === 'regression') return { repeated: false }
+    try {
+      return { repeated: physicalIdentity(dataset).repeated }
+    } catch (error) {
+      return { repeated: true, error: error instanceof Error ? error.message : String(error) }
+    }
+  }, [dataset, taskType])
   const warnings = pipelineWarnings(pipeline)
-  const shownWarnings = [blockedNotice, countError, ...warnings].filter(Boolean)
+  const shownWarnings = [blockedNotice, countError, identity.error, ...warnings].filter(Boolean)
 
   const applyPreset = (preset: PipelineDSL) => {
     onChange(preset)
@@ -300,7 +309,7 @@ export function PipelineBuilder({ dataset, pipeline, taskType, datasetLabel, run
             <DialogDescription>Choose an estimator for this {taskType} pipeline, or cancel to keep it without a model.</DialogDescription>
           </DialogHeader>
           <div className="h-[min(28rem,55dvh)] min-h-0">
-            <NodePalette category="model" taskType={taskType} onAdd={(type) => {
+            <NodePalette repeated={identity.repeated} category="model" taskType={taskType} onAdd={(type) => {
               addOperator(type)
               setChoosingModel(false)
             }} />
@@ -358,7 +367,7 @@ export function PipelineBuilder({ dataset, pipeline, taskType, datasetLabel, run
       {/* three-pane editor */}
       <div className="grid min-h-[30rem] flex-1 grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[15rem_minmax(0,1fr)_19rem]">
         <aside className="hidden rounded-2xl border border-border bg-card/70 p-3 lg:block">
-          <NodePalette onAdd={addOperator} taskType={taskType} />
+          <NodePalette repeated={identity.repeated} onAdd={addOperator} taskType={taskType} />
         </aside>
         <section className="rounded-2xl border border-border bg-card/70 p-4">
           <CanvasFlow
@@ -392,6 +401,7 @@ export function PipelineBuilder({ dataset, pipeline, taskType, datasetLabel, run
         </section>
         <aside className="min-w-0 rounded-2xl border border-border bg-card/70 p-4">
           <Inspector
+            repeated={identity.repeated}
             pipeline={pipeline}
             taskType={taskType}
             selected={selected}
@@ -415,7 +425,7 @@ export function PipelineBuilder({ dataset, pipeline, taskType, datasetLabel, run
       {/* mobile palette fallback (left palette is hidden on small screens) */}
       <div className="lg:hidden">
         <div className="rounded-2xl border border-border bg-card/70 p-3">
-          <NodePalette onAdd={addOperator} taskType={taskType} />
+          <NodePalette repeated={identity.repeated} onAdd={addOperator} taskType={taskType} />
         </div>
       </div>
     </div>

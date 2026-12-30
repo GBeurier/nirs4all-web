@@ -258,7 +258,7 @@ export async function refitWithDagMl(ds: MaterializedDataset, dsl: PipelineDSL, 
   return { fitted, pred, packageFingerprint, refitScores, physicalScore: { report, aggregated, method: String(policy.method), observations } }
 }
 
-export const PHYSICAL_CLASSIFICATION_REFUSAL = 'Repeated scans of one physical sample are supported for regression only in Web: the class outputs are per-class score columns, and native label voting needs a separate class-label output port that is not available yet. Use one scan per sample id for classification.'
+export const PHYSICAL_CLASSIFICATION_REFUSAL = 'This pipeline cannot aggregate class scores across repeated scans. Choose a classifier with cross-validation, such as PLS LDA, to score each specimen once.'
 
 export async function replayWithDagMl(model: FittedPipeline, X: Float64Array, nRows: number, nFeatures: number, backend: ModelBackend, featureNames?: string[]): Promise<Mat> {
   // Refuse a column mismatch before the owner replay. Thrown inside the PREDICT
