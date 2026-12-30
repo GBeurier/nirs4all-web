@@ -31,6 +31,9 @@ const EXPECTED_REFUSALS = {
 // with a larger MODEL_TIMEOUT_MS.
 const SLOW = new Set(['POP PLS', 'AOM PLS Superblock'])
 
+// On Anopheles a single fold can take seven minutes with 100 trees or five with ECR.
+const ANOPHELES_MINUTES = new Map([['Random forest classifier (ml.js)', 120], ['ECR', 60]])
+
 async function openSample(page, sample) {
   await page.goto(url, { waitUntil: 'load' })
   await page.locator('button').filter({ hasText: sampleNames[sample] }).first().click()
@@ -68,8 +71,7 @@ try {
         console.log(`• ${sample}: ${name} — skipped (slow with the default grid)`)
         continue
       }
-      // At the default 100 trees, each Anopheles fold can take seven minutes.
-      const minutes = sample !== 'anopheles' ? 3 : name === 'Random forest classifier (ml.js)' ? 120 : 20
+      const minutes = sample === 'anopheles' ? (ANOPHELES_MINUTES.get(name) ?? 20) : 3
       const timeout = Number(process.env.MODEL_TIMEOUT_MS || minutes * 60_000)
       const page = await browser.newPage()
       const errors = []
