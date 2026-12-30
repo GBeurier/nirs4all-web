@@ -5,8 +5,6 @@ const base = process.env.SMOKE_URL ?? 'http://127.0.0.1:4345/'
 const only = process.env.WEB_PRESETS ? new RegExp(process.env.WEB_PRESETS) : null
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] })
 let failed = 0
-// OSC takes one target; the meat sample has three classes.
-const EXPECTED_REFUSAL = { 'ultra_pls-classification-3': /OSC needs a univariate y/ }
 try {
   for (const [sample, task] of [['Corn protein', 'regression'], ['Meat species', 'classification']]) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
@@ -37,7 +35,6 @@ try {
       ]).catch((e) => `timeout: ${e.message}`)
       const seconds = ((Date.now() - started) / 1000).toFixed(1)
       if (outcome === 'ok') console.log(`✓ ${task} ${id} ran in ${seconds}s`)
-      else if (EXPECTED_REFUSAL[id]?.test(outcome)) console.log(`✓ ${task} ${id} refused as expected: ${outcome}`)
       else { console.log(`✗ ${task} ${id} ${outcome} (${seconds}s)`); failed++ }
       // Close the page and its worker instead of starting another run over an active search.
       if (outcome.startsWith('timeout:')) break
