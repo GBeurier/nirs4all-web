@@ -47,4 +47,6 @@ it('keeps the ascending Meat wavenumbers in the IO record and the reopened Web v
   expect(reopened.axisUnit).toBe('cm-1')
   expect(reopened.partitions).toEqual(ds.partitions)
   expect(reopened.sampleIds).toEqual(ds.sampleIds)
+  expect(reopened.repetition).toBe('sample_id')
+  expect(reopened.metadata).toEqual(ds.metadata)
 })

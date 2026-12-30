@@ -1,5 +1,7 @@
 import { dataset as openDataset } from 'nirs4all'
 import { expect, it } from 'vitest'
+import { defaultPipeline } from '@/catalog/build'
+import { loadSampleDataset } from '@/data/samples'
 import { fileView, ingestFiles } from '@/data/wasm-io'
 import { recipeInput } from './core-recipe'
 import { MainEngine } from './main-engine'
@@ -136,4 +138,38 @@ it('obeys sample folds with a warning and refuses missing group labels', async (
   expect(run.warnings?.join()).toContain('the 5 declared groups are not used')
   const M = csv('Mcal.csv', ['Group_ID;sample_id', ...ii.map(i => [i < 2 ? '' : i >> 2, i >> 1].join(';'))])
   await expect(engine.run((await ingestFiles([X, Y, M], 'upload')).dataset, recipe)).rejects.toThrow(/Fill in the group/)
+})
+
+it('keeps the two Meat scans together in every fit and scores each specimen once', async () => {
+  const ds = structuredClone(await loadSampleDataset('meat'))
+  expect(ds.repetition).toBe('sample_id')
+  const labels = ds.metadata!.find(column => column.name === 'sample_id')!.values.map(String)
+  const scans = ds.metadata!.find(column => column.name === 'scan_id')!.values.map(String)
+  expect(scans).toHaveLength(120)
+  expect(new Set(scans).size).toBe(120)
+  expect(scans.every(id => /^O[0-9]{3}$/.test(id))).toBe(true)
+  expect(labels.every(id => /^S[0-9]{3}$/.test(id))).toBe(true)
+  const specimens = (partition: string) => new Set(labels.filter((_, i) => ds.partitions[i] === partition))
+  const train = specimens('train'), test = specimens('test')
+  expect(train.size).toBe(30)
+  expect(test.size).toBe(30)
+  expect(new Set(labels).size).toBe(60)
+  for (const id of new Set(labels)) expect(labels.filter(label => label === id)).toHaveLength(2)
+
+  const run = await new MainEngine({ profile: 'strict-wasm', mainThread: false }).run(ds, defaultPipeline(ds.taskType, ds))
+  expect(run.folds).toHaveLength(5)
+  for (const [node, ids] of [[run.cv!, train], [run.refit, test]] as const) {
+    expect(node.scoreContext).toMatchObject({ unit: 'sample', nPhysicalSamples: 30, nObservations: 60 })
+    expect(node.predictions.map(row => row.sampleId).sort()).toEqual([...ids].sort())
+  }
+  expect(run.folds.flatMap(fold => fold.predictions.map(row => row.sampleId)).sort()).toEqual([...train].sort())
+  // Compare the actual Core fit scopes with each fold's validation specimens.
+  const pkg = JSON.parse((run.model.state as { core: string }).core).package
+  const fits = pkg.training_influence.entries.filter((entry: { kind: string }) => entry.kind === 'model_fit')
+  expect(fits).toHaveLength(run.folds.length + 1)
+  for (const [index, fold] of [...run.folds, run.refit].entries()) {
+    const validation = new Set(fold.predictions.map(row => row.sampleId))
+    const expected = labels.flatMap((id, i) => train.has(id) && !validation.has(id) ? ['s' + i] : [])
+    expect([...fits[index].physical_sample_ids].sort()).toEqual(expected.sort())
+  }
 })

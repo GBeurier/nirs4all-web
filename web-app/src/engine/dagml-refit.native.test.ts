@@ -10,7 +10,7 @@ import { loadLibn4mBackend } from './backends'
 import { DagMlEngine } from './dagml-engine'
 import { MainEngine } from './main-engine'
 import { loadDagMl } from './dagml'
-import { carrierFingerprint, refitWithDagMl, replayWithDagMl, type NativeRefitState } from './dagml-refit'
+import { PHYSICAL_CLASSIFICATION_REFUSAL, carrierFingerprint, refitWithDagMl, replayWithDagMl, type NativeRefitState } from './dagml-refit'
 import { buildNativeFolds } from './grouped-cv'
 import { datasetRelations } from './relations'
 import { trainRowsOf, testRowsOf } from './partition'
@@ -24,7 +24,7 @@ beforeAll(() => {
 })
 const pipeline: PipelineDSL = { name: 'native browser package', steps: [], model: { id: 'm', type: 'n4m:models.regularized.ridge', params: { alpha: 1 } } }
 describe('native browser full REFIT and PREDICT', () => {
-  it.each<SampleId>(['corn', 'meat'])('fits once on genuine Train and replays/export-imports %s without fitting', async (sample) => {
+  it.each<SampleId>(['corn', 'anopheles'])('fits once on genuine Train and replays/export-imports %s without fitting', async (sample) => {
     const ds = await loadSampleDataset(sample)
     const backend = await loadLibn4mBackend()
     const fit = vi.spyOn(backend, 'fit')
@@ -59,13 +59,19 @@ describe('native browser full REFIT and PREDICT', () => {
     expect((restored.state as { nativeRefit: NativeRefitState }).nativeRefit.packageJson).toBe(state.packageJson)
     const output = await new MainEngine({ profile: 'strict-wasm' }).predict(restored, input, heldout.length, ds.nFeatures, fitted.features?.names)
     expect(output.values).toHaveLength(heldout.length)
-    if (sample === 'meat') expect(output.labels?.every((label) => fitted.classes!.includes(label))).toBe(true)
+    if (ds.taskType !== 'regression') expect(output.labels?.every((label) => fitted.classes!.includes(label))).toBe(true)
     expect(fit).toHaveBeenCalledTimes(1)
     // Imported carrier mutation is refused before model calls; export cannot reseal it.
     restored.dsl.model!.params.alpha = 9
     await expect(replayWithDagMl(restored, input, heldout.length, ds.nFeatures, backend)).rejects.toThrow(/sidecar/)
     await expect(new DagMlEngine().exportModel(restored, { allowTrainingRows: false })).rejects.toThrow(/modified/)
     fit.mockRestore()
+  })
+  it('refuses Meat pairs on the direct REFIT route without native class voting', async () => {
+    const ds = await loadSampleDataset('meat')
+    const backend = await loadLibn4mBackend()
+    await expect(refitWithDagMl(ds, pipeline, backend, trainRowsOf(ds), testRowsOf(ds)))
+      .rejects.toThrow(PHYSICAL_CLASSIFICATION_REFUSAL)
   })
   it('native GroupKFold keeps whole unequal groups disjoint and validates every Train ID once', async () => {
     const ds = await loadSampleDataset('corn')

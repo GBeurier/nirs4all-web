@@ -23,3 +23,18 @@ Attribution License. Original study by O. Al-Jowder, E. K. Kemsley and
 R. H. Wilson (1997), [Mid-infrared spectroscopy and authenticity problems
 in selected meats: a feasibility study](https://doi.org/10.1016/S0308-8146(96)00289-0),
 *Food Chemistry*, 59.
+
+### Meat specimen and scan metadata
+
+Each row in `Mtrain.csv` or `Mtest.csv` identifies the corresponding spectrum
+in the same partition. The two scans of a specimen share an opaque
+`sample_id` and have different `scan_id` values. Each partition contains
+30 distinct specimens. No specimen occurs in both partitions.
+
+Matching each standardized spectrum to the standardized Quadram columns
+gave 120 distinct matches in the original spectral order. The largest
+absolute difference after standardization was below 0.000002. The part
+of the source column name before `_Run` identifies the specimen. Column
+positions distinguish observations because one pair shares a run suffix.
+Both sets of identifiers were shuffled independently to avoid encoding
+species or supplier names.

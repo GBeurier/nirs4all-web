@@ -16,7 +16,7 @@ export interface SampleInfo {
 export const SAMPLES: SampleInfo[] = [
   { id: 'corn', name: 'Corn protein', task: 'regression', hint: '80 NIR spectra · protein' },
   { id: 'beer', name: 'Beer extract', task: 'regression', hint: '60 NIR spectra · original extract' },
-  { id: 'meat', name: 'Meat species', task: 'classification', hint: '120 FTIR spectra · 3 classes' },
+  { id: 'meat', name: 'Meat species', task: 'classification', hint: '60 samples · 2 FTIR scans each · 3 classes' },
   { id: 'anopheles', name: 'Anopheles oocyst', task: 'classification', hint: '333 NIR spectra · 2 classes' },
 ]
 
@@ -65,6 +65,8 @@ const DEMOS: Record<SampleId, DemoMeta> = {
       { name: 'Ytrain.csv', text: (await import('./demo/meat/Ytrain.csv?raw')).default },
       { name: 'Xtest.csv', text: (await import('./demo/meat/Xtest.csv?raw')).default },
       { name: 'Ytest.csv', text: (await import('./demo/meat/Ytest.csv?raw')).default },
+      { name: 'Mtrain.csv', text: (await import('./demo/meat/Mtrain.csv?raw')).default },
+      { name: 'Mtest.csv', text: (await import('./demo/meat/Mtest.csv?raw')).default },
     ],
   },
   anopheles: {
