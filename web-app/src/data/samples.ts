@@ -26,7 +26,7 @@ interface DemoMeta {
   /** human target label (overrides the raw Y header) */
   targetName: string
   inference?: InferOptions
-  /** lazy loader → the four shipped CSV files (X/Y train+test) */
+  /** Lazy loader for the feature, target and optional metadata tables in each partition. */
   load: () => Promise<{ name: string; text: string }[]>
 }
 

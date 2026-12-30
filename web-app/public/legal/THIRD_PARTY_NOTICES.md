@@ -52,6 +52,11 @@ directory apply only to nirs4all-web itself; they do not replace or alter third-
 
 ## Data
 
+Select **Sample credits** under the upload area to save the demo attributions
+and the preprocessing and partition notes. This works offline as well.
+See [sample sources](https://github.com/GBeurier/nirs4all-web/blob/main/web-app/src/data/demo/SOURCES.md)
+for Eigenvector Corn, OHPL Beer, Harvard Dataverse Anopheles and Quadram Meat.
+
 The multimodal laboratory bundles a derived teaching subset of the rice seed dataset of
 Vu et al. (2020), *RGB and VIS/NIR Hyperspectral Imaging Data for 90 Rice Seed Varieties*,
 https://doi.org/10.5281/zenodo.3241923 (paper https://doi.org/10.1109/ACCESS.2020.2969847),

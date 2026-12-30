@@ -67,6 +67,12 @@ try {
     page.on('pageerror', error => errors.push(error.message))
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
     await page.goto(url)
+    if (sample === 'Corn protein') {
+      const file = page.waitForEvent('download')
+      await page.getByRole('link', { name: 'Sample credits' }).click()
+      const credits = await readFile(await (await file).path(), 'utf8')
+      assert.equal(credits, await readFile(new URL('../src/data/demo/SOURCES.md', import.meta.url), 'utf8'))
+    }
     await page.locator('button').filter({ hasText: sample }).first().click()
     await page.locator('[data-step="pipeline"]').click()
     await page.getByRole('button', { name: /Run pipeline/i }).click()

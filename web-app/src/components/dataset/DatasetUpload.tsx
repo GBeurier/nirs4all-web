@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { Upload, FileText, FileUp, Loader2, ShieldCheck, Sparkles, AlertTriangle } from 'lucide-react'
+import sampleCredits from '@/data/demo/SOURCES.md?raw'
 import { SAMPLES } from '@/data/samples'
 import { ingestFiles } from '@/data/wasm-io'
 import type { DatasetUploadProps } from '@/components/contracts'
@@ -140,6 +141,13 @@ export function DatasetUpload({ onDataset, onLoadSample, onImportModel, busy: bu
       <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
         <ShieldCheck className="h-4 w-4 text-brand-green" />
         <span>Runs entirely in your browser — no files are uploaded.</span>
+        <a
+          className="shrink-0 underline underline-offset-2 hover:text-brand-teal-d"
+          href={`data:text/markdown;charset=utf-8,${encodeURIComponent(sampleCredits)}`}
+          download="nirs4all-sample-sources.md"
+        >
+          Sample credits
+        </a>
       </div>
 
       {onImportModel && (

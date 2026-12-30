@@ -1,12 +1,42 @@
-Dataset	Tâche	Y homogénéisé	Dimensions X	Train/Test	Échantillons	Source	Licence / droits
-corn_eigenvector_nir	Régression	Protein	80 x 700	60 / 20	Grains/échantillons de maïs, NIR, bloc X1 uniquement	Eigenvector CORN : 
-https://www.eigenvector.com/data/Corn/	Pas de licence explicite détectée, usage privé/interne seulement
-malaria_anopheles_gambiae_oocyst_nir	Classification binaire	x transformé en présence/absence : 0 si oocystes absents,
-1 si présents	333 x 2151	227 / 106	Moustiques Anopheles gambiae, spectres NIR, infection malaria/oocystes	Harvard Dataverse DOI 10.7910/DVN/YD34OX	CC-BY 4.0, attribution requise, redistribution à revoir
-ohpl_beer_nir	Régression	original_extract	60 x 576	40 / 20	Échantillons de bière, spectres NIR	OHPL / nanxstats/OHPL, beer.rda	GPL-3.0 indiquée, redistribution/publication à revoir
-timeseries_viande_espece_viande_ts	Classification multiclasses	meat_species, classes codées 0, 1, 
-2	120 x 448	60 / 60	Échantillons de viande, espèces chicken/pork/turkey, spectres FTIR-ATR	Time Series Classification, Meat : 
-https://www.timeseriesclassification.com/aeon-toolkit/Meat.zip	Licence non clarifiée, usage privé/interne avant revue
+# Web sample data
+
+The demo tables include separate training and test files. The application
+licenses cover the software. Each dataset retains its own terms.
+
+## Corn protein
+
+[Eigenvector Research, Corn](https://www.eigenvector.com/data/Corn/).
+The demo uses one NIR block (X1) and the protein target, with 60 training
+and 20 test spectra across 700 wavelengths. Used with permission for this
+demo.
+
+## Beer extract
+
+L. Nørgaard, A. Saudland, J. Wagner, J. P. Nielsen, L. Munck and
+S. B. Engelsen (2000), *Interval partial least-squares regression (iPLS)*.
+Source: [OHPL beer data](https://rdrr.io/cran/OHPL/man/beer.html),
+distributed in the [OHPL package](https://cran.r-project.org/package=OHPL)
+(GPL-3). The original extract is the target for 40 training and 20 test
+spectra with 576 wavelengths from 1100 to 2250 nm.
+
+## Anopheles oocyst
+
+M. F. Maia, M. Kapulu, M. Muthui, M. G. Wagah, H. M. Fergusson, F. E. Dowell,
+F. Baldini and L. Ranford-Cartwright (2018), [Replication data for malaria
+infection detection in Anopheles gambiae](https://doi.org/10.7910/DVN/YD34OX),
+Harvard Dataverse. [Study](https://doi.org/10.1186/s12936-019-2719-9)
+and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The classification target encodes absence (0) or presence (1) of oocysts.
+The files contain 227 training and 106 test spectra at 2,151 wavelengths.
+These counts refer to spectra. The source identifiers do not establish
+the number of distinct mosquitoes.
+
+## Meat species
+
+[Meat, Time Series Classification](https://www.timeseriesclassification.com/description.php?Dataset=Meat).
+The three classes are chicken (0), pork (1) and turkey (2). The demo uses
+60 training scans and 60 test scans. The FTIR-ATR spectra are standardized
+per scan. Used with permission for this demo.
 
 ### Meat species spectral axis
 
