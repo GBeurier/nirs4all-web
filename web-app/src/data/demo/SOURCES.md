@@ -7,4 +7,19 @@ ohpl_beer_nir	Régression	original_extract	60 x 576	40 / 20	Échantillons de bi�
 timeseries_viande_espece_viande_ts	Classification multiclasses	meat_species, classes codées 0, 1, 
 2	120 x 448	60 / 60	Échantillons de viande, espèces chicken/pork/turkey, spectres FTIR-ATR	Time Series Classification, Meat : 
 https://www.timeseriesclassification.com/aeon-toolkit/Meat.zip	Licence non clarifiée, usage privé/interne avant revue
- 
+
+### Meat species spectral axis
+
+The [Quadram Institute fresh minced meat dataset](https://csr.quadram.ac.uk/example-datasets-for-download/)
+supplies the 448 wavenumbers in the first column of `MIRFreshMeats.csv`
+(`Wavenumbers`), in ascending order from 1005.3495 to 1867.864 cm⁻¹.
+These values replace the previously reconstructed descending headers in
+`meat/Xtrain.csv` and `meat/Xtest.csv`. The spectral values, column order,
+class labels and original train/test split are unchanged. The source
+contains duplicate FTIR-ATR acquisitions of 60 independent samples.
+
+Quadram Institute shares the source data under the Creative Commons
+Attribution License. Original study by O. Al-Jowder, E. K. Kemsley and
+R. H. Wilson (1997), [Mid-infrared spectroscopy and authenticity problems
+in selected meats: a feasibility study](https://doi.org/10.1016/S0308-8146(96)00289-0),
+*Food Chemistry*, 59.

@@ -1,3 +1,4 @@
+import type { InferOptions } from '@/engine/wasm/io/types/nirs4all-io'
 import type { MaterializedDataset } from '@/engine/types'
 
 // The bundled demo datasets (real NIRS/FTIR corpora — see ./demo/SOURCES.md for
@@ -24,6 +25,7 @@ interface DemoMeta {
   name: string
   /** human target label (overrides the raw Y header) */
   targetName: string
+  inference?: InferOptions
   /** lazy loader → the four shipped CSV files (X/Y train+test) */
   load: () => Promise<{ name: string; text: string }[]>
 }
@@ -52,6 +54,12 @@ const DEMOS: Record<SampleId, DemoMeta> = {
   meat: {
     name: 'Meat species (FTIR)',
     targetName: 'meat_species',
+    // The 448 FTIR-ATR headers are wavenumbers from MIRFreshMeats.csv (see demo/SOURCES.md).
+    // The same numeric range also occurs in NIR wavelength data.
+    inference: { file_params: {
+      'Xtrain.csv': { header_unit: 'cm-1' },
+      'Xtest.csv': { header_unit: 'cm-1' },
+    } },
     load: async () => [
       { name: 'Xtrain.csv', text: (await import('./demo/meat/Xtrain.csv?raw')).default },
       { name: 'Ytrain.csv', text: (await import('./demo/meat/Ytrain.csv?raw')).default },
@@ -77,7 +85,7 @@ export async function loadSampleDataset(id: SampleId = 'corn'): Promise<Material
   const encoder = new TextEncoder()
   const files = (await meta.load()).map((f) => ({ name: f.name, bytes: encoder.encode(f.text) }))
   const { ingestFiles } = await import('./wasm-io')
-  const { dataset } = await ingestFiles(files, meta.name)
+  const { dataset } = await ingestFiles(files, meta.name, {}, meta.inference)
   // The sample display name overrides the raw target header.
   const { renameTarget } = await import('./targets')
   return renameTarget(dataset, meta.targetName)

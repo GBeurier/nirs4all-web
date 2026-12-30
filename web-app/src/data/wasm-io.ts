@@ -648,8 +648,9 @@ export async function ingestFiles(
   files: NamedFile[],
   name: string,
   choice: IoProjectionChoice = {},
+  inference?: InferOptions,
 ): Promise<{ dataset: MaterializedDataset; name: string; analysis: Analysis; retained: IoRetained }> {
-  const analysis = await analyzeFiles(files)
+  const analysis = await analyzeFiles(files, inference)
   const failed = analysis.decoded.filter((d) => !d.ok).map((d) => `${d.file}: ${d.error}`)
   const unchanged = `The ${files.length} input file${files.length === 1 ? ' is' : 's are'} kept unchanged`
   // two different refusals: io could not assemble the inputs, or io did and Web cannot represent its record

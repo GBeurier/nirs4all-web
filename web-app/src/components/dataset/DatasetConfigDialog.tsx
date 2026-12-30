@@ -58,6 +58,7 @@ export function DatasetConfigDialog({ open, ds, analysis, onOpenChange, onApply 
   const [specValid, setSpecValid] = useState<{ ok: boolean; error?: string } | null>(null)
 
   const plan = analysis?.plan ?? null
+  const axisUnitDiffers = plan?.axis?.unit && plan.axis.unit !== ds.axisUnit
 
   // Re-sync local state whenever the dialog (re)opens or the dataset changes.
   useEffect(() => {
@@ -222,10 +223,11 @@ export function DatasetConfigDialog({ open, ds, analysis, onOpenChange, onApply 
                 )}
                 {plan.axis?.n ? (
                   <div className="rounded-lg bg-card px-3 py-2">
-                    <div className="text-muted-foreground">Axis</div>
+                    <div className="text-muted-foreground">{axisUnitDiffers ? 'Inferred axis' : 'Axis'}</div>
                     <div className="font-mono text-foreground">
                       {plan.axis.n} pts {plan.axis.unit ? `(${plan.axis.unit})` : ''}
                     </div>
+                    {axisUnitDiffers && <div>Loaded axis: {ds.nFeatures} pts ({ds.axisUnit})</div>}
                   </div>
                 ) : null}
               </div>
