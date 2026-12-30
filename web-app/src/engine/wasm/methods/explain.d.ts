@@ -1,3 +1,4 @@
+import type { RolePipeline } from "./rolePipeline.js";
 import { type Matrix } from "./types.js";
 import type { ModelImportanceOptions, NativeEstimator } from "./estimatorRoles.js";
 export type ExplainMethod = "exact_shap" | "permutation_shap" | "kernel_shap" | "lime" | "occlusion" | "gradient";
@@ -18,14 +19,16 @@ export interface ExplainOptions {
     limeRidge?: number;
     /** Upper bound of rows per requested batch (default 4096). */
     maxBatchRows?: number;
-    /** Sampling seed: a nonnegative integer < 2^53 (default 0). */
-    seed?: number;
+    /** Sampling seed, uint64 (default 0): a bigint for the values above Number.MAX_SAFE_INTEGER. */
+    seed?: number | bigint;
     /** "gradient" only: relative central-difference step, h_j = gradientStep * s_j (default 1e-3). */
     gradientStep?: number;
 }
 /** rows: row-major nRows x nFeatures in the explained feature space.
  *  Returns nRows x nOutputs row-major predictions. */
-export type PredictBatch = (rows: Float64Array, nRows: number, nFeatures: number) => Float64Array | number[] | Promise<Float64Array | number[]>;
+type Predictions = Float64Array | number[];
+type PredictionRequest = [rows: Float64Array, nRows: number, nFeatures: number];
+export type PredictBatch = (...request: PredictionRequest) => Predictions | Promise<Predictions>;
 /** Feature partition: featureGroup[j] in [0, nGroups) for every feature j. */
 export interface FeatureGrouping {
     featureGroup: Int32Array;
@@ -48,6 +51,10 @@ export interface ExplainModelInput {
     /** Checked between batches; aborts with DOMException "AbortError". */
     signal?: AbortSignal;
 }
+/** A model whose prediction callback can run inside a synchronous DAG controller. */
+export type ExplainModelSyncInput = Omit<ExplainModelInput, "predictBatch"> & {
+    predictBatch: (...request: PredictionRequest) => Predictions;
+};
 export interface AttributionResult {
     kind: AttributionKind;
     /** null for linear/tree. */
@@ -103,9 +110,25 @@ export interface FlatTreeEnsemble {
     /** 1/nTrees for averaging forests, 1 for boosting (default 1). */
     treeScale?: number;
 }
+/** Tracks WASM heap allocations of one call; free() releases all of them. */
+export declare class Arena {
+    private readonly ptrs;
+    alloc(bytes: number): number;
+    /** Copy an integer array into the heap as int64 (BigInt64 under WASM_BIGINT). */
+    int64(values: ArrayLike<number>): number;
+    f64(values: ArrayLike<number>): number;
+    free(): void;
+}
+export declare function readI64(ptr: number): number;
+export declare function checkMatrix(name: string, x: Matrix, allowEmptyRows?: boolean): void;
+/** A uint64 seed for an i64 slot. */
+export declare function seedValue(seed: number | bigint): bigint;
+export declare function checkIntegers(name: string, values: ArrayLike<number>, length: number): void;
 /** Explain any model through a native ask/tell session. The host predicts
  *  the requested perturbed rows with predictBatch (sync or async). */
 export declare function explainModel(input: ExplainModelInput): Promise<AttributionResult>;
+/** Explain a model whose in-process prediction callback returns immediately. */
+export declare function explainModelSync(input: ExplainModelSyncInput): AttributionResult;
 /** Exact interventional SHAP of an affine model X . coefficients + intercept. */
 export declare function linearShap(input: {
     X: Matrix;
@@ -114,6 +137,10 @@ export declare function linearShap(input: {
     reference: Float64Array;
     grouping?: FeatureGrouping;
 }): AttributionResult;
+export declare function explainLinearEstimator(estimator: NativeEstimator, X: Matrix, background: Matrix, featureGroup?: FeatureGrouping): AttributionResult;
+export declare function explainLinearPipeline(pipeline: RolePipeline, X: Matrix, background: Matrix, featureGroup?: FeatureGrouping): AttributionResult;
+/** @internal Handles stay inside their owning role for the duration of this call. */
+export declare function explainFitted(kind: "estimator" | "role_pipeline", handle: number, X: Matrix, background: Matrix, grouping?: FeatureGrouping): AttributionResult;
 /** Exact path-dependent TreeSHAP over a generic flat tree ensemble. Grouped
  *  values are sums of per-feature Shapley values, not group-game values. */
 export declare function treeShap(input: {
@@ -123,6 +150,41 @@ export declare function treeShap(input: {
 }): AttributionResult;
 /** Contiguous fixed-width partition: feature j -> group floor(j / width). */
 export declare function groupsFixedWidth(nFeatures: number, width: number): FeatureGrouping;
+/** Width of the groups when the user gives none (explain.h): 1 for "linear_shap" and "gradient",
+ *  at most 16 groups for "exact_shap", 20 columns for the others when there are more than 20. */
+export declare function defaultGroupWidth(method: ExplainMethod | "linear_shap", nFeatures: number): number;
+/** Groups of `width` neighbouring columns that never join two sources. sourceStarts holds the first
+ *  column of each source, 0 first; empty = one source. */
+export declare function groupsBySource(nFeatures: number, width: number, sourceStarts?: ArrayLike<number>): FeatureGrouping;
+/** Draw of the background: `count` of the row numbers `rows`, in rising order, or all of them.
+ *  The choice does not depend on the order of `rows`, and a larger count keeps the rows of a smaller one. */
+export declare function backgroundRows(rows: ArrayLike<number>, count: number, seed?: number | bigint): number[];
+/** Affine form f(z) = z . coefficients + intercept: the input of linearShap. */
+export interface AffineForm {
+    /** nFeatures x nOutputs. */
+    coefficients: Matrix;
+    intercept: Float64Array;
+    /** Mean row of the background. */
+    reference: Float64Array;
+}
+export interface AffineFormInput {
+    X: Matrix;
+    background: Matrix;
+    predictBatch: PredictBatch;
+    /** Largest accepted gap, times max(1, largest |prediction| of the output) (default 1e-6). */
+    tolerance?: number;
+    /** Upper bound of rows per requested batch (default 4096). */
+    maxBatchRows?: number;
+}
+export type AffineFormSyncInput = Omit<AffineFormInput, "predictBatch"> & {
+    predictBatch: ExplainModelSyncInput["predictBatch"];
+};
+/** Affine form of a model known by its predictions only: those of the mean row of the background,
+ *  then of this row with one column moved at a time. null when the model does not follow it on
+ *  every row of X and background. */
+export declare function affineForm(input: AffineFormInput): Promise<AffineForm | null>;
+/** affineForm with a prediction callback that returns immediately. */
+export declare function affineFormSync(input: AffineFormSyncInput): AffineForm | null;
 /** Partition from half-open [start, end) feature-index ranges. Range r becomes
  *  group r; every maximal uncovered run becomes one further group. */
 export declare function groupsFromRanges(nFeatures: number, ranges: ReadonlyArray<readonly [number, number]>): FeatureGrouping;
@@ -166,3 +228,4 @@ export declare function compareProfiles(profiles: Matrix, options?: {
     spearman: Matrix;
     topKJaccard: Matrix;
 };
+export {};

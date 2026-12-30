@@ -1,6 +1,6 @@
 {
   "name": "nirs4all",
-  "version": "0.7.0",
+  "version": "0.11.0",
   "description": "Portable nirs4all aggregate binding for JavaScript and WASM",
   "type": "module",
   "exports": {
@@ -8,9 +8,21 @@
       "types": "./src/index.d.ts",
       "default": "./src/index.js"
     },
+    "./host": {
+      "types": "./src/host.d.ts",
+      "default": "./src/host.js"
+    },
     "./classic-ml": {
       "types": "./src/classic-ml.d.ts",
       "default": "./src/ml-estimator-adapters.js"
+    },
+    "./methods/n4m-controller": {
+      "types": "./src/methods/n4m_controller.d.ts",
+      "default": "./src/methods/n4m_controller.mjs"
+    },
+    "./methods/n4m-source-controller": {
+      "types": "./src/methods/n4m_source_controller.d.ts",
+      "default": "./src/methods/n4m_source_controller.mjs"
     }
   },
   "types": "./src/index.d.ts",
@@ -27,9 +39,9 @@
     "build:native": "wasm-pack build ../wasm-native --target web --out-dir ../wasm/native --release",
     "prepack": "npm run build:native && node scripts/prepare-native-package.mjs",
     "test": "npm run build:native && npm run test:js && npm run typecheck",
-    "test:js": "node --test tests/*.test.js",
+    "test:js": "node --test tests/*.test.js tests/test_n4m_*.mjs",
     "qualify:archive-v2": "node scripts/qualify-archive-v2.mjs",
-    "test:v1-surface": "npm run build:native && node --test tests/index.test.js tests/archive-v2.test.js && npm run typecheck",
+    "test:v1-surface": "npm run build:native && node --test tests/values.test.js tests/products.test.js tests/archive-v2.test.js && npm run typecheck",
     "typecheck": "tsc --project tsconfig.typecheck.json"
   },
   "license": "(CECILL-2.1 OR AGPL-3.0-or-later)",
@@ -48,27 +60,30 @@
     "chemometrics",
     "wasm"
   ],
-  "dependencies": {
-    "yaml": "^2.9.0"
-  },
   "devDependencies": {
-    "@nirs4all/io-wasm": "^0.4.0",
+    "@nirs4all/io-wasm": "^0.8.0",
     "@tensorflow/tfjs": "^3.21.0",
-    "dag-ml-wasm": "^0.5.0",
+    "dag-ml-wasm": "^0.13.0",
     "ml": "^8.0.0",
+    "ml-cart": "^2.1.1",
+    "ml-knn": "^3.0.0",
+    "ml-pca": "^4.1.1",
     "ml-random-forest": "^2.1.0",
     "scikitjs": "^1.24.0",
     "typescript": "5.9.3"
   },
   "peerDependencies": {
-    "@nirs4all/datasets-wasm": "^0.4.0",
-    "@nirs4all/formats-wasm": "^0.3.0",
-    "@nirs4all/io-wasm": "^0.4.0",
-    "@nirs4all/methods": "~1.5.0",
+    "@nirs4all/datasets-wasm": "^0.5.0",
+    "@nirs4all/formats-wasm": "^0.6.0",
+    "@nirs4all/io-wasm": "^0.8.0",
+    "@nirs4all/methods": "~1.11.0",
     "@tensorflow/tfjs": "^3.21.0",
-    "dag-ml-data-wasm": "^0.2.0",
-    "dag-ml-wasm": "^0.5.0",
+    "dag-ml-data-wasm": "^0.4.0",
+    "dag-ml-wasm": "^0.13.0",
     "ml": "^8.0.0",
+    "ml-cart": "^2.1.1",
+    "ml-knn": "^3.0.0",
+    "ml-pca": "^4.1.1",
     "ml-random-forest": "^2.1.0",
     "scikitjs": "^1.24.0"
   },
@@ -95,6 +110,15 @@
       "optional": true
     },
     "ml": {
+      "optional": true
+    },
+    "ml-cart": {
+      "optional": true
+    },
+    "ml-knn": {
+      "optional": true
+    },
+    "ml-pca": {
       "optional": true
     },
     "scikitjs": {

@@ -6,11 +6,11 @@ export { preflightPca, preflightRepeatability, preflightSummary, preflightNeares
 export { Config } from "./config.js";
 export { Model, fitPls, predictPls, fitModel, predictModel, fitAom, fitAomChain, fitPop, fitAomRidge, fitAomStack, computeSplit, computeSplitIndices, type PlsModel, type FittedModel, type AomModel, type AomChainDescriptor, type AomChainModel, type PopModel, type AomRidgeOptions, type AomStackOptions, type SplitKind, type SplitOptions, type SplitIndices } from "./model.js";
 export { ppCreate, ppFit, ppTransform, ppGetState, ppSetState, ppDestroy, type PpOperator, } from "./preprocessing.js";
-export { MethodResult } from "./methodResult.js";
+export { MethodResult, type MethodResultKind, type TypedResultEntry } from "./methodResult.js";
 export { NativeModel, type ComponentResolution } from "./nativeModel.js";
-export { NativeEstimator, NativeMethod, NativeProcedure, manifest, methodClass, type AffineCoefficients, type LatentStructure, type ModelImportanceKind, type ModelImportanceOptions, type Augmenter, type Classifier, type FitInputs, type Fold, type ParamType, type ParamValue, type ProbabilisticClassifier, type Procedure, type ProcedureOutput, type Regressor, type SampleFilter, type Selector, type Splitter, type TargetMixingAugmenter, type Transformer } from "./estimatorRoles.js";
+export { NativeEstimator, NativeMethod, NativeProcedure, manifest, methodClass, type AffineCoefficients, type LatentStructure, type ModelImportanceKind, type ModelImportanceOptions, type OutputColumns, type Augmenter, type Classifier, type FitInputs, type Fold, type InvertibleTransformer, type ParamType, type ParamValue, type ProbabilisticClassifier, type Procedure, type ProcedureOutput, type ProcedureResult, type Regressor, type SampleFilter, type Selector, type Splitter, type TargetMixingAugmenter, type TargetMixingResult, type Transformer } from "./estimatorRoles.js";
 export * from "./estimatorRolesGenerated.js";
-export { RolePipeline, type ClassLabel, type PipelineRole, type RolePipelineState, type RolePipelineStepInfo, type RoleStep } from "./rolePipeline.js";
+export { RolePipeline, type ClassLabel, type PipelineRole, type RolePipelineState, type RolePipelineStepInfo, type RoleStep, type TransformInputs } from "./rolePipeline.js";
 export { MultimodalPipeline, MultimodalClassifierPipeline, type MultimodalClassLabel, type MultimodalRecipe, type MultimodalSourceSchema, type MultimodalSourceSchemas, type MultimodalBlocks, type RawTensor } from "./multimodalPipeline.js";
 export { splitNative, type NativeSplitterKind, type NativeSplitterOptions, type NativeSplitIndices } from "./nativeSplitter.js";
 export { augmentNative, type NativeAugmentationKind } from "./nativeAugmentation.js";
@@ -20,8 +20,12 @@ export { inspectN4mm, SERIALIZED_MODEL_INFO_SCHEMA_V1, SERIALIZED_MODEL_CAPABILI
 export { Status, Dtype, Algorithm, Solver, Deflation, ModelArray, N4mError, type Matrix, } from "./types.js";
 /** ABI / project version reported by the loaded WASM module. */
 export declare function version(): string;
+/** Git revision the loaded WASM module was built from, or "" when none was recorded. */
+export declare function gitRevision(): string;
 /** ABI MAJOR.MINOR.PATCH triple. */
 export declare function abiVersion(): readonly [number, number, number];
-export { rank, type RankingMethod, type RankingOptions, type RankingCandidate, type RankingResult } from "./ranking.js";
-export { mixedEffects, fanova, normalizeLoss, type MixedEffectsOptions, type MixedEffectsResult, type FanovaOptions, type FanovaResult } from "./componentAnalysis.js";
-export { explainModel, linearShap, treeShap, groupsFixedWidth, groupsFromRanges, summarizeAttributions, perturbRows, modelImportance, aggregateProfile, compareProfiles, type ProfileAggregation, type ExplainMethod, type ExplainBaseline, type AttributionKind, type ExplainOptions, type PredictBatch, type FeatureGrouping, type ExplainModelInput, type AttributionResult, type FlatTreeEnsemble } from "./explain.js";
+export { rank, type RankingMethod, type RankingOptions, type RankingCandidate, type RankingResult, pairedRelativeGain, type RelativeGainResult } from "./ranking.js";
+export { mixedEffects, fanova, normalizeLoss, type MixedEffectsOptions, type MixedEffectsResult, type FanovaOptions, type FanovaResult, type IntegerOption } from "./componentAnalysis.js";
+export { explainModel, explainModelSync, linearShap, explainLinearEstimator, explainLinearPipeline, treeShap, groupsFixedWidth, groupsFromRanges, defaultGroupWidth, groupsBySource, backgroundRows, affineForm, affineFormSync, type AffineForm, type AffineFormInput, type AffineFormSyncInput, summarizeAttributions, perturbRows, modelImportance, aggregateProfile, compareProfiles, type ProfileAggregation, type ExplainMethod, type ExplainBaseline, type AttributionKind, type ExplainOptions, type PredictBatch, type FeatureGrouping, type ExplainModelInput, type ExplainModelSyncInput, type AttributionResult, type FlatTreeEnsemble } from "./explain.js";
+export { TransferChoiceSession, transferChoice, transferChoiceDefaultCandidates, type TransferChoiceOptions, type TransferCandidate, type RankedChain, type TransferRanking } from "./transferChoice.js";
+export { CompositeFilter, type CompositeFilterSpec, type CompositeFilterResult } from "./compositeFilter.js";

@@ -1,19 +1,19 @@
 {
   "schema": "nirs4all-web.public-npm-acquisition.v1",
   "package": "dag-ml-data-wasm",
-  "version": "0.2.16",
+  "version": "0.4.0",
   "source": {
     "repository": "https://github.com/GBeurier/dag-ml-data",
-    "commit": "eb2ad7835ca85feebf6f626d9f43f61575a1c9a9",
-    "tree": "8bbccfcf7194f33eea6df14c9bb64bea2e262d63"
+    "commit": "105127a8ba26187f06ad18c34ce9daa5bf0c3843",
+    "tree": "a58ef3cd7ee987325dc869886a26f3673ab7e452"
   },
   "acquisition": {
-    "metadata_url": "https://registry.npmjs.org/dag-ml-data-wasm/0.2.16",
-    "tarball_url": "https://registry.npmjs.org/dag-ml-data-wasm/-/dag-ml-data-wasm-0.2.16.tgz",
-    "size": 413308,
-    "sha256": "77404d717d139d96f4a2d4a1af4f5f36f206f538d0fdf0fa25ea2e6820f88c48",
-    "sha1": "70fc78644661a394f5a1d0194313cff8c11154a8",
-    "integrity": "sha512-fBgbZHiBfNvd82kJnrhV2l1xVUPM9jJ9i0ftg/Hkqe0s3CGlTl+LfNc1vBa2Y1Yct4+EFJXa4PK76w+PCy//ZA=="
+    "metadata_url": "https://registry.npmjs.org/dag-ml-data-wasm/0.4.0",
+    "tarball_url": "https://registry.npmjs.org/dag-ml-data-wasm/-/dag-ml-data-wasm-0.4.0.tgz",
+    "size": 412290,
+    "sha256": "d14f0b812c20a846d0bcba847da6b173d1bd64df2bc34cafe4ceb88c18011f06",
+    "sha1": "cf129fb39937767563d8cab3b123e79442eee64d",
+    "integrity": "sha512-VB7QyKjbuyYDp+egr5fb5ZuNc7WAqUY9Y3IqxdiYjNYSPvNtDhy9eu6ZPWJZ8I/MlNUZRlKifqjFZE4dDKlBaQ=="
   },
   "reproducibility": {
     "performed_by_web": true,
@@ -23,6 +23,14 @@
     "LICENSE": {
       "size": 34020,
       "sha256": "d8a6cc31abc16b6748c7a21f21611f5a1ec33f67d22ca23d7da1c19b95496bee"
+    },
+    "package.json": {
+      "size": 745,
+      "sha256": "09838f7e303bed73d8ceeb2982a66a44e90dec28da8730abccbdad9b9e6dc6c2"
+    },
+    "README.md": {
+      "size": 2465,
+      "sha256": "471b5bc0070411c82674a24fb776efeb00a44f27d821a8327c6d9536145555b0"
     },
     "LICENSES/AGPL-3.0-or-later.txt": {
       "size": 34020,
@@ -48,37 +56,29 @@
       "size": 1421,
       "sha256": "de862d775334ff3cf60df5a4f2bde6a08bd0aac0add477212d94f82989e3a2a3"
     },
-    "README.md": {
-      "size": 2465,
-      "sha256": "471b5bc0070411c82674a24fb776efeb00a44f27d821a8327c6d9536145555b0"
-    },
     "THIRD_PARTY_NOTICES.md": {
       "size": 1583,
       "sha256": "d4e03627160b905122799e578ed8e1288969a70f47488db402cf55c5e2bb633e"
     },
+    "LICENSING_FR.md": {
+      "size": 1536,
+      "sha256": "cf4da85268262def2eb370b379d0d52d7bea3dc347a67ddc53ef108b914df68d"
+    },
     "dag_ml_data_wasm.d.ts": {
-      "size": 9920,
-      "sha256": "f217d639f912a7d57827bb5aec8ee9d0d2a7f9ea77345dde13712d8b82de843a"
+      "size": 9884,
+      "sha256": "10d47ea7caf91d103d1c545df4ce3b290c0bdf4d5df13bcc0b510312ba6ceb21"
     },
     "dag_ml_data_wasm.js": {
-      "size": 34259,
-      "sha256": "5be5dc737cbd978badb261c60e7e8fd6bf511109018f7f73ce0f1084417eed5d"
+      "size": 34082,
+      "sha256": "f95b966c630eba0f57c7b3f88b68c15df81628ee03e188fcdaa88750f513a2d3"
     },
     "dag_ml_data_wasm_bg.wasm": {
-      "size": 2090928,
-      "sha256": "7e135079d4e27b0290eb88313122a9d79faa98c178f70caf0575949721d47965"
-    },
-    "package.json": {
-      "size": 746,
-      "sha256": "75f08000f3be730d900048452cdded440acb6ff083c734e60dd5922136d7055d"
+      "size": 2109921,
+      "sha256": "522c09115819f98c7540a0e899db720259ab0e81716b11e7189c0a26f56cab9d"
     },
     "dag_ml_data_wasm_bg.wasm.d.ts": {
       "size": 4363,
       "sha256": "9f6716d8350aa14b8cbc2b57e0ff3bc987ca3849b6557447310db5041017390c"
-    },
-    "LICENSING_FR.md": {
-      "size": 1536,
-      "sha256": "cf4da85268262def2eb370b379d0d52d7bea3dc347a67ddc53ef108b914df68d"
     }
   },
   "build": {
@@ -91,7 +91,7 @@
     ],
     "wasm_bindgen": "0.2.126",
     "rustc": "rustc 1.96.0 (ac68faa20 2026-05-25)",
-    "lock_sha256": "2e9c8ce5da8e72060595679772b578cd9994c5b89a8160611cde1dff1dd2aa2a",
+    "lock_sha256": "b9451ef50bf0a31d565181450320f21999d1ab934aa08825d9d4a42659f6dddc",
     "executions": 1,
     "independent_rebuild_claimed": false
   }

@@ -45,9 +45,10 @@ export interface FittedModel {
  * @param Y row-major (n × q) target matrix.
  * @param n_components number of latent components (used by the PLS family).
  * @param params positional hyper-parameter vector for the model. For
- *   GroupSparsePLS this is `[group_lambda, ...group_assignment]`, with exactly
- *   one non-negative integer group ID per input feature; no implicit grouping
- *   is applied.
+ *   GroupSparsePLS this is `[keep_groups, ...group_assignment]`, with exactly
+ *   one non-negative integer group ID per input feature. The count applies to
+ *   every component. Zero keeps all groups. The fit uses scaled regression
+ *   mode. For ContinuumRegression, use `[alpha]` with alpha in [0, 1).
  */
 export declare function fitModel(model: string, X: Matrix, Y: Matrix, n_components: number, params?: number[]): FittedModel;
 /** Predict from a fitted {@link FittedModel} for new X (row-major n_new × p). */
@@ -101,10 +102,10 @@ export declare function fitAomChain(X: Matrix, Y: Matrix, descriptor: AomChainDe
  * @param nFolds internal-CV fold count for the operator screen.
  * @param seed reserved (the contiguous-fold partition is deterministic).
  * @param operatorKinds optional `n4m_operator_kind_t` bank override; when
- *   omitted a default strict bank (identity / detrend / SG smooth / SG
- *   derivative / finite-difference) is screened.
+ *   omitted the compact bank of the AOM paper (arXiv 2605.13587) is screened,
+ *   as in the estimator role.
  */
-export declare function fitAom(X: Matrix, Y: Matrix, maxComponents: number, nFolds?: number, seed?: number, operatorKinds?: number[]): AomModel;
+export declare function fitAom(X: Matrix, Y: Matrix, maxComponents?: number, nFolds?: number, seed?: number, operatorKinds?: number[]): AomModel;
 /** A fitted POP-PLS model — a {@link FittedModel} (so {@link predictModel}
  *  works unchanged) plus the per-component screen result. Its `intercept` is a
  *  genuine input-space intercept and its `xMean` / `yMean` are zero, so
@@ -133,10 +134,10 @@ export interface PopModel extends FittedModel {
  * @param nFolds internal-CV fold count for the operator screen.
  * @param seed reserved (the contiguous-fold partition is deterministic).
  * @param operatorKinds optional `n4m_operator_kind_t` bank override; when
- *   omitted a default strict bank (identity / detrend / SG smooth / SG
- *   derivative / finite-difference) is screened.
+ *   omitted the compact bank of the AOM paper (arXiv 2605.13587) is screened,
+ *   as in the estimator role.
  */
-export declare function fitPop(X: Matrix, Y: Matrix, maxComponents: number, nFolds?: number, seed?: number, operatorKinds?: number[]): PopModel;
+export declare function fitPop(X: Matrix, Y: Matrix, maxComponents?: number, nFolds?: number, seed?: number, operatorKinds?: number[]): PopModel;
 /** Options for the AOM Ridge simplex blender. */
 export interface AomRidgeOptions {
     /** operator/chain bank profile: 0 = compact, 1 = wide (default 0). */
@@ -216,7 +217,10 @@ export declare function computeSplitIndices(kind: SplitKind, X: Matrix, Y: Matri
 export declare class Model {
     private _data;
     private constructor();
-    static fit(_ctx: unknown, _cfg: unknown, X: Matrix, Y: Matrix, n_components?: number): Model;
+    /** Fit with the settings made on `cfg`. A setting that was never made is the one of
+     *  {@link fitPls}: SIMPLS, X and Y centred and scaled, and 3 components.
+     *  `n_components`, when given, wins over `cfg.setNComponents`. */
+    static fit(ctx: unknown, cfg: unknown, X: Matrix, Y: Matrix, n_components?: number): Model;
     predict(_ctx: unknown, X_new: Matrix): Matrix;
     get coefficients(): Float64Array;
     get xMean(): Float64Array;

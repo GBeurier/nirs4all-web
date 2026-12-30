@@ -1,66 +1,89 @@
-// Exact SDK snapshot transport with native experiment semantic gates.
-import { openExperiment } from './result-view.js';
-import { loadArchiveV2Native } from './archive-v2.js';
+// A workspace on the disk. Core reads and writes it, and one that is broken is refused.
+import { ask, call, fullPath, isPath, needsNode } from './core.js';
+import { answered, exactJson, object, optional, textOf, tokens } from './json.js';
+import { recipeText } from './recipe.js';
 
-const decoder = new TextDecoder('utf-8', { fatal: true });
-function member(name) {
-  if (typeof name !== 'string' || !name || /[\\:]/u.test(name) || name.startsWith('/')
-      || name.split('/').some(part => ['', '.', '..'].includes(part))) throw new TypeError('Invalid workspace member path');
+/** One operation of Core on a workspace: `list`, `find_runs`, `query`, `read_record`... `fields` are those of the
+ * operation in snake_case, `read_only`, and `expected_revision` and `expected_workspace_id`, which refuse a
+ * workspace that has changed. */
+export async function workspace(path, operation, fields) {
+  needsNode('a workspace');
+  const { read_only = false, ...given } = fields ?? {}, root = {}, members = { name: optional(operation) };
+  Object.assign(root, pins(path));
+  for (const [name, value] of Object.entries(given)) {
+    const into = ['expected_revision', 'expected_workspace_id', 'at_revision'].includes(name) ? root : members;
+    into[name] = ['destination', 'source', 'artifact', 'archive'].includes(name) ? optional(await fullPath(value))
+      : name === 'pipeline' ? await recipeText(value) : name === 'source_policies' ? exactJson([value].flat(), true) : optional(value);
+  }
+  const { text } = await ask('workspace', { schema: '"nirs4all.native-workspace.v1"', read_only: String(Boolean(read_only)), operation: object(members), ...root },
+    { flags: { workspace: await fullPath(typeof path === 'string' ? path : path.path), methods_library: process.env.N4M_LIBRARY_PATH || process.env.N4M_LIB_PATH } });
+  const answer = tokens(text);
+  if (typeof path !== 'string' && given.at_revision === undefined) path.revision = answered(exactJson(answer.revision));
+  return answered(exactJson(answer.result ?? null));
 }
 
-/** Open exact SDK SQLite/Parquet bytes and native experiments without a DB decoder.
- * The SDK gateway validates relational/Parquet consistency before exporting.
- * Here each native prediction/model closes independently through DAG's gate.
- */
-export async function openWorkspace(indexBytes, members) {
-  if (!(indexBytes instanceof Uint8Array)) throw new TypeError('Workspace index requires bytes');
-  if (indexBytes.length > 1024 * 1024) throw new RangeError('Workspace index exceeds limits');
-  const retainedIndex = new Uint8Array(indexBytes);
-  const index = JSON.parse(decoder.decode(retainedIndex));
-  if (index.schema !== 'nirs4all.workspace.v1' || !Number.isInteger(index.sdk_schema_version)
-      || !index.runs || !index.files || !Object.hasOwn(index.files, 'store.sqlite')) throw new TypeError('Unsupported SDK workspace snapshot');
-  const native = await loadArchiveV2Native();
-  let total = 0;
-  const inventory = Object.create(null);
-  Object.keys(index.files).forEach(member);
-  if (!members || Object.keys(members).length !== Object.keys(index.files).length
-      || Object.keys(members).some(name => !Object.hasOwn(index.files, name))) throw new TypeError('Workspace inventory includes unlisted members');
-  if (Object.keys(index.files).length > 4096) throw new RangeError('Workspace inventory exceeds limits');
-  for (const [path, digest] of Object.entries(index.files)) {
-    member(path);
-    if (/-wal$|-shm$/u.test(path)) throw new TypeError("Workspace inventory contains an active SQLite journal");
-    const value = members[path];
-    if (!(value instanceof Uint8Array) || native.sha256_bytes(value) !== digest) throw new TypeError('Workspace member integrity mismatch');
-    total += value.length;
-    if (total > 1024 * 1024 * 1024) throw new RangeError('Workspace inventory exceeds limits');
-    inventory[path] = new Uint8Array(value);
-  }
-  if (total > 1024 * 1024 * 1024 || Object.keys(index.files).length > 4096) throw new RangeError('Workspace inventory exceeds limits');
-  const experiments = new Map();
-  for (const [run, record] of Object.entries(index.runs)) {
-    member(record.path);
-    const prefix = record.path + '/';
-    const subset = Object.fromEntries(Object.entries(index.files).filter(([path]) => path.startsWith(prefix))
-      .map(([path]) => [path.slice(prefix.length), inventory[path]]));
-    const experiment = await openExperiment(subset['experiment.json'], subset);
-    if (experiment.runId !== run || typeof record.sdk_run_id !== 'string') throw new TypeError('Workspace native run differs from experiment');
-    experiments.set(run, experiment);
-  }
-  // Snapshot all retained bytes; later mutation of the supplied buffers cannot
-  // change an already-validated session's export or predictions.
+/** A new workspace in the folder `path`, with a name for the project. */
+export async function create_workspace(path, project_id = 'workspace') {
+  await workspace(path, 'create', { project_id });
+  return open_workspace(path);
+}
 
-  let closed = false;
-  function requireOpen() { if (closed) throw new Error('Workspace is closed'); }
-  return Object.freeze({
-    validationLevel: 'hashed_sdk_snapshot_and_native_experiments',
-    sdkSchemaVersion: index.sdk_schema_version,
-    get closed() { return closed; },
-    close() { closed = true; },
-    runs() { requireOpen(); return [...experiments].map(([runId, view]) => ({ runId,
-      sdkRunId: index.runs[runId].sdk_run_id, winnerVariantId: view.winnerVariantId, variantIds: [...view.variantIds] })); },
-    compare(runId, query) { requireOpen(); const view = experiments.get(runId); if (!view) throw new RangeError('Unknown run'); return view.compare(query); },
-    predictions(runId, query) { requireOpen(); const view = experiments.get(runId); if (!view) throw new RangeError('Unknown run'); return view.predictions(query); },
-    async predictMethods(runId, data, options) { requireOpen(); const view = experiments.get(runId); if (!view) throw new RangeError('Unknown run'); return view.predictMethods(data, options); },
-    export() { requireOpen(); return { indexBytes: new Uint8Array(retainedIndex), members: Object.fromEntries(Object.entries(inventory).map(([path, value]) => [path, new Uint8Array(value)])) }; },
-  });
+/** Check a workspace and all its files. `results`, `model` and `workspace` read it. */
+export async function open_workspace(path) {
+  needsNode('a workspace');
+  const folder = await fullPath(path), request = '{"schema":"nirs4all.native-workspace.v1","read_only":true,"operation":{"name":"list","verify_objects":true}}';
+  const { workspace_id, revision, result } = await call('workspace', request, { flags: { workspace: folder } });
+  if (result.unsupported?.length) console.warn(`The workspace holds entries of another version of nirs4all that cannot be read: ${JSON.stringify(result.unsupported)}`);
+  return { kind: 'workspace', path: folder, workspace_id, revision };
+}
+
+/** Unpack a workspace that the operation `pack` of `workspace` wrote, into the folder `path`. */
+export async function import_workspace(archive, path) {
+  await workspace(path, 'unpack', { archive });
+  return open_workspace(path);
+}
+
+/** Write the scores, the predictions and the model of a run in a new folder. `run` is the result of `run`,
+ * or a folder of results with the file of its model. */
+export async function save_experiment(object, destination, model_archive) {
+  needsNode('a folder');
+  const folder = await fullPath(destination);
+  if (isPath(object)) await ask('save_experiment', undefined, { flags: { input: await fullPath(object), destination: folder, archive: await fullPath(model_archive) } });
+  else {
+    const { source } = await import('./model.js');
+    await ask('save_experiment', (await source(object)).model, { flags: { destination: folder } });
+  }
+  return open_experiment(folder);
+}
+
+/** Open this folder. `results` reads its scores, and `model` is the path of its `.n4a` file. A page
+ * gives the bytes of experiment.json, the three files under results/ and model.n4a when the index names it. */
+export async function open_experiment(path) {
+  if (typeof path !== 'string') {
+    const { pageResults } = await import('./page.js');
+    return Object.assign(answered(await pageResults(path)), { kind: 'experiment', model: path['model.n4a'] });
+  }
+  needsNode('a folder');
+  const folder = await fullPath(path), { existsSync } = await import('node:fs'), file = await fullPath(`${folder}/model.n4a`);
+  return Object.assign(await call('open_experiment', undefined, { flags: { input: folder } }), { kind: 'experiment', path: folder, model: existsSync(file) ? file : undefined });
+}
+
+function pins(space) {
+  if (typeof space !== 'string') return { expected_workspace_id: optional(space.workspace_id), opened_revision: optional(space.revision) };
+}
+
+/** Keep an answer of Core in a workspace, with the profile that every language reads. Gives the name of the record. */
+export async function saveRecord(space, profile, value, { name = '', id, metadata = {} } = {}) {
+  needsNode('a workspace');
+  const flags = { workspace: await fullPath(space.path ?? space) };
+  const input = { workspace: space.path && object(pins(space)), record_id: optional(id), name: JSON.stringify(name), metadata: exactJson(metadata, true), result: textOf(value) };
+  const saved = await call(profile === 'conformal' ? 'save_workspace_calibrated_result' : 'save_workspace_robustness_report', input, { flags });
+  if (space.path) space.revision = saved.revision;
+  return saved.record_id;
+}
+
+export async function loadRecord(space, profile, record_id) {
+  needsNode('a workspace');
+  const flags = { workspace: await fullPath(space.path ?? space), record_id };
+  return call(profile === 'conformal' ? 'load_workspace_calibrated_result' : 'load_workspace_robustness_report', pins(space), { flags });
 }

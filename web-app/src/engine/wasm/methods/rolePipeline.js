@@ -4,9 +4,10 @@
 // classifier). Recipe validation, fit-input routing, the feature-name check
 // and the per-step N4ME states are native (n4m_role_pipeline_*); this file
 // marshals only. Class label tables stay here, as the other bindings do, and
-// follow the shared label contract (docs/abi/estimator_roles_design.md).
+// follow the shared label contract (docs/abi/estimator_roles.md).
+import { explainFitted } from "./explain.js";
 import { checkStatus, getModule, makeMatrixView } from "./ffi.js";
-import { cString, methodClass, nativeParams, readI64, withContext, withFitInputs, } from "./estimatorRoles.js";
+import { NativeEstimator, cString, checkKeys, methodClass, nativeParams, readI64, withContext, withFitInputs, } from "./estimatorRoles.js";
 const ROLES = {
     1: "transformer", 2: "regressor", 4: "classifier", 8: "selector", 16: "sample_filter",
 };
@@ -178,7 +179,25 @@ export class RolePipeline {
             allocs.forEach((a) => a.free());
         }
         pipeline.publish(handle, options.featureNames, classNames);
+        pipeline.writeFormerDefaults(payloads);
         return pipeline;
+    }
+    /** Writes in `steps` the former defaults that states of release 1.10 hold for unset parameters. */
+    writeFormerDefaults(payloads) {
+        this.stepsInfo().forEach(({ stateIndex }, i) => {
+            if (stateIndex < 0)
+                return;
+            const { methodId, params } = parseStep(this.steps[i]);
+            const method = new (methodClass(methodId))();
+            method.params = params;
+            const defaults = method.getParams();
+            const state = NativeEstimator.fromN4me(payloads[stateIndex]);
+            const former = Object.entries(state.params).filter(([name, value]) => params[name] === undefined && JSON.stringify(value) !== JSON.stringify(defaults[name]));
+            state.dispose();
+            if (former.length === 0)
+                return;
+            this.steps[i] = { methodId, params: { ...params, ...Object.fromEntries(former) } };
+        });
     }
     get fitted() {
         return this.ptr !== 0;
@@ -190,8 +209,10 @@ export class RolePipeline {
     /**
      * Fits every step natively. y holds responses for a final regressor (a
      * vector or a row-major matrix) or class labels for a final classifier;
-     * featureNames are stored and checked at every later call. Returns this;
-     * on failure the previous fit is kept.
+     * featureNames are stored and checked at every later call. The other
+     * inputs reach the steps whose manifest declares them; the native core
+     * refuses those no step uses, and `draws` (ABI 2.29) reaching more than
+     * one step. Returns this; on failure the previous fit is kept.
      */
     fit(X, y, inputs = {}) {
         const m = getModule();
@@ -219,13 +240,64 @@ export class RolePipeline {
         }
         return this;
     }
+    /**
+     * Training keep mask of the last fit (ABI 2.27, n4m_role_pipeline_fit_keep_mask):
+     * one entry per row given to fit, true when every sample filter kept it. A
+     * pipeline restored with fromStates has none (refused).
+     */
+    fitKeepMask(rows) {
+        const m = getModule();
+        const handle = this.handle();
+        if (!Number.isSafeInteger(rows) || rows < 1)
+            throw new RangeError(`rows must be a positive integer, got ${rows}`);
+        const buf = m._malloc(rows);
+        try {
+            withContext((ctx) => {
+                checkStatus(m.ccall("n4m_role_pipeline_fit_keep_mask", "number", ["number", "number", "number", "i64"], [ctx, handle, buf, BigInt(rows)]), ctx);
+            });
+            return Array.from(m.HEAPU8.subarray(buf, buf + rows), (v) => v !== 0);
+        }
+        finally {
+            m._free(buf);
+        }
+    }
     /** Predictions of a final regressor. */
     predict(X, featureNames) {
         return this.matrixOp("n4m_role_pipeline_predict", "n4m_role_pipeline_n_outputs", X, featureNames);
     }
-    /** Rows after the transformers and selectors (the final step's input). */
-    transform(X, featureNames) {
-        return this.matrixOp("n4m_role_pipeline_transform", "n4m_role_pipeline_transform_cols", X, featureNames);
+    /**
+     * Rows after the transformers and selectors (the final step's input). With
+     * `inputs.externalParameter` (ABI 2.28, one finite value per row of X),
+     * regression-mode EPO applies the same fitted projection.
+     */
+    transform(X, featureNames, inputs = {}) {
+        checkKeys(inputs, ["externalParameter"], "transform input");
+        if (inputs.externalParameter === undefined) {
+            return this.matrixOp("n4m_role_pipeline_transform", "n4m_role_pipeline_transform_cols", X, featureNames);
+        }
+        const m = getModule();
+        const handle = this.handle();
+        const widthPtr = m._malloc(8);
+        const allocs = [];
+        try {
+            checkStatus(m.ccall("n4m_role_pipeline_transform_cols", "number", ["number", "number"], [handle, widthPtr]));
+            const cols = readI64(widthPtr);
+            const ov = makeMatrixView(new Float64Array(X.rows * cols), X.rows, cols);
+            try {
+                withFitInputs(X, undefined, false, { externalParameter: inputs.externalParameter }, (struct) => withContext((ctx) => {
+                    this.checkFeatures(ctx, X, featureNames, allocs);
+                    checkStatus(m.ccall("n4m_role_pipeline_transform_with_inputs", "number", ["number", "number", "number", "number"], [ctx, handle, struct, ov.viewPtr]), ctx);
+                }));
+                return { data: m.HEAPF64.slice(ov.dataPtr / 8, ov.dataPtr / 8 + X.rows * cols), rows: X.rows, cols };
+            }
+            finally {
+                ov.free();
+            }
+        }
+        finally {
+            m._free(widthPtr);
+            allocs.forEach((a) => a.free());
+        }
     }
     /** Class scores of a final classifier, one column per class in classes() order. */
     decisionFunction(X, featureNames) {
@@ -338,10 +410,25 @@ export class RolePipeline {
      * refused unless allowTrainingRows is set.
      */
     exportStates(options = {}) {
+        return this.stepsInfo().filter((s) => s.stateIndex >= 0).map((step) => this.exportStep(step, options));
+    }
+    /**
+     * The N4ME state of the stateful step `stateIndex` (see
+     * RolePipelineStepInfo.stateIndex) alone, as exportStates() writes it;
+     * the other states are not serialized. A state that embeds training rows
+     * is refused unless allowTrainingRows is set.
+     */
+    exportState(stateIndex, options = {}) {
+        const step = this.stepsInfo().find((s) => s.stateIndex === stateIndex && Number.isInteger(stateIndex));
+        if (step === undefined)
+            throw new RangeError(`no fitted state has index ${stateIndex}`);
+        return this.exportStep(step, options);
+    }
+    exportStep(step, options) {
         const m = getModule();
         const handle = this.handle();
         const flags = options.allowTrainingRows ? EXPORT_ALLOW_TRAINING_ROWS : 0;
-        return withContext((ctx) => this.stepsInfo().filter((s) => s.stateIndex >= 0).map((step) => {
+        return withContext((ctx) => {
             const sizePtr = m._malloc(4);
             try {
                 checkStatus(m.ccall("n4m_role_pipeline_export_state_size", "number", ["number", "number", "number", "number", "number"], [ctx, handle, step.stateIndex, flags, sizePtr]), ctx);
@@ -362,7 +449,7 @@ export class RolePipeline {
             finally {
                 m._free(sizePtr);
             }
-        }));
+        });
     }
     /** Releases the native pipeline. */
     dispose() {
@@ -404,6 +491,9 @@ export class RolePipeline {
         this.ptr = handle;
         this.names = featureNames === undefined ? undefined : [...featureNames];
         this.classNames = classNames === undefined ? undefined : [...classNames];
+    }
+    explainLinear(X, background, grouping) {
+        return explainFitted("role_pipeline", this.handle(), X, background, grouping);
     }
     handle() {
         if (this.ptr === 0)

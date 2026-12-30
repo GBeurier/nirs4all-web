@@ -64,58 +64,53 @@ export class N4aContainerHandle {
 }
 
 /**
- * Read-only prediction plan. Core validates the container and record, IO
- * normalises the record, and DAG-ML re-admits the exact strings below inside
- * `replay_training_package_json`. The plan carries features and sample IDs
- * only: it has no target accessor at all.
+ * One checked prediction. The constructor needs no Methods module, so an
+ * unsupported archive or record is refused before one is loaded.
  */
 export class N4aPredictPlan {
     free(): void;
     [Symbol.dispose](): void;
-    envelopes_json(): string;
     /**
      * `record` is `undefined` for the stored input or exact external IO bytes.
      */
-    constructor(archive_bytes: Uint8Array, entrypoint: string, record: Uint8Array | null | undefined, source_id: string, partition: string, require_training_schema: boolean, request_id: string, memory_budget?: bigint | null);
-    package_json(): string;
-    receipt_json(): string;
-    request_json(): string;
-    sample_ids_json(): string;
-    target_names_json(): string;
+    constructor(archive: Uint8Array, entrypoint: string, record: Uint8Array | null | undefined, source_id: string, partition: string, require_training_schema: boolean, request_id: string, memory_budget?: bigint | null);
     /**
-     * Row-major features in `sample_ids` order. Copied once per call; the
-     * facade reads it once per plan.
+     * Predict once. Returns `replay`, `receipt` and `sample_ids` as JSON.
      */
-    x(): Float64Array;
-    readonly cols: number;
-    readonly rows: number;
+    predict(run_id: string, host: Function): string;
 }
 
 /**
- * Phase one of a stored-recipe retrain: Core validates the archive once and
- * keeps only the stored recipe and source ID. The host then supplies its
- * trusted controller manifests to `plan`. Anything outside the closed native
- * model profile is refused by the constructor.
+ * The recipe and source of a validated archive. The constructor needs no
+ * Methods module, so an unsupported archive is refused before one is loaded.
  */
 export class N4aRetrainFacts {
     free(): void;
     [Symbol.dispose](): void;
-    constructor(archive_bytes: Uint8Array, memory_budget?: bigint | null);
+    constructor(archive: Uint8Array, memory_budget?: bigint | null);
     /**
-     * Plan the retrain from this archive's stored recipe and source.
+     * Fit the stored recipe on a new IO record and seal the result. The mode
+     * `transfer` fits only the model, or the step of `new_model`.
      */
-    plan(record: Uint8Array, manifests_json: string, run_id: string, memory_budget?: bigint | null): N4aTrainPlan;
+    retrain(record: Uint8Array, run_id: string, container_id: string, embed_training_record: boolean, memory_budget: bigint | null | undefined, host: Function, mode: string, new_model?: string | null): N4aSealed;
 }
 
 /**
- * Sealed canonical `.n4a` bytes with the view of the same fit.
+ * Sealed `.n4a` bytes with the view of the same fit.
  */
 export class N4aSealed {
     private constructor();
     free(): void;
     [Symbol.dispose](): void;
-    bytes(): Uint8Array;
+    /**
+     * The archive. It moves out: a second call returns an empty array.
+     */
+    take_bytes(): Uint8Array;
     view_json(): string;
+    /**
+     * What the fit did not use.
+     */
+    warnings(): string[];
 }
 
 /**
@@ -256,44 +251,6 @@ export class N4aStreamWriter {
 }
 
 /**
- * Training plan produced from an IO record plus a recipe, or from the recipe
- * stored in a validated archive. DAG-ML request assembly, IO identities and
- * folds are Rust-owned; JavaScript only executes the exact strings and seals
- * the result through Core.
- */
-export class N4aTrainPlan {
-    free(): void;
-    [Symbol.dispose](): void;
-    envelopes_json(): string;
-    /**
-     * `manifests_json` are the trusted controller manifests of the executing
-     * host; the request embeds exactly these.
-     */
-    constructor(record: Uint8Array, source_id: string, recipe_json: string, manifests_json: string, run_id: string, memory_budget?: bigint | null);
-    relations_json(): string;
-    request_json(): string;
-    sample_ids_json(): string;
-    /**
-     * Core's owner seal of the DAG-ML outcome and package this plan requested.
-     */
-    seal(outcome_json: string, package_json: string, container_id: string, embed_training_record: boolean, memory_budget?: bigint | null): N4aSealed;
-    target_names_json(): string;
-    /**
-     * Row-major features and targets in `sample_ids` order; each is copied
-     * once per plan by the facade.
-     */
-    x(): Float64Array;
-    y(): Float64Array;
-    readonly bundle_id: string;
-    readonly cols: number;
-    readonly outcome_id: string;
-    readonly package_id: string;
-    readonly rows: number;
-    readonly run_id: string;
-    readonly source_id: string;
-}
-
-/**
  * Transfers member byte arrays into WASM memory one call at a time so no
  * `js-sys` dependency is needed. Each array is moved, not cloned. The builder
  * is consumed by `finish` / `finish_update`; the owner writer enforces every
@@ -353,6 +310,15 @@ export class NativePackageMemberReader {
     constructor(source: N4aSourceHandle, memory_budget?: bigint | null);
 }
 
+export class OnnxLinearPlan {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    info(): string;
+    model(): Uint8Array;
+    seal(output_name: string, shape_json: string, values: Float32Array): string;
+}
+
 /**
  * A fully validated, single-model Methods Archive V2 projection.
  */
@@ -374,7 +340,6 @@ export class ValidatedMethodsArchiveV2 {
      * Validate through Core before returning any package or model bytes.
      */
     constructor(archive_bytes: Uint8Array);
-    package_json(): string;
     target_names_json(): string;
     static with_entrypoint(archive_bytes: Uint8Array, entrypoint?: string | null, memory_budget_bytes?: bigint | null): ValidatedMethodsArchiveV2;
     readonly abi_min_minor: number;
@@ -382,7 +347,6 @@ export class ValidatedMethodsArchiveV2 {
     readonly archive_sha256: string;
     readonly artifact_id: string;
     readonly binding_id: string;
-    readonly format_version: number;
     readonly node_id: string;
     readonly port_name: string;
 }
@@ -392,14 +356,13 @@ export class ValidatedMethodsArchiveV2 {
  * DAG-ML must validate the opaque package/member links before replay.
  */
 export class ValidatedPortableArchiveV2 {
+    private constructor();
     free(): void;
     [Symbol.dispose](): void;
     manifest_json(): string;
     member_bytes(path: string): Uint8Array;
     member_paths_json(): string;
-    constructor(archive_bytes: Uint8Array);
     package_bytes(): Uint8Array;
-    state_member_bytes(artifact_id: string): Uint8Array;
     training_outcome_bytes(): Uint8Array;
     view_json(): string;
     /**
@@ -408,26 +371,27 @@ export class ValidatedPortableArchiveV2 {
     static with_entrypoint(archive_bytes: Uint8Array, entrypoint?: string | null, memory_budget_bytes?: bigint | null): ValidatedPortableArchiveV2;
     readonly archive_id: string;
     readonly archive_sha256: string;
-    readonly package_schema_version: number;
 }
 
 /**
- * Calibrate from a known immutable base; retained foreign content is carried
- * byte-for-byte and retained references cannot be rebound to changed facets.
+ * `[answer, archive]`: the JSON answer of `command`, and the `.n4a` file that it makes. A
+ * command that needs Methods has its `host`. `source` is the source of the samples, or the format
+ * of a chart. With `follow`, the host also receives each finished
+ * task and trial of a run. Its error stops the run, and so does `false` after a trial.
  */
-export function calibrate_native_package_bytes(base_bytes: Uint8Array, entrypoint: string | null | undefined, outcome_bytes: Uint8Array, package_bytes: Uint8Array, container_id: string, memory_budget_bytes?: bigint | null): Uint8Array;
+export function browser_command(command: string, request: string, source: string, run: string, archive: Uint8Array | null | undefined, host: Function | null | undefined, follow: boolean, javascript: boolean): Array<any>;
 
-export function calibrate_workflow_replay_json(source: string, replay: string, relations: string, truth: string, coverages: string, small_sample_policy: string): string;
+export function capability_manifest_json(): string;
 
-export function calibrated_methods_points_json(_package: string, archive_sha: string, sample_ids: string, values: string, descriptor: string): string;
+/**
+ * The files of a page cross as byte arrays, beside the usual dataset request.
+ */
+export function dataset_files(request: string, names: string[], bytes: Uint8Array[]): string;
 
-export function calibrated_prediction_json(_package: string, request: string, replay: string): string;
-
-export function conformal_metrics_json(calibration: string, intervals: string, truth: string): string;
-
-export function frozen_methods_points_json(_package: string, archive_sha: string, sample_ids: string, values: string, descriptor: string): string;
-
-export function generate_variants_json(input: string): string;
+/**
+ * Expand the generators of a recipe. The text keeps the order of the keys.
+ */
+export function expand_recipe_json(input: string): string;
 
 /**
  * Open externally supplied `.n4a` bytes at the owner boundary and return the
@@ -436,6 +400,14 @@ export function generate_variants_json(input: string): string;
  * working-memory budget in bytes; `undefined` leaves only the allocator.
  */
 export function inspect_n4a_bytes(archive_bytes: Uint8Array, memory_budget?: bigint | null): string;
+
+export function inspect_onnx_linear(archive: Uint8Array): string;
+
+/**
+ * Modules to load before a synchronous call. Let DAG-ML identify the operators
+ * so a parameter, a column name or a cell can never import a module.
+ */
+export function javascript_operators(request: string): string[];
 
 /**
  * Core's admission of `bytes` against a budget. Hosts call this BEFORE a
@@ -450,43 +422,37 @@ export function n4a_admit(memory_budget: bigint | null | undefined, bytes: bigin
 export function n4a_chunk_bytes(memory_budget?: bigint | null): bigint;
 
 /**
- * Validate the shared CPU/browser envelope in Rust before host presentation.
- * JSON fragments stay strings so JavaScript never rounds native uint64 seeds.
+ * Train once from an IO record and a recipe, then seal the `.n4a` archive.
  */
-export function native_pipeline_fragments_json(input: string): string;
+export function n4a_produce(record: Uint8Array, source_id: string, recipe_json: string, run_id: string, container_id: string, embed_training_record: boolean, memory_budget: bigint | null | undefined, host: Function, prediction_names?: string[] | null): N4aSealed;
+
+export function n4m_host_controller_specs_json(manifest_json: string): string;
 
 /**
- * Resolve public PLS controls through the native owner before host parameter transport.
+ * The display fields of a portable definition. The Methods module of the page resolves role names.
  */
-export function pls_role_pipeline_contract_json(input: string): string;
+export function pipeline_document(text: string, resolve: Function): string;
 
-export function project_training_predictions_json(outcome_json: string, dataset_label: string, task_type_label: string): string;
+export function portable_class_names(input: string): string[];
 
-export function robustness_methods_points_json(_package: string, scenarios: string, points: string, truth: string): string;
+export function prepare_onnx_linear(archive: Uint8Array, request_json: string, values: Float32Array): OnnxLinearPlan;
 
-export function robustness_report_json(_package: string, scenarios: string, replays: string, truth: string): string;
+/**
+ * Open an experiment from its files.
+ */
+export function read_native_results_json(index: Uint8Array, manifest: Uint8Array, score_set: Uint8Array, predictions: Uint8Array, model?: Uint8Array | null): string;
+
+/**
+ * The words of the recipe language, with their place, status and text.
+ */
+export function recipe_keywords_json(): string;
 
 /**
  * Synchronous artifact hashing for native DAG controller callbacks.
  */
 export function sha256_bytes(bytes: Uint8Array): string;
 
-/**
- * Validate the complete native portable payload closure for any supported
- * DAG predictor profile, without selecting a host execution backend.
- */
-export function validate_portable_archive_v2(bytes: Uint8Array): string;
-
-export function validate_robustness_scenarios_json(scenarios: string): string;
-
-export function validate_training_predictions_json(outcome_json: string, predictions_json: string): void;
-
-/**
- * Exact owner documents sealed into neutral Core V1 bytes, with no fit.
- */
-export function write_native_predictor_package_bytes(container_id: string, outcome_bytes: Uint8Array, package_bytes: Uint8Array, memory_budget_bytes?: bigint | null): Uint8Array;
-
-export function write_native_refit_package_bytes(container_id: string, package_bytes: Uint8Array, memory_budget_bytes?: bigint | null): Uint8Array;
+export function write_onnx_linear(graph: Uint8Array, axes_json: string): Uint8Array;
 
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
@@ -500,22 +466,22 @@ export interface InitOutput {
     readonly __wbg_n4asourcescan_free: (a: number, b: number) => void;
     readonly __wbg_n4astreamverifier_free: (a: number, b: number) => void;
     readonly __wbg_n4astreamwriter_free: (a: number, b: number) => void;
-    readonly __wbg_n4atrainplan_free: (a: number, b: number) => void;
     readonly __wbg_n4awriter_free: (a: number, b: number) => void;
     readonly __wbg_n4awritten_free: (a: number, b: number) => void;
     readonly __wbg_nativepackagememberreader_free: (a: number, b: number) => void;
+    readonly __wbg_onnxlinearplan_free: (a: number, b: number) => void;
     readonly __wbg_validatedmethodsarchivev2_free: (a: number, b: number) => void;
     readonly __wbg_validatedportablearchivev2_free: (a: number, b: number) => void;
-    readonly calibrate_native_package_bytes: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: bigint) => [number, number, number, number];
-    readonly calibrate_workflow_replay_json: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => [number, number, number, number];
-    readonly calibrated_methods_points_json: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number, number];
-    readonly calibrated_prediction_json: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
-    readonly conformal_metrics_json: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
-    readonly frozen_methods_points_json: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number, number];
-    readonly generate_variants_json: (a: number, b: number) => [number, number, number, number];
+    readonly browser_command: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number) => [number, number, number];
+    readonly capability_manifest_json: () => [number, number];
+    readonly dataset_files: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
+    readonly expand_recipe_json: (a: number, b: number) => [number, number, number, number];
     readonly inspect_n4a_bytes: (a: number, b: number, c: number, d: bigint) => [number, number, number, number];
+    readonly inspect_onnx_linear: (a: number, b: number) => [number, number, number, number];
+    readonly javascript_operators: (a: number, b: number) => [number, number, number, number];
     readonly n4a_admit: (a: number, b: bigint, c: bigint) => [number, number];
     readonly n4a_chunk_bytes: (a: number, b: bigint) => bigint;
+    readonly n4a_produce: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: bigint, n: any, o: number, p: number) => [number, number, number];
     readonly n4acontainerhandle_admit: (a: number, b: bigint) => [number, number];
     readonly n4acontainerhandle_archive_bytes: (a: number) => [number, number, number, number];
     readonly n4acontainerhandle_archive_chunk: (a: number, b: bigint, c: bigint) => [number, number, number, number];
@@ -528,20 +494,13 @@ export interface InitOutput {
     readonly n4acontainerhandle_member_length: (a: number, b: number, c: number) => [number, bigint];
     readonly n4acontainerhandle_new: (a: number, b: number, c: number, d: bigint) => [number, number, number];
     readonly n4acontainerhandle_view_json: (a: number) => [number, number, number, number];
-    readonly n4apredictplan_cols: (a: number) => number;
-    readonly n4apredictplan_envelopes_json: (a: number) => [number, number];
     readonly n4apredictplan_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: bigint) => [number, number, number];
-    readonly n4apredictplan_package_json: (a: number) => [number, number];
-    readonly n4apredictplan_receipt_json: (a: number) => [number, number];
-    readonly n4apredictplan_request_json: (a: number) => [number, number];
-    readonly n4apredictplan_rows: (a: number) => number;
-    readonly n4apredictplan_sample_ids_json: (a: number) => [number, number, number, number];
-    readonly n4apredictplan_target_names_json: (a: number) => [number, number, number, number];
-    readonly n4apredictplan_x: (a: number) => [number, number];
+    readonly n4apredictplan_predict: (a: number, b: number, c: number, d: any) => [number, number, number, number];
     readonly n4aretrainfacts_new: (a: number, b: number, c: number, d: bigint) => [number, number, number];
-    readonly n4aretrainfacts_plan: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: bigint) => [number, number, number];
-    readonly n4asealed_bytes: (a: number) => [number, number];
+    readonly n4aretrainfacts_retrain: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: bigint, k: any, l: number, m: number, n: number, o: number) => [number, number, number];
+    readonly n4asealed_take_bytes: (a: number) => [number, number];
     readonly n4asealed_view_json: (a: number) => [number, number];
+    readonly n4asealed_warnings: (a: number) => [number, number];
     readonly n4asourcehandle_admit: (a: number, b: bigint) => [number, number];
     readonly n4asourcehandle_archive_length: (a: number) => bigint;
     readonly n4asourcehandle_artifact_member_paths_json: (a: number, b: number, c: number) => [number, number, number, number];
@@ -570,52 +529,35 @@ export interface InitOutput {
     readonly n4astreamwriter_new: (a: number, b: number, c: number, d: bigint) => [number, number, number];
     readonly n4astreamwriter_next_step: (a: number) => [number, number, number];
     readonly n4astreamwriter_update_member: (a: number, b: number, c: number) => [number, number];
-    readonly n4atrainplan_bundle_id: (a: number) => [number, number];
-    readonly n4atrainplan_cols: (a: number) => number;
-    readonly n4atrainplan_envelopes_json: (a: number) => [number, number];
-    readonly n4atrainplan_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: bigint) => [number, number, number];
-    readonly n4atrainplan_outcome_id: (a: number) => [number, number];
-    readonly n4atrainplan_package_id: (a: number) => [number, number];
-    readonly n4atrainplan_relations_json: (a: number) => [number, number];
-    readonly n4atrainplan_request_json: (a: number) => [number, number];
-    readonly n4atrainplan_rows: (a: number) => number;
-    readonly n4atrainplan_run_id: (a: number) => [number, number];
-    readonly n4atrainplan_sample_ids_json: (a: number) => [number, number, number, number];
-    readonly n4atrainplan_seal: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: bigint) => [number, number, number];
-    readonly n4atrainplan_source_id: (a: number) => [number, number];
-    readonly n4atrainplan_target_names_json: (a: number) => [number, number, number, number];
-    readonly n4atrainplan_x: (a: number) => [number, number];
-    readonly n4atrainplan_y: (a: number) => [number, number];
     readonly n4awriter_add_member: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly n4awriter_finish: (a: number, b: number, c: number, d: number, e: bigint) => [number, number, number];
     readonly n4awriter_finish_update: (a: number, b: number, c: number, d: number, e: number, f: bigint) => [number, number, number];
     readonly n4awriter_new: () => number;
     readonly n4awritten_into_bytes: (a: number) => [number, number];
     readonly n4awritten_receipt_json: (a: number) => [number, number];
-    readonly native_pipeline_fragments_json: (a: number, b: number) => [number, number, number, number];
+    readonly n4m_host_controller_specs_json: (a: any) => [number, number, number, number];
     readonly nativepackagememberreader_add_member: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly nativepackagememberreader_admit_member: (a: number, b: bigint) => [number, number];
     readonly nativepackagememberreader_finish: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly nativepackagememberreader_new: (a: number, b: number, c: bigint) => [number, number, number];
-    readonly pls_role_pipeline_contract_json: (a: number, b: number) => [number, number, number, number];
-    readonly project_training_predictions_json: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
-    readonly robustness_methods_points_json: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number, number];
-    readonly robustness_report_json: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number, number];
+    readonly onnxlinearplan_info: (a: number) => [number, number, number, number];
+    readonly onnxlinearplan_model: (a: number) => [number, number];
+    readonly onnxlinearplan_seal: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
+    readonly pipeline_document: (a: number, b: number, c: any) => [number, number, number, number];
+    readonly portable_class_names: (a: number, b: number) => [number, number, number, number];
+    readonly prepare_onnx_linear: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
+    readonly read_native_results_json: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number, number];
+    readonly recipe_keywords_json: () => [number, number, number, number];
     readonly sha256_bytes: (a: number, b: number) => [number, number];
-    readonly validate_portable_archive_v2: (a: number, b: number) => [number, number, number, number];
-    readonly validate_robustness_scenarios_json: (a: number, b: number) => [number, number, number, number];
-    readonly validate_training_predictions_json: (a: number, b: number, c: number, d: number) => [number, number];
     readonly validatedmethodsarchivev2_abi_min_minor: (a: number) => number;
     readonly validatedmethodsarchivev2_archive_id: (a: number) => [number, number];
     readonly validatedmethodsarchivev2_archive_sha256: (a: number) => [number, number];
     readonly validatedmethodsarchivev2_artifact_id: (a: number) => [number, number];
     readonly validatedmethodsarchivev2_bind_inspected_native_predictor_v1: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: bigint, i: number, j: number, k: number, l: bigint, m: number, n: number, o: number, p: number, q: number, r: number, s: number, t: number, u: number, v: number, w: number, x: number, y: number, z: bigint, a1: number, b1: number, c1: number, d1: number, e1: number, f1: number) => [number, number, number, number];
     readonly validatedmethodsarchivev2_binding_id: (a: number) => [number, number];
-    readonly validatedmethodsarchivev2_format_version: (a: number) => number;
     readonly validatedmethodsarchivev2_model_bytes: (a: number) => [number, number];
     readonly validatedmethodsarchivev2_new: (a: number, b: number) => [number, number, number];
     readonly validatedmethodsarchivev2_node_id: (a: number) => [number, number];
-    readonly validatedmethodsarchivev2_package_json: (a: number) => [number, number];
     readonly validatedmethodsarchivev2_port_name: (a: number) => [number, number];
     readonly validatedmethodsarchivev2_target_names_json: (a: number) => [number, number];
     readonly validatedmethodsarchivev2_with_entrypoint: (a: number, b: number, c: number, d: number, e: number, f: bigint) => [number, number, number];
@@ -624,20 +566,20 @@ export interface InitOutput {
     readonly validatedportablearchivev2_manifest_json: (a: number) => [number, number];
     readonly validatedportablearchivev2_member_bytes: (a: number, b: number, c: number) => [number, number, number, number];
     readonly validatedportablearchivev2_member_paths_json: (a: number) => [number, number];
-    readonly validatedportablearchivev2_new: (a: number, b: number) => [number, number, number];
-    readonly validatedportablearchivev2_package_bytes: (a: number) => [number, number];
-    readonly validatedportablearchivev2_package_schema_version: (a: number) => number;
-    readonly validatedportablearchivev2_state_member_bytes: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly validatedportablearchivev2_package_bytes: (a: number) => [number, number, number, number];
     readonly validatedportablearchivev2_training_outcome_bytes: (a: number) => [number, number, number, number];
     readonly validatedportablearchivev2_view_json: (a: number) => [number, number];
     readonly validatedportablearchivev2_with_entrypoint: (a: number, b: number, c: number, d: number, e: number, f: bigint) => [number, number, number];
-    readonly write_native_predictor_package_bytes: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: bigint) => [number, number, number, number];
-    readonly write_native_refit_package_bytes: (a: number, b: number, c: number, d: number, e: number, f: bigint) => [number, number, number, number];
-    readonly __wbindgen_externrefs: WebAssembly.Table;
+    readonly write_onnx_linear: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly wasm_bindgen_c976618ac60b2023___convert__closures_____invoke___js_sys_c26bb590fcbdfbfd___Float64Array__usize__core_37adf5fa73ae8b92___result__Result_js_sys_c26bb590fcbdfbfd___Float64Array__wasm_bindgen_c976618ac60b2023___JsValue___true_: (a: number, b: number, c: any, d: number) => [number, number, number];
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
+    readonly __wbindgen_exn_store: (a: number) => void;
+    readonly __externref_table_alloc: () => number;
+    readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __externref_table_dealloc: (a: number) => void;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;
+    readonly __externref_drop_slice: (a: number, b: number) => void;
     readonly __wbindgen_start: () => void;
 }
 

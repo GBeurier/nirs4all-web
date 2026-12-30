@@ -6,15 +6,7 @@ The WASM package exposes validation, DSL compilation, execution-plan
 construction and synchronous host-controller execution over UTF-8 JSON strings.
 Artifacts and data-buffer ownership remain outside the binding.
 
-The staged npm package also exposes optional Methods-backed host adapters:
-`dag-ml-wasm/n4m-controller`, `dag-ml-wasm/n4m-source-controller` and
-`dag-ml-wasm/n4m-optimizer`. The source controller has a distinct
-`source_composition.v1` fitted-state profile for ordered native source chains,
-manifest-declared block inputs and identity-aligned raw+OOF hybrid heads. See
-`docs/N4M_WASM_CONTROLLERS.md` in the repository for its immutable recipe and
-resolver contract. These entrypoints are copied, declared and exported by
-`scripts/stage_wasm_host_adapters.mjs` for both nodejs and web package targets;
-the base WASM package does not require the optional Methods peer to import.
+[Core](https://github.com/GBeurier/nirs4all-core) owns native controllers, binary inspection and numerical execution. The npm package retains the artifact inspector and procedure results adapters.
 
 For parallel browser HPO, call `host_hpo_search_parallel_json` with a
 dispatcher that returns a Promise for each serialized candidate task. Each Web
@@ -51,6 +43,9 @@ A JavaScript `Error` thrown or rejected by a host callback is recorded as
 `name: message`; its `stack` is never read. Failed-trial checkpoints recorded
 from such an Error therefore get a new fingerprint. Stored checkpoints keep
 their recorded text.
+A controller callback says that the operator itself failed with an `Error` whose
+property `code` is `"operator_failure"`. In a comparison of several variants this
+variant is left out and the others go on. Every other error stops the run.
 JavaScript's existing `JSON.stringify(-0)` behavior emits `0`; use a raw
 `-0.0` token when the floating-point sign must reach the owner.
 
@@ -194,3 +189,27 @@ descriptor fields `category`, `code`, `severity`, `message`,
 `remediation_hint` and `context`.
 
 WASM exported text arguments accept primitive JavaScript strings with well-formed UTF-16; optional text arguments also accept `null` or `undefined`. Callback exceptions with lone UTF-16 surrogates are reported using the lossless `ill_formed_utf16("...")` diagnostic token. Generated glue and its WASM module ship as a pair; direct raw WASM exports are unsupported. Cyclic arrays, graphs beyond 1,024 nodes and arrays with a custom `toStringTag` use bounded fallback diagnostics.
+
+## Ordered template expansion
+
+Call `expandTemplate(requestJson, start?, stop?)` with the original UTF-8 JSON
+text as a primitive JavaScript string. The request names the
+`ordered-python-v1` profile and provides an ordered `template`, a non-negative
+integer or null `seed`, and non-negative integer `entropy`. The bridge
+returns the native JSON page with the effective seed and entropy, fingerprint,
+total count, and ordered variants with absolute indices, values, and choice
+traces.
+
+```js
+const request = await fetch("./ordered_template_python_v1.json").then((response) => response.text());
+const pageJson = expandTemplate(request, 1, 3);
+```
+
+The start is zero-based and inclusive, and the stop is exclusive. Omit start
+for zero or stop for the end of the expansion. Explicit ordinals must be JavaScript
+numbers that fit the unsigned 32-bit WASM index range. Malformed JSON,
+unsupported profiles, and invalid bounds return structured errors. To retain object-key order and exact
+numeric literals, pass the original request text and retain the page as JSON
+text or parse it with a lossless parser. JavaScript numbers cannot represent all
+native 64-bit integer values, and JavaScript object enumeration can reorder
+integer-like keys.

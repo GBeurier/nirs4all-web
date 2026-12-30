@@ -1,7 +1,7 @@
 {
   "name": "nirs4all-web",
   "private": true,
-  "version": "0.7.0",
+  "version": "0.8.0",
   "type": "module",
   "description": "nirs4all-web — single-page, full-WASM nirs4all browser client (upload → configure → pipeline → run via dag-ml/libn4m → results → predict, all in the browser).",
   "license": "(CECILL-2.1 OR AGPL-3.0-or-later)",
@@ -91,7 +91,7 @@
     "ml": "8.0.0",
     "next-themes": "0.4.6",
     "nirs4all": "file:./vendor/nirs4all",
-    "nirs4all-ui": "file:vendor/npm/nirs4all-ui-0.3.0.tgz",
+    "nirs4all-ui": "file:vendor/npm/nirs4all-ui-0.4.1.tgz",
     "react": "18.3.1",
     "react-day-picker": "8.10.1",
     "react-dom": "18.3.1",

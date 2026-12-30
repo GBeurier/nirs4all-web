@@ -31,7 +31,6 @@ it deliberately contains no timestamp, UUID, or local build path.
 |---|---|---|---|
 | `numpy` | BSD-3-Clause | Copyright (c) 2005-2025, NumPy Developers | https://github.com/numpy/numpy |
 | `pandas` | BSD-3-Clause | Copyright (c) 2008-2025, pandas Development Team | https://github.com/pandas-dev/pandas |
-| `pyyaml` | MIT | Copyright (c) 2006-2025 PyYAML contributors | https://github.com/yaml/pyyaml |
 | `jsonschema` | MIT | Copyright (c) 2013 Julian Berman | https://github.com/python-jsonschema/jsonschema |
 
 ## Rust runtime dependencies
@@ -39,7 +38,9 @@ it deliberately contains no timestamp, UUID, or local build path.
 | Component | License expression | Upstream |
 |---|---|---|
 | `dag-ml-data` | `CeCILL-2.1 OR AGPL-3.0-or-later` | https://github.com/GBeurier/dag-ml-data |
+| `nirs4all-formats`, `nirs4all-formats-core` | `CeCILL-2.1 OR AGPL-3.0-or-later` | https://github.com/GBeurier/nirs4all-formats |
 | `serde`, `serde_json`, `serde_bytes` | `MIT OR Apache-2.0` | https://github.com/serde-rs |
+| `yaml_serde` | `MIT OR Apache-2.0` | https://github.com/yaml/yaml-serde |
 | `thiserror`, `anyhow` | `MIT OR Apache-2.0` | https://github.com/dtolnay |
 | `sha2` | `MIT OR Apache-2.0` | https://github.com/RustCrypto/hashes |
 | `regex` | `MIT OR Apache-2.0` | https://github.com/rust-lang/regex |
@@ -50,7 +51,14 @@ it deliberately contains no timestamp, UUID, or local build path.
 | `glob` | `MIT OR Apache-2.0` | https://github.com/rust-lang/glob |
 | `flate2` | `MIT OR Apache-2.0` | https://github.com/rust-lang/flate2-rs |
 | `zip` | `MIT` | https://github.com/zip-rs/zip2 |
-| `calamine`, `quick-xml` (spreadsheet reader; native builds, not WASM) | `MIT` | https://github.com/tafia/calamine, https://github.com/tafia/quick-xml |
+| `calamine`, `quick-xml` (also through Formats) | `MIT` | https://github.com/tafia/calamine, https://github.com/tafia/quick-xml |
+| `bzip2` | `MIT OR Apache-2.0` | https://github.com/trifectatechfoundation/bzip2-rs |
+| `libbz2-rs-sys` (through `bzip2`) | `bzip2-1.0.6` | https://github.com/trifectatechfoundation/libbzip2-rs |
+| `lzma-rs` | `MIT` | https://github.com/gendx/lzma-rs |
+| `crc`, `crc-catalog` (through `lzma-rs`) | `MIT OR Apache-2.0` | https://github.com/mrhooray/crc-rs, https://github.com/akhilles/crc-catalog |
+| `nirs4all-hdf5-reader`, `hdf5-core` (through Formats) | `MIT OR Apache-2.0` | https://github.com/GBeurier/nirs4all-formats, https://github.com/roteiro-gis/netcdf-rust |
+| `lru` (through Formats) | `MIT` | https://crates.io |
+| `ndarray`, `parking_lot`, `memmap2` (through Formats) | `MIT OR Apache-2.0` | https://crates.io |
 | `encoding_rs` (through `calamine`) | `MIT AND BSD-3-Clause` selected from `(Apache-2.0 OR MIT) AND BSD-3-Clause` | https://github.com/hsivonen/encoding_rs |
 | `byteorder` (through `calamine`) | `Unlicense OR MIT` | https://github.com/BurntSushi/byteorder |
 | `codepage`, `atoi_simd`, `fast-float2`, `simdutf8`, `scopeguard`, `debug_unsafe`, `multiversion_no_op`, `core_detect` (through `calamine`) | `MIT OR Apache-2.0` | https://crates.io |
@@ -58,6 +66,8 @@ it deliberately contains no timestamp, UUID, or local build path.
 | `clap` | `MIT OR Apache-2.0` | https://github.com/clap-rs/clap |
 | `wasm-bindgen`, `js-sys` | `MIT OR Apache-2.0` | https://github.com/wasm-bindgen/wasm-bindgen |
 | `unicode-ident` (transitive build/runtime support) | `MIT AND Unicode-3.0` selected from `(MIT OR Apache-2.0) AND Unicode-3.0` | https://github.com/dtolnay/unicode-ident |
+| `foldhash` (through `serde_json`) | `Zlib` | https://github.com/orlp/foldhash |
+| `zlib-rs` (through Formats / `zip`) | `Zlib` | https://github.com/trifectatechfoundation/zlib-rs |
 
 ## Bundled license-family texts (`LICENSES/`)
 
@@ -65,6 +75,9 @@ it deliberately contains no timestamp, UUID, or local build path.
 - `LICENSES/BSD-3-Clause.txt` — BSD-3-Clause
 - `LICENSES/MIT.txt` — MIT
 - `LICENSES/Unicode-3.0.txt` — Unicode-3.0
+- `LICENSES/bzip2-1.0.6.txt` — libbz2-rs-sys
+- `LICENSES/Zlib-foldhash.txt` — foldhash
+- `LICENSES/Zlib.txt` — zlib-rs
 
 Binary distributions select the MIT branch for dependencies offered as
 `MIT OR Apache-2.0` or `Unlicense OR MIT`; consequently a separate Unlicense text

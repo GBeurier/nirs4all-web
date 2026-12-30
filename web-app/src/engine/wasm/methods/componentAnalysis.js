@@ -2,6 +2,13 @@
 /** Matrix-only adapters. Numerical fitting and normalization stay in the C ABI. */
 import { checkStatus, getModule, makeMatrixView } from "./ffi.js";
 const nullable = (v) => Number.isFinite(v) ? v : null;
+/** JSON-safe spelling that JavaScript Number() and Python float() both parse back. */
+const nonfiniteKind = (v) => Number.isNaN(v) ? "NaN" : v > 0 ? "Infinity" : "-Infinity";
+const INTEGER_RANGE = { i32: [-(2n ** 31n), 2n ** 31n - 1n, "int32"], i64: [-(2n ** 63n), 2n ** 63n - 1n, "int64"],
+    u64: [0n, 2n ** 64n - 1n, "uint64"] };
+const SAFE = BigInt(Number.MAX_SAFE_INTEGER);
+/** Lossless JSON-safe integer echo: a number when safe, otherwise its exact decimal string. */
+const exactInteger = (v) => v >= -SAFE && v <= SAFE ? Number(v) : v.toString();
 class Arena {
     m = getModule();
     ptrs = [];
@@ -40,35 +47,48 @@ class Arena {
                 throw new Error(`unknown component analysis option ${key}`);
             const [, offset, type] = field;
             const v = key === "reml" && typeof value === "boolean" ? Number(value) : value;
-            if (typeof v !== "number" || !Number.isFinite(v))
+            // Integer fields also take a bigint, so 64-bit values above 2^53 stay exact.
+            if (!(typeof v === "number" && Number.isFinite(v)) && !(typeof v === "bigint" && type !== "f64"))
                 throw new Error(`${key} must be finite`);
             const d = new DataView(this.m.HEAPU8.buffer);
             if (type === "f64")
                 d.setFloat64(p + offset, v, true);
             else {
-                if (!Number.isSafeInteger(v))
+                if (typeof v === "number" && !Number.isSafeInteger(v))
                     throw new Error(`${key} must be a safe integer`);
-                if (type === "i32") {
-                    if (v < -2147483648 || v > 2147483647)
-                        throw new RangeError(`${key} exceeds int32 range`);
-                    d.setInt32(p + offset, v, true);
-                }
-                else if (type === "u64") {
-                    if (v < 0)
-                        throw new RangeError(`${key} must be nonnegative`);
-                    d.setBigUint64(p + offset, BigInt(v), true);
-                }
+                const b = BigInt(v), [lower, upper, name] = INTEGER_RANGE[type];
+                if (type === "u64" && b < 0n)
+                    throw new RangeError(`${key} must be nonnegative`);
+                if (b < lower || b > upper)
+                    throw new RangeError(`${key} exceeds ${name} range`);
+                if (type === "i32")
+                    d.setInt32(p + offset, Number(b), true);
+                else if (type === "u64")
+                    d.setBigUint64(p + offset, b, true);
                 else
-                    d.setBigInt64(p + offset, BigInt(v), true);
+                    d.setBigInt64(p + offset, b, true);
             }
         }
         return p;
     }
-    fields(p, fields) {
+    /** Read a struct; with ``exact`` 64-bit integers echo losslessly (see exactInteger). */
+    fields(p, fields, exact = false) {
         const d = new DataView(this.m.HEAPU8.buffer);
-        return Object.fromEntries(fields.map(([key, offset, type]) => [key,
-            type === "f64" ? nullable(d.getFloat64(p + offset, true)) : type === "i32" ? d.getInt32(p + offset, true) :
-                Number(type === "u64" ? d.getBigUint64(p + offset, true) : d.getBigInt64(p + offset, true))]));
+        return Object.fromEntries(fields.map(([key, offset, type]) => {
+            if (type === "f64")
+                return [key, nullable(d.getFloat64(p + offset, true))];
+            if (type === "i32")
+                return [key, d.getInt32(p + offset, true)];
+            const v = type === "u64" ? d.getBigUint64(p + offset, true) : d.getBigInt64(p + offset, true);
+            return [key, exact ? exactInteger(v) : Number(v)];
+        }));
+    }
+    /** Nonfinite f64 fields of a struct, named "NaN" (undefined) or "Infinity"/"-Infinity" (unbounded). */
+    nonfinite(p, fields) {
+        const d = new DataView(this.m.HEAPU8.buffer);
+        return Object.fromEntries(fields.filter(([, , type]) => type === "f64")
+            .map(([key, offset]) => [key, d.getFloat64(p + offset, true)])
+            .filter(([, v]) => !Number.isFinite(v)).map(([key, v]) => [key, nonfiniteKind(v)]));
     }
 }
 const MIXED_OPTIONS = [["reml", 8, "i32"], ["max_evaluations", 16, "i64"],
@@ -83,12 +103,12 @@ export function mixedEffects(X, y, groups, options = {}) {
     const a = new Arena();
     try {
         const opt = a.options("n4m_mixed_effects_options_init_v1", 48, MIXED_OPTIONS, { ...options });
-        const base = { schema_version: "n4m.mixed_effects/1", options: a.fields(opt, MIXED_OPTIONS),
+        const base = { schema_version: "n4m.mixed_effects/1", options: a.fields(opt, MIXED_OPTIONS, true),
             uncertainty_kind: "conditional_plugin_standard_error",
             warnings: ["Gaussian random-intercept associations are not causal effects.", "Plug-in SE excludes variance-parameter uncertainty."] };
         if (!a.m.ccall("n4m_mixed_effects_backend_available_v1", "number", [], [])) {
             return { ...base, state: "unavailable", reason: "mixed_effects_backend_not_compiled", beta: null,
-                covariance: null, standard_errors: null, variances: null, diagnostics: {} };
+                covariance: null, standard_errors: null, variances: null, diagnostics: {}, nonfinite_diagnostics: {} };
         }
         const xv = a.matrix(X), yv = a.matrix(y);
         if (!(groups.data instanceof BigInt64Array) || !Number.isSafeInteger(groups.rows) || !Number.isSafeInteger(groups.cols) ||
@@ -101,13 +121,13 @@ export function mixedEffects(X, y, groups, options = {}) {
         new DataView(a.m.HEAPU8.buffer).setBigUint64(summary, 112n, true);
         checkStatus(a.m.ccall("n4m_mixed_effects_fit_v1", "number", ["number", "number", "number", "number", "number", "i64", "number", "i64", "number", "i64", "number", "i64", "number"], [xv, yv, gv, opt, beta, BigInt(p), cov, BigInt(p * p), se, BigInt(p), variances, BigInt(k + 1), summary]));
         const diagnostics = a.fields(summary, MIXED_SUMMARY);
+        const nonfinite_diagnostics = a.nonfinite(summary, MIXED_SUMMARY);
         const state = diagnostics.fit_state, reason = diagnostics.reason;
-        diagnostics.fit_state = ["fitted", "fitted_boundary", "rank_deficient", "unidentifiable", "nonconverged", "numerical_refusal"][state];
         return { ...base, state: state <= 1 ? "ready" : "unavailable", reason: [null, "fixed_rank", "no_residual_df", "constant_response",
                 "insufficient_group_levels", "confounded_variances", "zero_residual", "optimizer_budget", "optimizer_roundoff",
                 "optimizer_failure", "nonfinite_result", "engine_rejected"][reason],
             beta: a.read(beta, p), standard_errors: a.read(se, p), covariance: Array.from({ length: p }, (_, i) => a.read(cov + i * p * 8, p)),
-            variances: a.read(variances, k + 1), diagnostics };
+            variances: a.read(variances, k + 1), diagnostics, nonfinite_diagnostics };
     }
     finally {
         a.free();
@@ -117,7 +137,7 @@ const FANOVA_OPTIONS = [["num_trees", 8, "i32"], ["max_depth", 12, "i32"], ["min
     ["max_features", 20, "i32"], ["seed", 24, "u64"], ["max_order", 32, "i32"], ["max_marginal_evaluations", 40, "i64"]];
 const FANOVA_SUMMARY = [["fit_state", 8, "i32"], ["observations", 16, "i64"], ["features", 24, "i64"],
     ["trees", 32, "i64"], ["informative_trees", 40, "i64"], ["marginal_evaluations", 48, "i64"],
-    ["total_variance_mean", 56, "f64"], ["remaining_fraction", 64, "f64"], ["train_rmse", 72, "f64"],
+    ["mean_tree_variance", 56, "f64"], ["remainder_fraction", 64, "f64"], ["train_rmse", 72, "f64"],
     ["validation_rmse", 80, "f64"], ["validation_r2", 88, "f64"]];
 export function fanova(X, y, featureTypes, bounds, options = {}) {
     const a = new Arena();
@@ -126,7 +146,7 @@ export function fanova(X, y, featureTypes, bounds, options = {}) {
         if ((X_valid === undefined) !== (y_valid === undefined))
             throw new Error("X_valid and y_valid are required together");
         const opt = a.options("n4m_fanova_options_init_v1", 48, FANOVA_OPTIONS, { num_trees: n_trees, ...rest });
-        const resolved = a.fields(opt, FANOVA_OPTIONS);
+        const resolved = a.fields(opt, FANOVA_OPTIONS, true);
         const base = { schema_version: "n4m.fanova/1", options: resolved, domain_measure: "uniform_product",
             aggregation: "mean_per_tree_normalized_components", uncertainty_kind: "tree_dispersion_not_confidence",
             warnings: ["Surrogate attribution under independent uniform domains is not causal.", "Tree dispersion is not a confidence interval."] };

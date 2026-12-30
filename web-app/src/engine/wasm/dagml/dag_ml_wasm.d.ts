@@ -51,11 +51,31 @@ export function build_execution_plan_json(plan_id: string, graph_json: string, c
  */
 export function build_execution_plan_with_training_losses_json(plan_id: string, graph_json: string, campaign_json: string, controller_manifests_json: string, training_loss_roles_json: string): string;
 
+/**
+ * Compile a pipeline DSL into the concrete plan of one explicit `REFIT` or `PREDICT` phase:
+ * the same Rust path as the Python in-process phase (`plan:<dsl id>:<phase>`, REFIT
+ * `explicit_training_sample_ids`, data-aware fan-out, one concrete variant, no REFIT split,
+ * envelope relations checked). The compiled graph never crosses into JavaScript values, so
+ * typed recipe numbers such as `0.0` keep their canonical identity. `training_sample_ids_json`
+ * is the ordered REFIT ID list and must be absent for PREDICT.
+ */
+export function build_explicit_phase_plan_json(dsl_json: string, envelope_json: string, controller_manifests_json: string, phase: string, training_sample_ids_json?: string | null): string;
+
 export function compile_pipeline_dsl_artifact_json(json: string): string;
 
 export function compile_pipeline_dsl_artifact_with_controllers_json(dsl_json: string, controller_manifests_json: string): string;
 
 export function compile_pipeline_dsl_graph_json(json: string): string;
+
+/**
+ * Build the default ordered outer CV partition for individual samples.
+ */
+export function contiguous_stack_folds_json(sample_ids_json: string, splits: number): string;
+
+/**
+ * Build the ordered inner CV scopes of a declared outer stack partition.
+ */
+export function contiguous_stack_training_scopes_json(outer_folds_json: string, inner_splits: number): string;
 
 export function contract_manifest_json(): string;
 
@@ -123,6 +143,22 @@ export function execute_execution_plan_phase_with_envelope_json(execution_plan_j
 export function execute_initial_full_refit_json(plan_json: string, trusted_controller_manifests_json: string, envelope_json: string, training_sample_ids_json: string, package_id: string, run_id: string, root_seed: string, js_invoke: Function): string;
 
 /**
+ * [`execute_initial_full_refit_json`] for a procedure-only plan whose chart
+ * procedures bind input roles. `procedure_references_json` is the JSON object
+ * of the role inputs by requirement key (`<node>.<port>`), each
+ * `{envelope, sample_ids}`: the attested envelope (the identity of the exact
+ * values) and the ordered rows. A row-paired (`labels`/`groups`) input must
+ * hold exactly the training rows, in order, with their relations; a missing,
+ * extra, reordered or unsupplied input is refused before dispatch.
+ */
+export function execute_initial_full_refit_with_procedure_references_json(plan_json: string, trusted_controller_manifests_json: string, envelope_json: string, training_sample_ids_json: string, procedure_references_json: string, package_id: string, run_id: string, root_seed: string, js_invoke: Function): string;
+
+/**
+ * Select and join base models that emit a jointly fitted response vector.
+ */
+export function execute_nested_response_stack_selection_json(request_json: string, response_names_json: string, trusted_controller_manifests_json: string, data_envelope_json: string, js_invoke: Function, js_metrics?: Function | null): string;
+
+/**
  * Run `execute_nested_selection` with JS controllers in the same worker.
  * `trusted_controller_manifests_json` resolves the request's graph nodes and
  * registers one bridge controller per manifest; `js_invoke` is
@@ -134,10 +170,23 @@ export function execute_initial_full_refit_json(plan_json: string, trusted_contr
 export function execute_nested_selection_json(request_json: string, trusted_controller_manifests_json: string, data_envelope_json: string, js_invoke: Function, js_metrics?: Function | null): string;
 
 /**
+ * Select each stack branch in nested CV, assemble aligned OOF calibration,
+ * and select the full-training branch parameters. Uses an explicit outer
+ * partition shared by every branch.
+ */
+export function execute_nested_stack_selection_json(request_json: string, trusted_controller_manifests_json: string, data_envelope_json: string, js_invoke: Function, js_metrics?: Function | null): string;
+
+/**
  * Execute a whole ordered Cartesian bank with native FIT_CV + holdout SELECT.
  * No host candidate loop, REFIT, or synthetic cross-fold average participates.
  */
 export function execute_single_holdout_bank_json(execution_plan_json: string, trusted_controller_manifests_json: string, envelope_json: string, request_json: string, run_id: string, root_seed: string, js_invoke: Function): string;
+
+/**
+ * Execute ranked stage screening and exact candidate selection in DAG-ML.
+ * The synchronous controller receives one JSON task and returns one JSON result.
+ */
+export function execute_staged_selection_json(request_json: string, js_invoke: Function): string;
 
 /**
  * Execute native CV/SELECT/REFIT and capture a self-contained predictor package.
@@ -146,6 +195,15 @@ export function execute_single_holdout_bank_json(execution_plan_json: string, tr
  * by the caller, including after an exception. Exact JSON strings preserve u64.
  */
 export function execute_training_json(request_json: string, data_envelopes_json: string, relations_json: string, package_id: string, outcome_id: string, run_id: string, bundle_id: string, js_invoke: Function): string;
+
+/**
+ * Expand an ordered JSON template and return its page as JSON with exact integers.
+ *
+ * Pass the original JSON string to preserve object-key order. For example,
+ * `expandTemplate(input, 1, 3)` returns variants at ordinals 1 and 2.
+ * Invalid JSON, profiles and non-integral page bounds produce a structured error.
+ */
+export function expandTemplate(input: string, start?: number | null, stop?: number | null): string;
 
 export function fold_set_fingerprint_json(json: string): string;
 
@@ -209,14 +267,8 @@ export function kfold_split_json(spec_json: string, sample_ids_json: string, id:
 export function loss_execution_attestation_json(training_loss_role_json: string, phase: string): string;
 
 /**
- * One HostControllerSpec per graph role of an n4m method manifest
- * (`n4m_method_manifest_json`).
- */
-export function n4m_host_controller_specs_json(manifest_json: string): string;
-
-/**
  * Sign a descriptor whose native facts were inspected by the owning bridge.
- * Consumers must reinspect N4ME bytes before accepting this descriptor.
+ * Consumers must reinspect estimator bytes before accepting this descriptor.
  */
 export function native_estimator_descriptor_json(json: string): string;
 
@@ -262,6 +314,12 @@ export function score_regression_prediction_block_with_profile_json(predictions_
  * {group → SelectionDecision} map; otherwise a single SelectionDecision.
  */
 export function select_candidates_json(policy_json: string, candidates_json: string, groups_json?: string | null): string;
+
+/**
+ * Tune a single estimator on declared calibration folds. This can select
+ * stack meta parameters on the already assembled OOF calibration table.
+ */
+export function select_parameters_for_full_fit_json(request_json: string, folds_json: string, trusted_controller_manifests_json: string, data_envelope_json: string, js_invoke: Function, js_metrics?: Function | null): string;
 
 /**
  * Resolve one explicitly named output of a signed portable package.
@@ -323,6 +381,13 @@ export function validate_graph_json(json: string): void;
  */
 export function validate_initial_full_refit_package_json(package_json: string): void;
 
+/**
+ * Validate a results-only terminal-procedure record on its own, and
+ * optionally against its package and the record of a cold re-fit. Store the
+ * record byte for byte: a JavaScript number cannot keep a `-0.0`.
+ */
+export function validate_initial_full_refit_procedure_record_json(record_json: string, package_json?: string | null, reproduction_json?: string | null): void;
+
 export function validate_pipeline_dsl_json(json: string): void;
 
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
@@ -336,9 +401,12 @@ export interface InitOutput {
     readonly attach_predict_cohort_to_envelope_json: (a: any, b: any) => [number, number, number, number];
     readonly build_execution_plan_json: (a: any, b: any, c: any, d: any) => [number, number, number, number];
     readonly build_execution_plan_with_training_losses_json: (a: any, b: any, c: any, d: any, e: any) => [number, number, number, number];
+    readonly build_explicit_phase_plan_json: (a: any, b: any, c: any, d: any, e: number) => [number, number, number, number];
     readonly compile_pipeline_dsl_artifact_json: (a: any) => [number, number, number, number];
     readonly compile_pipeline_dsl_artifact_with_controllers_json: (a: any, b: any) => [number, number, number, number];
     readonly compile_pipeline_dsl_graph_json: (a: any) => [number, number, number, number];
+    readonly contiguous_stack_folds_json: (a: any, b: number) => [number, number, number, number];
+    readonly contiguous_stack_training_scopes_json: (a: any, b: number) => [number, number, number, number];
     readonly contract_manifest_json: () => [number, number, number, number];
     readonly dag_ml_version: () => [number, number];
     readonly derive_controller_manifest_json: (a: any) => [number, number, number, number];
@@ -350,9 +418,14 @@ export interface InitOutput {
     readonly execute_execution_plan_phase_u64_json: (a: any, b: any, c: any, d: any, e: any, f: any) => [number, number, number, number];
     readonly execute_execution_plan_phase_with_envelope_json: (a: any, b: any, c: any, d: any, e: any, f: any, g: any, h: any) => [number, number, number, number];
     readonly execute_initial_full_refit_json: (a: any, b: any, c: any, d: any, e: any, f: any, g: any, h: any) => [number, number, number, number];
+    readonly execute_initial_full_refit_with_procedure_references_json: (a: any, b: any, c: any, d: any, e: any, f: any, g: any, h: any, i: any) => [number, number, number, number];
+    readonly execute_nested_response_stack_selection_json: (a: any, b: any, c: any, d: any, e: any, f: number) => [number, number, number, number];
     readonly execute_nested_selection_json: (a: any, b: any, c: any, d: any, e: number) => [number, number, number, number];
+    readonly execute_nested_stack_selection_json: (a: any, b: any, c: any, d: any, e: number) => [number, number, number, number];
     readonly execute_single_holdout_bank_json: (a: any, b: any, c: any, d: any, e: any, f: any, g: any) => [number, number, number, number];
+    readonly execute_staged_selection_json: (a: any, b: any) => [number, number, number, number];
     readonly execute_training_json: (a: any, b: any, c: any, d: any, e: any, f: any, g: any, h: any) => [number, number, number, number];
+    readonly expandTemplate: (a: any, b: number, c: number) => [number, number, number, number];
     readonly fold_set_fingerprint_json: (a: any) => [number, number, number, number];
     readonly group_kfold_split_json: (a: any, b: any, c: any, d: any, e: number) => [number, number, number, number];
     readonly host_hpo_evaluate_worker_fold_json: (a: any, b: number, c: any, d: any, e: any, f: any) => [number, number, number, number];
@@ -375,7 +448,6 @@ export interface InitOutput {
     readonly localimplementationregistry_unregister_loss: (a: number, b: any) => [number, number, number];
     readonly localimplementationregistry_unregister_metric: (a: number, b: any) => [number, number, number];
     readonly loss_execution_attestation_json: (a: any, b: any) => [number, number, number, number];
-    readonly n4m_host_controller_specs_json: (a: any) => [number, number, number, number];
     readonly native_estimator_descriptor_json: (a: any) => [number, number, number, number];
     readonly recover_host_hpo_checkpoint_json: (a: any, b: any, c: any) => [number, number, number, number];
     readonly replay_initial_full_refit_json: (a: any, b: any, c: any, d: any, e: any, f: any) => [number, number, number, number];
@@ -384,6 +456,7 @@ export interface InitOutput {
     readonly score_regression_prediction_block_json: (a: any, b: any, c: any) => [number, number, number, number];
     readonly score_regression_prediction_block_with_profile_json: (a: any, b: any, c: any) => [number, number, number, number];
     readonly select_candidates_json: (a: any, b: any, c: number) => [number, number, number, number];
+    readonly select_parameters_for_full_fit_json: (a: any, b: any, c: any, d: any, e: any, f: number) => [number, number, number, number];
     readonly select_portable_output_json: (a: any, b: any) => [number, number, number, number];
     readonly select_stacking_fold_json: (a: any) => [number, number, number, number];
     readonly select_stacking_producers_json: (a: any) => [number, number, number, number];
@@ -402,9 +475,10 @@ export interface InitOutput {
     readonly validate_fold_set_json: (a: any) => [number, number];
     readonly validate_graph_json: (a: any) => [number, number];
     readonly validate_initial_full_refit_package_json: (a: any) => [number, number];
+    readonly validate_initial_full_refit_procedure_record_json: (a: any, b: number, c: number) => [number, number];
     readonly validate_pipeline_dsl_json: (a: any) => [number, number];
-    readonly wasm_bindgen_bf2fafd4a36c287c___convert__closures_____invoke___js_sys_cb0ad0bee22ff531___Function_fn_wasm_bindgen_bf2fafd4a36c287c___JsValue_____wasm_bindgen_bf2fafd4a36c287c___sys__Undefined___js_sys_cb0ad0bee22ff531___Function_fn_wasm_bindgen_bf2fafd4a36c287c___JsValue_____wasm_bindgen_bf2fafd4a36c287c___sys__Undefined_______true_: (a: number, b: number, c: any, d: any) => void;
-    readonly wasm_bindgen_bf2fafd4a36c287c___convert__closures_____invoke___wasm_bindgen_bf2fafd4a36c287c___JsValue__core_d941ad8722425d2e___result__Result_____wasm_bindgen_bf2fafd4a36c287c___JsError___true_: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_fce5d1254b4689a0___convert__closures_____invoke___js_sys_a9fd292e90f8ccea___Function_fn_wasm_bindgen_fce5d1254b4689a0___JsValue_____wasm_bindgen_fce5d1254b4689a0___sys__Undefined___js_sys_a9fd292e90f8ccea___Function_fn_wasm_bindgen_fce5d1254b4689a0___JsValue_____wasm_bindgen_fce5d1254b4689a0___sys__Undefined_______true_: (a: number, b: number, c: any, d: any) => void;
+    readonly wasm_bindgen_fce5d1254b4689a0___convert__closures_____invoke___wasm_bindgen_fce5d1254b4689a0___JsValue__core_37adf5fa73ae8b92___result__Result_____wasm_bindgen_fce5d1254b4689a0___JsError___true_: (a: number, b: number, c: any) => [number, number];
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;

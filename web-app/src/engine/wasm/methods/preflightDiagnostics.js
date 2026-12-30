@@ -407,8 +407,8 @@ export function preflightPairsWithinTolerance(query, tolerance, maxPairs, refere
     }
 }
 /** Factor-target association over exchangeable units with seeded permutations.
- * The seed is an unsigned 64-bit integer; pass a bigint above 2^53. */
-export function preflightFactorAssociation(factorCodes, targets, categorical, nPermutations, seed) {
+ * The seed is an unsigned 64-bit integer, 0 by default; pass a bigint above 2^53. */
+export function preflightFactorAssociation(factorCodes, targets, categorical, nPermutations, seed = 0) {
     if (factorCodes.length !== targets.length || targets.length < 2 ||
         !isInt32In(nPermutations, 0, 1_000_000)) {
         throw new RangeError("invalid association dimensions or permutation count");
@@ -462,9 +462,9 @@ export function preflightHolmAdjust(pValues) {
     }
 }
 /** Pearson or Spearman correlation over exchangeable units with a seeded
- * two-sided permutation test of y. The seed is an unsigned 64-bit integer;
- * pass a bigint above 2^53. */
-export function statsCorrelationTest(x, y, method, nPermutations, seed) {
+ * two-sided permutation test of y. The seed is an unsigned 64-bit integer,
+ * 0 by default; pass a bigint above 2^53. */
+export function statsCorrelationTest(x, y, method, nPermutations, seed = 0) {
     if (x.length !== y.length || x.length < 2 || (method !== "pearson" && method !== "spearman") ||
         !Number.isInteger(nPermutations) || nPermutations < 0 || nPermutations > 1_000_000) {
         throw new RangeError("invalid correlation dimensions, method or permutation count");
@@ -564,8 +564,9 @@ export function statsCorrelationExact(x, y, method, maxArrangements) {
     }
 }
 /** PERMANOVA of one categorical term on Euclidean distances between rows,
- * optionally given strata (permutations stay inside each stratum). */
-export function statsPermanova(X, termCodes, strataCodes, nPermutations, seed) {
+ * optionally given strata (permutations stay inside each stratum).
+ * The default seed is 0. */
+export function statsPermanova(X, termCodes, strataCodes, nPermutations, seed = 0) {
     validateMatrix(X);
     if (X.rows < 2 || termCodes.length !== X.rows ||
         (strataCodes !== undefined && strataCodes.length !== X.rows)) {
@@ -602,8 +603,9 @@ export function statsPermanova(X, termCodes, strataCodes, nPermutations, seed) {
     }
 }
 /** PERMDISP (betadisper type "centroid"): distances to group centroids, their
- * one-way ANOVA F and a residual-permutation test. Not an exchangeability check. */
-export function statsPermdisp(X, groupCodes, nPermutations, seed) {
+ * one-way ANOVA F and a residual-permutation test. Not an exchangeability check.
+ * The default seed is 0. */
+export function statsPermdisp(X, groupCodes, nPermutations, seed = 0) {
     validateMatrix(X);
     if (X.rows < 2 || groupCodes.length !== X.rows) {
         throw new RangeError("invalid PERMDISP dimensions");
@@ -639,8 +641,8 @@ export function statsPermdisp(X, groupCodes, nPermutations, seed) {
 }
 /** Partial PERMANOVA of a term given the additive main effects of condition
  * factors (one code array per factor), tested by Freedman-Lane permutation of
- * the reduced-model residuals. */
-export function statsPermanovaFreedmanLane(X, termCodes, conditionCodes, nPermutations, seed) {
+ * the reduced-model residuals. The default seed is 0. */
+export function statsPermanovaFreedmanLane(X, termCodes, conditionCodes, nPermutations, seed = 0) {
     validateMatrix(X);
     if (X.rows < 2 || termCodes.length !== X.rows || conditionCodes.length > 64 ||
         conditionCodes.some((c) => c.length !== X.rows)) {
@@ -682,10 +684,10 @@ export function statsPermanovaFreedmanLane(X, termCodes, conditionCodes, nPermut
 }
 /** Energy distance between groups of rows with a K-sample permutation test.
  * groupCodes are integers in [0, nGroups); the seed is an unsigned 64-bit
- * integer (pass a bigint above 2^53). The native size limits are checked
+ * integer, 0 by default (pass a bigint above 2^53). The native size limits are checked
  * before any WASM allocation and raise N4mError(ERR_UNSUPPORTED); inputs
  * outside the supported numerical domain raise the same status. */
-export function statsEnergyDistance(X, groupCodes, nGroups, nPermutations, seed) {
+export function statsEnergyDistance(X, groupCodes, nGroups, nPermutations, seed = 0) {
     validateMatrix(X);
     if (groupCodes.length !== X.rows || !Number.isSafeInteger(nGroups) || nGroups < 2 ||
         nGroups > X.rows || groupCodes.some((c) => !Number.isInteger(c) || c < 0 || c >= nGroups)) {
@@ -816,10 +818,10 @@ export function statsVarianceComponentsReml(X, groupIds, validMask) {
     }
 }
 /** Exact and cluster-bootstrap confidence intervals of the same model.
- * clusterIds (optional) names the resampling unit; the seed is a uint64. */
+ * clusterIds (optional) names the resampling unit; the seed is a uint64, 0 by default. */
 export function statsVarianceComponentsIntervals(X, groupIds, options) {
     validateMatrix(X);
-    const { confidence, nBootstrap, seed, clusterIds, validMask } = options;
+    const { confidence, nBootstrap, seed = 0, clusterIds, validMask } = options;
     if (groupIds.length !== X.rows || (clusterIds && clusterIds.length !== X.rows) ||
         (validMask && validMask.length !== X.data.length)) {
         throw new RangeError("variance-components group, cluster or mask length mismatch");
@@ -962,8 +964,9 @@ export function linearSumAssignment(cost, maximize = false) {
     }
 }
 /** numpy.random.default_rng(seed).multivariate_normal(mean, cov, size=n, method="cholesky").
- * The seed is an unsigned 64-bit integer; pass a bigint above 2^53. Returns a row-major n x d matrix. */
-export function randomMultivariateNormal(mean, cov, n, seed) {
+ * The seed is an unsigned 64-bit integer, 0 by default; pass a bigint above 2^53.
+ * Returns a row-major n x d matrix. */
+export function randomMultivariateNormal(mean, cov, n, seed = 0) {
     validateMatrix(cov);
     if (cov.rows !== cov.cols || mean.length !== cov.rows || !Number.isSafeInteger(n) || n < 0) {
         throw new RangeError("invalid multivariate normal dimensions");

@@ -57,8 +57,8 @@ restores the original typed label table; omitting it exposes native class IDs.
 import * as n4m from "@nirs4all/methods";
 
 await n4m.loadModule();
-console.log(n4m.version());     // "1.4.1+abi.2.24.0"
-console.log(n4m.abiVersion());  // [2, 24, 0]
+console.log(n4m.version());     // "1.11.0+abi.2.32.0"
+console.log(n4m.abiVersion());  // [2, 32, 0]
 
 const rows = 40, cols = 6;
 const X = new Float64Array(rows * cols);   // row-major
@@ -176,7 +176,8 @@ Two ways to reach the engine, both bit-exact vs native:
   `src/wasm_entry.c` (e.g. `n4m_wasm_pls_fit_legacy`): typed arrays in, typed
   arrays out, no handle bookkeeping.
 - **Generic `MethodResult.run`** — call **any** of the ~188 `method_result`
-  producers by symbol, passing `n4m_matrix_view_t*` arguments built from JS.
+  producers by symbol. Pass the context and config handles, the row-major
+  matrices, then the scalar arguments in the order of the C signature.
 
 The generic path **works** and is regression-tested (`test/run_generic_method.mjs`
 fits `n4m_estimators_sparse_simpls_fit` and the generic `n4m_model_fit` and matches the raw
@@ -189,12 +190,19 @@ view-pointer path byte-correct — see the note at the top of `src/wasm_entry.c`
 ```js
 import { loadModule, Context, Config, MethodResult } from "@nirs4all/methods";
 await loadModule();
-const ctx = new Context(), cfg = new Config();
-const X = makeMatrixView(rows, cols, dataF64);   // row-major Float64Array
-const res = MethodResult.run("n4m_estimators_sparse_simpls_fit", ctx, cfg, [X /* , Y */]);
+const ctx = Context.create(), cfg = Config.create();
+cfg.setNComponents(3);
+const X = { data: dataF64, rows, cols };          // row-major Float64Array
+const Y = { data: yF64, rows, cols: 1 };
+const res = MethodResult.run("n4m_estimators_sparse_simpls_fit", ctx.handle, cfg.handle,
+                             [X, Y], [{ kind: "double", value: 0.3 }]);  // sparsity_lambda
 const coef = res.matrix("coefficients");          // typed array + shape
 res.destroy(); cfg.destroy(); ctx.destroy();
 ```
+
+`res.entries()` lists every entry in native order as `{ name, kind, value }`
+with its native kind (an int64 vector is an exact `BigInt64Array`). A generic
+procedure gives the same typed entries with `procedure.runTyped(X)`.
 
 ## Layout
 
@@ -378,6 +386,11 @@ uses complete blocks; the caller must assess independence.
 
 ## Explainability
 
+`explainModelSync(input)` runs the same native explanation session in
+controllers that require an immediate result. Its `predictBatch` callback
+returns a `Float64Array` or `number[]`. Use `await explainModel(input)` for a
+predictor that returns a promise.
+
 `explainModel`, `linearShap`, `treeShap`, `groupsFixedWidth`,
 `groupsFromRanges` and `summarizeAttributions` wrap `n4m/explain.h`. Every
 attribution is computed by libn4m; the binding only marshals buffers and
@@ -409,6 +422,19 @@ const result = await explainModel({
 console.log(result.exactness, result.additivityMaxAbsError);
 const { meanAbs, meanSigned } = summarizeAttributions(result, 0);
 ```
+
+`seed` is an unsigned 64-bit integer: a bigint above `Number.MAX_SAFE_INTEGER`.
+`defaultGroupWidth`, `groupsBySource` and `backgroundRows` give the usual setup of an
+explanation. `affineForm` finds the coefficients of a model known by its predictions
+only, for `linearShap`, or `null` when the model is not affine.
+
+## Preprocessing for a second instrument
+
+`transferChoice` ranks chains of steps that bring the spectra of a second instrument close
+to those of the first. The search and the score are native, and `apply` makes the steps.
+`transferChoiceDefaultCandidates` gives 18 usual steps. `TransferChoiceSession` is the same
+search one chain at a time, for steps that need `await`. With native steps only, the class
+`TransferChoice` does everything in one call.
 
 | Kind | Exactness | Additive | `groupAggregation` |
 | --- | --- | --- | --- |
@@ -453,6 +479,15 @@ to the model for one coalition (baseline preview; `background` yields
 `X.rows * background.rows` rows). `summarizeAttributions` also returns
 `meanSignedStdError` (`sqrt(sum_r se_rg^2) / nRows`, `null` without
 `stdError`).
+
+### Import an affine predictor
+
+`NativeModel.fromLinearPredictor(context, coefficients, intercept, trainingRows)`
+imports a fitted affine map into a predict-only model. Pass a row-major
+features-by-targets matrix and one finite intercept per target. The optional
+training row count defaults to zero when unavailable. The native runtime copies
+the inputs and rejects non-finite coefficients or intercepts. Call `predict(X)`
+on the result, and call `destroy()` before releasing its context.
 
 ### Model-intrinsic importances (ABI 2.24)
 

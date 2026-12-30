@@ -324,6 +324,39 @@ export function build_execution_plan_with_training_losses_json(plan_id, graph_js
 }
 
 /**
+ * Compile a pipeline DSL into the concrete plan of one explicit `REFIT` or `PREDICT` phase:
+ * the same Rust path as the Python in-process phase (`plan:<dsl id>:<phase>`, REFIT
+ * `explicit_training_sample_ids`, data-aware fan-out, one concrete variant, no REFIT split,
+ * envelope relations checked). The compiled graph never crosses into JavaScript values, so
+ * typed recipe numbers such as `0.0` keep their canonical identity. `training_sample_ids_json`
+ * is the ordered REFIT ID list and must be absent for PREDICT.
+ * @param {string} dsl_json
+ * @param {string} envelope_json
+ * @param {string} controller_manifests_json
+ * @param {string} phase
+ * @param {string | null} [training_sample_ids_json]
+ * @returns {string}
+ */
+export function build_explicit_phase_plan_json(dsl_json, envelope_json, controller_manifests_json, phase, training_sample_ids_json) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ret = wasm.build_explicit_phase_plan_json(dsl_json, envelope_json, controller_manifests_json, phase, isLikeNone(training_sample_ids_json) ? 0 : addToExternrefTable0(training_sample_ids_json));
+        var ptr1 = ret[0];
+        var len1 = ret[1];
+        if (ret[3]) {
+            ptr1 = 0; len1 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred2_0 = ptr1;
+        deferred2_1 = len1;
+        return getStringFromWasm0(ptr1, len1);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
  * @param {string} json
  * @returns {string}
  */
@@ -379,6 +412,56 @@ export function compile_pipeline_dsl_graph_json(json) {
     let deferred2_1;
     try {
         const ret = wasm.compile_pipeline_dsl_graph_json(json);
+        var ptr1 = ret[0];
+        var len1 = ret[1];
+        if (ret[3]) {
+            ptr1 = 0; len1 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred2_0 = ptr1;
+        deferred2_1 = len1;
+        return getStringFromWasm0(ptr1, len1);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
+ * Build the default ordered outer CV partition for individual samples.
+ * @param {string} sample_ids_json
+ * @param {number} splits
+ * @returns {string}
+ */
+export function contiguous_stack_folds_json(sample_ids_json, splits) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ret = wasm.contiguous_stack_folds_json(sample_ids_json, splits);
+        var ptr1 = ret[0];
+        var len1 = ret[1];
+        if (ret[3]) {
+            ptr1 = 0; len1 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred2_0 = ptr1;
+        deferred2_1 = len1;
+        return getStringFromWasm0(ptr1, len1);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
+ * Build the ordered inner CV scopes of a declared outer stack partition.
+ * @param {string} outer_folds_json
+ * @param {number} inner_splits
+ * @returns {string}
+ */
+export function contiguous_stack_training_scopes_json(outer_folds_json, inner_splits) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ret = wasm.contiguous_stack_training_scopes_json(outer_folds_json, inner_splits);
         var ptr1 = ret[0];
         var len1 = ret[1];
         if (ret[3]) {
@@ -709,6 +792,73 @@ export function execute_initial_full_refit_json(plan_json, trusted_controller_ma
 }
 
 /**
+ * [`execute_initial_full_refit_json`] for a procedure-only plan whose chart
+ * procedures bind input roles. `procedure_references_json` is the JSON object
+ * of the role inputs by requirement key (`<node>.<port>`), each
+ * `{envelope, sample_ids}`: the attested envelope (the identity of the exact
+ * values) and the ordered rows. A row-paired (`labels`/`groups`) input must
+ * hold exactly the training rows, in order, with their relations; a missing,
+ * extra, reordered or unsupplied input is refused before dispatch.
+ * @param {string} plan_json
+ * @param {string} trusted_controller_manifests_json
+ * @param {string} envelope_json
+ * @param {string} training_sample_ids_json
+ * @param {string} procedure_references_json
+ * @param {string} package_id
+ * @param {string} run_id
+ * @param {string} root_seed
+ * @param {Function} js_invoke
+ * @returns {string}
+ */
+export function execute_initial_full_refit_with_procedure_references_json(plan_json, trusted_controller_manifests_json, envelope_json, training_sample_ids_json, procedure_references_json, package_id, run_id, root_seed, js_invoke) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ret = wasm.execute_initial_full_refit_with_procedure_references_json(plan_json, trusted_controller_manifests_json, envelope_json, training_sample_ids_json, procedure_references_json, package_id, run_id, root_seed, js_invoke);
+        var ptr1 = ret[0];
+        var len1 = ret[1];
+        if (ret[3]) {
+            ptr1 = 0; len1 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred2_0 = ptr1;
+        deferred2_1 = len1;
+        return getStringFromWasm0(ptr1, len1);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
+ * Select and join base models that emit a jointly fitted response vector.
+ * @param {string} request_json
+ * @param {string} response_names_json
+ * @param {string} trusted_controller_manifests_json
+ * @param {string} data_envelope_json
+ * @param {Function} js_invoke
+ * @param {Function | null} [js_metrics]
+ * @returns {string}
+ */
+export function execute_nested_response_stack_selection_json(request_json, response_names_json, trusted_controller_manifests_json, data_envelope_json, js_invoke, js_metrics) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ret = wasm.execute_nested_response_stack_selection_json(request_json, response_names_json, trusted_controller_manifests_json, data_envelope_json, js_invoke, isLikeNone(js_metrics) ? 0 : addToExternrefTable0(js_metrics));
+        var ptr1 = ret[0];
+        var len1 = ret[1];
+        if (ret[3]) {
+            ptr1 = 0; len1 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred2_0 = ptr1;
+        deferred2_1 = len1;
+        return getStringFromWasm0(ptr1, len1);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
  * Run `execute_nested_selection` with JS controllers in the same worker.
  * `trusted_controller_manifests_json` resolves the request's graph nodes and
  * registers one bridge controller per manifest; `js_invoke` is
@@ -728,6 +878,36 @@ export function execute_nested_selection_json(request_json, trusted_controller_m
     let deferred2_1;
     try {
         const ret = wasm.execute_nested_selection_json(request_json, trusted_controller_manifests_json, data_envelope_json, js_invoke, isLikeNone(js_metrics) ? 0 : addToExternrefTable0(js_metrics));
+        var ptr1 = ret[0];
+        var len1 = ret[1];
+        if (ret[3]) {
+            ptr1 = 0; len1 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred2_0 = ptr1;
+        deferred2_1 = len1;
+        return getStringFromWasm0(ptr1, len1);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
+ * Select each stack branch in nested CV, assemble aligned OOF calibration,
+ * and select the full-training branch parameters. Uses an explicit outer
+ * partition shared by every branch.
+ * @param {string} request_json
+ * @param {string} trusted_controller_manifests_json
+ * @param {string} data_envelope_json
+ * @param {Function} js_invoke
+ * @param {Function | null} [js_metrics]
+ * @returns {string}
+ */
+export function execute_nested_stack_selection_json(request_json, trusted_controller_manifests_json, data_envelope_json, js_invoke, js_metrics) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ret = wasm.execute_nested_stack_selection_json(request_json, trusted_controller_manifests_json, data_envelope_json, js_invoke, isLikeNone(js_metrics) ? 0 : addToExternrefTable0(js_metrics));
         var ptr1 = ret[0];
         var len1 = ret[1];
         if (ret[3]) {
@@ -774,6 +954,32 @@ export function execute_single_holdout_bank_json(execution_plan_json, trusted_co
 }
 
 /**
+ * Execute ranked stage screening and exact candidate selection in DAG-ML.
+ * The synchronous controller receives one JSON task and returns one JSON result.
+ * @param {string} request_json
+ * @param {Function} js_invoke
+ * @returns {string}
+ */
+export function execute_staged_selection_json(request_json, js_invoke) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ret = wasm.execute_staged_selection_json(request_json, js_invoke);
+        var ptr1 = ret[0];
+        var len1 = ret[1];
+        if (ret[3]) {
+            ptr1 = 0; len1 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred2_0 = ptr1;
+        deferred2_1 = len1;
+        return getStringFromWasm0(ptr1, len1);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
  * Execute native CV/SELECT/REFIT and capture a self-contained predictor package.
  * This synchronous lane derives influence in the core and requires every
  * fitted artifact to be native-portable. Caller-owned controllers are closed
@@ -793,6 +999,36 @@ export function execute_training_json(request_json, data_envelopes_json, relatio
     let deferred2_1;
     try {
         const ret = wasm.execute_training_json(request_json, data_envelopes_json, relations_json, package_id, outcome_id, run_id, bundle_id, js_invoke);
+        var ptr1 = ret[0];
+        var len1 = ret[1];
+        if (ret[3]) {
+            ptr1 = 0; len1 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred2_0 = ptr1;
+        deferred2_1 = len1;
+        return getStringFromWasm0(ptr1, len1);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
+ * Expand an ordered JSON template and return its page as JSON with exact integers.
+ *
+ * Pass the original JSON string to preserve object-key order. For example,
+ * `expandTemplate(input, 1, 3)` returns variants at ordinals 1 and 2.
+ * Invalid JSON, profiles and non-integral page bounds produce a structured error.
+ * @param {string} input
+ * @param {number | null} [start]
+ * @param {number | null} [stop]
+ * @returns {string}
+ */
+export function expandTemplate(input, start, stop) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ret = wasm.expandTemplate(input, isLikeNone(start) ? 0 : addToExternrefTable0(start), isLikeNone(stop) ? 0 : addToExternrefTable0(stop));
         var ptr1 = ret[0];
         var len1 = ret[1];
         if (ret[3]) {
@@ -1062,33 +1298,8 @@ export function loss_execution_attestation_json(training_loss_role_json, phase) 
 }
 
 /**
- * One HostControllerSpec per graph role of an n4m method manifest
- * (`n4m_method_manifest_json`).
- * @param {string} manifest_json
- * @returns {string}
- */
-export function n4m_host_controller_specs_json(manifest_json) {
-    let deferred2_0;
-    let deferred2_1;
-    try {
-        const ret = wasm.n4m_host_controller_specs_json(manifest_json);
-        var ptr1 = ret[0];
-        var len1 = ret[1];
-        if (ret[3]) {
-            ptr1 = 0; len1 = 0;
-            throw takeFromExternrefTable0(ret[2]);
-        }
-        deferred2_0 = ptr1;
-        deferred2_1 = len1;
-        return getStringFromWasm0(ptr1, len1);
-    } finally {
-        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
-    }
-}
-
-/**
  * Sign a descriptor whose native facts were inspected by the owning bridge.
- * Consumers must reinspect N4ME bytes before accepting this descriptor.
+ * Consumers must reinspect estimator bytes before accepting this descriptor.
  * @param {string} json
  * @returns {string}
  */
@@ -1294,6 +1505,36 @@ export function select_candidates_json(policy_json, candidates_json, groups_json
     let deferred2_1;
     try {
         const ret = wasm.select_candidates_json(policy_json, candidates_json, isLikeNone(groups_json) ? 0 : addToExternrefTable0(groups_json));
+        var ptr1 = ret[0];
+        var len1 = ret[1];
+        if (ret[3]) {
+            ptr1 = 0; len1 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred2_0 = ptr1;
+        deferred2_1 = len1;
+        return getStringFromWasm0(ptr1, len1);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
+ * Tune a single estimator on declared calibration folds. This can select
+ * stack meta parameters on the already assembled OOF calibration table.
+ * @param {string} request_json
+ * @param {string} folds_json
+ * @param {string} trusted_controller_manifests_json
+ * @param {string} data_envelope_json
+ * @param {Function} js_invoke
+ * @param {Function | null} [js_metrics]
+ * @returns {string}
+ */
+export function select_parameters_for_full_fit_json(request_json, folds_json, trusted_controller_manifests_json, data_envelope_json, js_invoke, js_metrics) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ret = wasm.select_parameters_for_full_fit_json(request_json, folds_json, trusted_controller_manifests_json, data_envelope_json, js_invoke, isLikeNone(js_metrics) ? 0 : addToExternrefTable0(js_metrics));
         var ptr1 = ret[0];
         var len1 = ret[1];
         if (ret[3]) {
@@ -1591,6 +1832,21 @@ export function validate_initial_full_refit_package_json(package_json) {
 }
 
 /**
+ * Validate a results-only terminal-procedure record on its own, and
+ * optionally against its package and the record of a cold re-fit. Store the
+ * record byte for byte: a JavaScript number cannot keep a `-0.0`.
+ * @param {string} record_json
+ * @param {string | null} [package_json]
+ * @param {string | null} [reproduction_json]
+ */
+export function validate_initial_full_refit_procedure_record_json(record_json, package_json, reproduction_json) {
+    const ret = wasm.validate_initial_full_refit_procedure_record_json(record_json, isLikeNone(package_json) ? 0 : addToExternrefTable0(package_json), isLikeNone(reproduction_json) ? 0 : addToExternrefTable0(reproduction_json));
+    if (ret[1]) {
+        throw takeFromExternrefTable0(ret[0]);
+    }
+}
+
+/**
  * @param {string} json
  */
 export function validate_pipeline_dsl_json(json) {
@@ -1710,7 +1966,7 @@ function __wbg_get_imports() {
                     const a = state0.a;
                     state0.a = 0;
                     try {
-                        return wasm_bindgen_bf2fafd4a36c287c___convert__closures_____invoke___js_sys_cb0ad0bee22ff531___Function_fn_wasm_bindgen_bf2fafd4a36c287c___JsValue_____wasm_bindgen_bf2fafd4a36c287c___sys__Undefined___js_sys_cb0ad0bee22ff531___Function_fn_wasm_bindgen_bf2fafd4a36c287c___JsValue_____wasm_bindgen_bf2fafd4a36c287c___sys__Undefined_______true_(a, state0.b, arg0, arg1);
+                        return wasm_bindgen_fce5d1254b4689a0___convert__closures_____invoke___js_sys_a9fd292e90f8ccea___Function_fn_wasm_bindgen_fce5d1254b4689a0___JsValue_____wasm_bindgen_fce5d1254b4689a0___sys__Undefined___js_sys_a9fd292e90f8ccea___Function_fn_wasm_bindgen_fce5d1254b4689a0___JsValue_____wasm_bindgen_fce5d1254b4689a0___sys__Undefined_______true_(a, state0.b, arg0, arg1);
                     } finally {
                         state0.a = a;
                     }
@@ -1728,7 +1984,7 @@ function __wbg_get_imports() {
                     const a = state0.a;
                     state0.a = 0;
                     try {
-                        return wasm_bindgen_bf2fafd4a36c287c___convert__closures_____invoke___js_sys_cb0ad0bee22ff531___Function_fn_wasm_bindgen_bf2fafd4a36c287c___JsValue_____wasm_bindgen_bf2fafd4a36c287c___sys__Undefined___js_sys_cb0ad0bee22ff531___Function_fn_wasm_bindgen_bf2fafd4a36c287c___JsValue_____wasm_bindgen_bf2fafd4a36c287c___sys__Undefined_______true_(a, state0.b, arg0, arg1);
+                        return wasm_bindgen_fce5d1254b4689a0___convert__closures_____invoke___js_sys_a9fd292e90f8ccea___Function_fn_wasm_bindgen_fce5d1254b4689a0___JsValue_____wasm_bindgen_fce5d1254b4689a0___sys__Undefined___js_sys_a9fd292e90f8ccea___Function_fn_wasm_bindgen_fce5d1254b4689a0___JsValue_____wasm_bindgen_fce5d1254b4689a0___sys__Undefined_______true_(a, state0.b, arg0, arg1);
                     } finally {
                         state0.a = a;
                     }
@@ -1783,8 +2039,8 @@ function __wbg_get_imports() {
             return ret;
         },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 479, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_bf2fafd4a36c287c___convert__closures_____invoke___wasm_bindgen_bf2fafd4a36c287c___JsValue__core_d941ad8722425d2e___result__Result_____wasm_bindgen_bf2fafd4a36c287c___JsError___true_);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 582, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_fce5d1254b4689a0___convert__closures_____invoke___wasm_bindgen_fce5d1254b4689a0___JsValue__core_37adf5fa73ae8b92___result__Result_____wasm_bindgen_fce5d1254b4689a0___JsError___true_);
             return ret;
         },
         __wbindgen_generic_0000000000000002: function(arg0) {
@@ -1812,15 +2068,15 @@ function __wbg_get_imports() {
     };
 }
 
-function wasm_bindgen_bf2fafd4a36c287c___convert__closures_____invoke___wasm_bindgen_bf2fafd4a36c287c___JsValue__core_d941ad8722425d2e___result__Result_____wasm_bindgen_bf2fafd4a36c287c___JsError___true_(arg0, arg1, arg2) {
-    const ret = wasm.wasm_bindgen_bf2fafd4a36c287c___convert__closures_____invoke___wasm_bindgen_bf2fafd4a36c287c___JsValue__core_d941ad8722425d2e___result__Result_____wasm_bindgen_bf2fafd4a36c287c___JsError___true_(arg0, arg1, arg2);
+function wasm_bindgen_fce5d1254b4689a0___convert__closures_____invoke___wasm_bindgen_fce5d1254b4689a0___JsValue__core_37adf5fa73ae8b92___result__Result_____wasm_bindgen_fce5d1254b4689a0___JsError___true_(arg0, arg1, arg2) {
+    const ret = wasm.wasm_bindgen_fce5d1254b4689a0___convert__closures_____invoke___wasm_bindgen_fce5d1254b4689a0___JsValue__core_37adf5fa73ae8b92___result__Result_____wasm_bindgen_fce5d1254b4689a0___JsError___true_(arg0, arg1, arg2);
     if (ret[1]) {
         throw takeFromExternrefTable0(ret[0]);
     }
 }
 
-function wasm_bindgen_bf2fafd4a36c287c___convert__closures_____invoke___js_sys_cb0ad0bee22ff531___Function_fn_wasm_bindgen_bf2fafd4a36c287c___JsValue_____wasm_bindgen_bf2fafd4a36c287c___sys__Undefined___js_sys_cb0ad0bee22ff531___Function_fn_wasm_bindgen_bf2fafd4a36c287c___JsValue_____wasm_bindgen_bf2fafd4a36c287c___sys__Undefined_______true_(arg0, arg1, arg2, arg3) {
-    wasm.wasm_bindgen_bf2fafd4a36c287c___convert__closures_____invoke___js_sys_cb0ad0bee22ff531___Function_fn_wasm_bindgen_bf2fafd4a36c287c___JsValue_____wasm_bindgen_bf2fafd4a36c287c___sys__Undefined___js_sys_cb0ad0bee22ff531___Function_fn_wasm_bindgen_bf2fafd4a36c287c___JsValue_____wasm_bindgen_bf2fafd4a36c287c___sys__Undefined_______true_(arg0, arg1, arg2, arg3);
+function wasm_bindgen_fce5d1254b4689a0___convert__closures_____invoke___js_sys_a9fd292e90f8ccea___Function_fn_wasm_bindgen_fce5d1254b4689a0___JsValue_____wasm_bindgen_fce5d1254b4689a0___sys__Undefined___js_sys_a9fd292e90f8ccea___Function_fn_wasm_bindgen_fce5d1254b4689a0___JsValue_____wasm_bindgen_fce5d1254b4689a0___sys__Undefined_______true_(arg0, arg1, arg2, arg3) {
+    wasm.wasm_bindgen_fce5d1254b4689a0___convert__closures_____invoke___js_sys_a9fd292e90f8ccea___Function_fn_wasm_bindgen_fce5d1254b4689a0___JsValue_____wasm_bindgen_fce5d1254b4689a0___sys__Undefined___js_sys_a9fd292e90f8ccea___Function_fn_wasm_bindgen_fce5d1254b4689a0___JsValue_____wasm_bindgen_fce5d1254b4689a0___sys__Undefined_______true_(arg0, arg1, arg2, arg3);
 }
 
 const LocalImplementationRegistryFinalization = (typeof FinalizationRegistry === 'undefined')

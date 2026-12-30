@@ -253,14 +253,14 @@ export declare function preflightNoiseProxy(X: Matrix, windowLength: number, pol
  */
 export declare function preflightPairsWithinTolerance(query: Matrix, tolerance: number, maxPairs: number, reference?: Matrix, queryGroups?: readonly (number | bigint)[], referenceGroups?: readonly (number | bigint)[]): PreflightPairsResult;
 /** Factor-target association over exchangeable units with seeded permutations.
- * The seed is an unsigned 64-bit integer; pass a bigint above 2^53. */
-export declare function preflightFactorAssociation(factorCodes: readonly (number | bigint)[], targets: Float64Array, categorical: boolean, nPermutations: number, seed: number | bigint): PreflightFactorAssociationResult;
+ * The seed is an unsigned 64-bit integer, 0 by default; pass a bigint above 2^53. */
+export declare function preflightFactorAssociation(factorCodes: readonly (number | bigint)[], targets: Float64Array, categorical: boolean, nPermutations: number, seed?: number | bigint): PreflightFactorAssociationResult;
 /** Holm step-down adjusted p-values for one hypothesis family. */
 export declare function preflightHolmAdjust(pValues: Float64Array): Float64Array;
 /** Pearson or Spearman correlation over exchangeable units with a seeded
- * two-sided permutation test of y. The seed is an unsigned 64-bit integer;
- * pass a bigint above 2^53. */
-export declare function statsCorrelationTest(x: Float64Array, y: Float64Array, method: "pearson" | "spearman", nPermutations: number, seed: number | bigint): StatsCorrelationTestResult;
+ * two-sided permutation test of y. The seed is an unsigned 64-bit integer,
+ * 0 by default; pass a bigint above 2^53. */
+export declare function statsCorrelationTest(x: Float64Array, y: Float64Array, method: "pearson" | "spearman", nPermutations: number, seed?: number | bigint): StatsCorrelationTestResult;
 /** Benjamini-Hochberg step-up adjusted p-values for one hypothesis family. */
 export declare function statsBhAdjust(pValues: Float64Array): Float64Array;
 /** Exact permutation distribution of the factor-target association statistic
@@ -269,15 +269,17 @@ export declare function statsFactorAssociationExact(factorCodes: readonly (numbe
 /** Exact permutation distribution of |r| (Pearson or Spearman). */
 export declare function statsCorrelationExact(x: Float64Array, y: Float64Array, method: "pearson" | "spearman", maxArrangements: number): StatsExactPermutationResult;
 /** PERMANOVA of one categorical term on Euclidean distances between rows,
- * optionally given strata (permutations stay inside each stratum). */
-export declare function statsPermanova(X: Matrix, termCodes: readonly (number | bigint)[], strataCodes: readonly (number | bigint)[] | undefined, nPermutations: number, seed: number | bigint): PermanovaResult;
+ * optionally given strata (permutations stay inside each stratum).
+ * The default seed is 0. */
+export declare function statsPermanova(X: Matrix, termCodes: readonly (number | bigint)[], strataCodes: readonly (number | bigint)[] | undefined, nPermutations: number, seed?: number | bigint): PermanovaResult;
 /** PERMDISP (betadisper type "centroid"): distances to group centroids, their
- * one-way ANOVA F and a residual-permutation test. Not an exchangeability check. */
-export declare function statsPermdisp(X: Matrix, groupCodes: readonly (number | bigint)[], nPermutations: number, seed: number | bigint): PermdispResult;
+ * one-way ANOVA F and a residual-permutation test. Not an exchangeability check.
+ * The default seed is 0. */
+export declare function statsPermdisp(X: Matrix, groupCodes: readonly (number | bigint)[], nPermutations: number, seed?: number | bigint): PermdispResult;
 /** Partial PERMANOVA of a term given the additive main effects of condition
  * factors (one code array per factor), tested by Freedman-Lane permutation of
- * the reduced-model residuals. */
-export declare function statsPermanovaFreedmanLane(X: Matrix, termCodes: readonly (number | bigint)[], conditionCodes: readonly (readonly (number | bigint)[])[], nPermutations: number, seed: number | bigint): FreedmanLaneResult;
+ * the reduced-model residuals. The default seed is 0. */
+export declare function statsPermanovaFreedmanLane(X: Matrix, termCodes: readonly (number | bigint)[], conditionCodes: readonly (readonly (number | bigint)[])[], nPermutations: number, seed?: number | bigint): FreedmanLaneResult;
 export interface StatsEnergyDistanceResult {
     /** Row-major nGroups x nGroups energies E = 2M_ab - M_aa - M_bb (unit of X), symmetric, >= 0. */
     energy: Float64Array;
@@ -301,10 +303,10 @@ export interface StatsEnergyDistanceResult {
 }
 /** Energy distance between groups of rows with a K-sample permutation test.
  * groupCodes are integers in [0, nGroups); the seed is an unsigned 64-bit
- * integer (pass a bigint above 2^53). The native size limits are checked
+ * integer, 0 by default (pass a bigint above 2^53). The native size limits are checked
  * before any WASM allocation and raise N4mError(ERR_UNSUPPORTED); inputs
  * outside the supported numerical domain raise the same status. */
-export declare function statsEnergyDistance(X: Matrix, groupCodes: readonly number[], nGroups: number, nPermutations: number, seed: number | bigint): StatsEnergyDistanceResult;
+export declare function statsEnergyDistance(X: Matrix, groupCodes: readonly number[], nGroups: number, nPermutations: number, seed?: number | bigint): StatsEnergyDistanceResult;
 export interface StatsPcaMonitorResult {
     /** First effectiveComponents eigenvalues (ddof 1), then NaN. */
     eigenvalues: Float64Array;
@@ -348,11 +350,11 @@ export declare function statsPcaMonitor(reference: Matrix, monitored: Matrix, ma
 /** One-way random-effects variance components by REML, per feature. */
 export declare function statsVarianceComponentsReml(X: Matrix, groupIds: readonly (number | bigint)[], validMask?: Uint8Array): VarianceComponentsRemlResult;
 /** Exact and cluster-bootstrap confidence intervals of the same model.
- * clusterIds (optional) names the resampling unit; the seed is a uint64. */
+ * clusterIds (optional) names the resampling unit; the seed is a uint64, 0 by default. */
 export declare function statsVarianceComponentsIntervals(X: Matrix, groupIds: readonly (number | bigint)[], options: {
     confidence: number;
     nBootstrap: number;
-    seed: number | bigint;
+    seed?: number | bigint;
     clusterIds?: readonly (number | bigint)[];
     validMask?: Uint8Array;
 }): VarianceComponentsIntervalsResult;
@@ -396,8 +398,9 @@ export declare function clusterJaccardMatrix(labelsA: readonly (number | bigint)
 /** scipy.optimize.linear_sum_assignment (SciPy 1.18.1 tie order); +Infinity forbids a pair. */
 export declare function linearSumAssignment(cost: Matrix, maximize?: boolean): LinearSumAssignmentResult;
 /** numpy.random.default_rng(seed).multivariate_normal(mean, cov, size=n, method="cholesky").
- * The seed is an unsigned 64-bit integer; pass a bigint above 2^53. Returns a row-major n x d matrix. */
-export declare function randomMultivariateNormal(mean: Float64Array, cov: Matrix, n: number, seed: number | bigint): Matrix;
+ * The seed is an unsigned 64-bit integer, 0 by default; pass a bigint above 2^53.
+ * Returns a row-major n x d matrix. */
+export declare function randomMultivariateNormal(mean: Float64Array, cov: Matrix, n: number, seed?: number | bigint): Matrix;
 /** Successive numpy.random.default_rng(seed).permutation(n) draws from one generator.
  * The seed is an unsigned 64-bit integer; pass a bigint above 2^53. */
 export declare function randomPermutations(seed: number | bigint, n: number, nPermutations: number): number[][];

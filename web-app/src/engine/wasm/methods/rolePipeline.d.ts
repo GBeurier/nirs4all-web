@@ -1,3 +1,4 @@
+import { type AttributionResult, type FeatureGrouping } from "./explain.js";
 import { type AffineCoefficients, type FitInputs, type ParamValue } from "./estimatorRoles.js";
 import type { Matrix } from "./types.js";
 /**
@@ -12,6 +13,10 @@ export type RoleStep = string | [string, Record<string, ParamValue>] | {
     class: string;
     params?: Record<string, ParamValue>;
 };
+/** Row inputs of new rows for transform (ABI 2.28). */
+export interface TransformInputs {
+    externalParameter?: Float64Array | number[];
+}
 /** Role a step plays in the pipeline. */
 export type PipelineRole = "transformer" | "regressor" | "classifier" | "selector" | "sample_filter";
 export interface RolePipelineStepInfo {
@@ -56,22 +61,36 @@ export declare class RolePipeline {
         featureNames?: string[];
         classNames?: ClassLabel[];
     }): RolePipeline;
+    /** Writes in `steps` the former defaults that states of release 1.10 hold for unset parameters. */
+    private writeFormerDefaults;
     get fitted(): boolean;
     /** Input column names stored at fit or import (undefined: positional). */
     get featureNames(): string[] | undefined;
     /**
      * Fits every step natively. y holds responses for a final regressor (a
      * vector or a row-major matrix) or class labels for a final classifier;
-     * featureNames are stored and checked at every later call. Returns this;
-     * on failure the previous fit is kept.
+     * featureNames are stored and checked at every later call. The other
+     * inputs reach the steps whose manifest declares them; the native core
+     * refuses those no step uses, and `draws` (ABI 2.29) reaching more than
+     * one step. Returns this; on failure the previous fit is kept.
      */
     fit(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number> | ArrayLike<ClassLabel>, inputs?: FitInputs & {
         featureNames?: string[];
     }): this;
+    /**
+     * Training keep mask of the last fit (ABI 2.27, n4m_role_pipeline_fit_keep_mask):
+     * one entry per row given to fit, true when every sample filter kept it. A
+     * pipeline restored with fromStates has none (refused).
+     */
+    fitKeepMask(rows: number): boolean[];
     /** Predictions of a final regressor. */
     predict(X: Matrix, featureNames?: string[]): Matrix;
-    /** Rows after the transformers and selectors (the final step's input). */
-    transform(X: Matrix, featureNames?: string[]): Matrix;
+    /**
+     * Rows after the transformers and selectors (the final step's input). With
+     * `inputs.externalParameter` (ABI 2.28, one finite value per row of X),
+     * regression-mode EPO applies the same fitted projection.
+     */
+    transform(X: Matrix, featureNames?: string[], inputs?: TransformInputs): Matrix;
     /** Class scores of a final classifier, one column per class in classes() order. */
     decisionFunction(X: Matrix, featureNames?: string[]): Matrix;
     /** Class probabilities, for final classifiers that define them. */
@@ -108,10 +127,21 @@ export declare class RolePipeline {
     exportStates(options?: {
         allowTrainingRows?: boolean;
     }): RolePipelineState[];
+    /**
+     * The N4ME state of the stateful step `stateIndex` (see
+     * RolePipelineStepInfo.stateIndex) alone, as exportStates() writes it;
+     * the other states are not serialized. A state that embeds training rows
+     * is refused unless allowTrainingRows is set.
+     */
+    exportState(stateIndex: number, options?: {
+        allowTrainingRows?: boolean;
+    }): RolePipelineState;
+    private exportStep;
     /** Releases the native pipeline. */
     dispose(): void;
     private create;
     private publish;
+    explainLinear(X: Matrix, background: Matrix, grouping?: FeatureGrouping): AttributionResult;
     private handle;
     private label;
     private static setFeatureNames;

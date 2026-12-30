@@ -3,7 +3,10 @@
 // PLS regression model wrapper. Internally uses the `n4m_wasm_pls_fit`
 // helper which takes raw double pointers and works around an Emscripten
 // 5.0.7 codegen issue for matrix-view-pointer args (see README "Status").
-import { checkStatus, getModule } from "./ffi.js";
+import { Config, configSettings } from "./config.js";
+import { Context } from "./context.js";
+import { checkStatus, getModule, makeMatrixView, readArrayView } from "./ffi.js";
+import { Algorithm, ModelArray, N4mError, Solver, Status } from "./types.js";
 function _malloc_f64(M, len) {
     const ptr = M._malloc(len * 8);
     return { ptr, len };
@@ -107,9 +110,10 @@ export function predictPls(model, X_new) {
  * @param Y row-major (n × q) target matrix.
  * @param n_components number of latent components (used by the PLS family).
  * @param params positional hyper-parameter vector for the model. For
- *   GroupSparsePLS this is `[group_lambda, ...group_assignment]`, with exactly
- *   one non-negative integer group ID per input feature; no implicit grouping
- *   is applied.
+ *   GroupSparsePLS this is `[keep_groups, ...group_assignment]`, with exactly
+ *   one non-negative integer group ID per input feature. The count applies to
+ *   every component. Zero keeps all groups. The fit uses scaled regression
+ *   mode. For ContinuumRegression, use `[alpha]` with alpha in [0, 1).
  */
 export function fitModel(model, X, Y, n_components, params = []) {
     if (X.rows !== Y.rows) {
@@ -288,10 +292,10 @@ export function fitAomChain(X, Y, descriptor, options) {
  * @param nFolds internal-CV fold count for the operator screen.
  * @param seed reserved (the contiguous-fold partition is deterministic).
  * @param operatorKinds optional `n4m_operator_kind_t` bank override; when
- *   omitted a default strict bank (identity / detrend / SG smooth / SG
- *   derivative / finite-difference) is screened.
+ *   omitted the compact bank of the AOM paper (arXiv 2605.13587) is screened,
+ *   as in the estimator role.
  */
-export function fitAom(X, Y, maxComponents, nFolds = 5, seed = 0, operatorKinds = []) {
+export function fitAom(X, Y, maxComponents = 15, nFolds = 5, seed = 0, operatorKinds = []) {
     if (X.rows !== Y.rows) {
         throw new Error(`X.rows (${X.rows}) must equal Y.rows (${Y.rows})`);
     }
@@ -355,10 +359,10 @@ export function fitAom(X, Y, maxComponents, nFolds = 5, seed = 0, operatorKinds 
  * @param nFolds internal-CV fold count for the operator screen.
  * @param seed reserved (the contiguous-fold partition is deterministic).
  * @param operatorKinds optional `n4m_operator_kind_t` bank override; when
- *   omitted a default strict bank (identity / detrend / SG smooth / SG
- *   derivative / finite-difference) is screened.
+ *   omitted the compact bank of the AOM paper (arXiv 2605.13587) is screened,
+ *   as in the estimator role.
  */
-export function fitPop(X, Y, maxComponents, nFolds = 5, seed = 0, operatorKinds = []) {
+export function fitPop(X, Y, maxComponents = 15, nFolds = 5, seed = 0, operatorKinds = []) {
     if (X.rows !== Y.rows) {
         throw new Error(`X.rows (${X.rows}) must equal Y.rows (${Y.rows})`);
     }
@@ -625,13 +629,94 @@ export function computeSplitIndices(kind, X, Y, opts = {}) {
         M._free(nTestBuf);
     }
 }
+const SET_N_COMPONENTS = "n4m_config_set_n_components";
+/** Setters that an algorithm needs besides setAlgorithm, for the refusal message. */
+const REQUIRED_SETTERS = {
+    [Algorithm.PLS_CANONICAL]: "cfg.setDeflation(Deflation.CANONICAL) and cfg.setSolver(Solver.NIPALS) or cfg.setSolver(Solver.SVD)",
+    [Algorithm.PLS_SVD]: "cfg.setDeflation(Deflation.CANONICAL) and cfg.setSolver(Solver.SVD)",
+    [Algorithm.OPLS]: "cfg.setDeflation(Deflation.ORTHOGONAL) and cfg.setSolver(Solver.NIPALS)",
+    [Algorithm.OPLS_DA]: "cfg.setDeflation(Deflation.ORTHOGONAL) and cfg.setSolver(Solver.NIPALS)",
+    [Algorithm.PCR]: "cfg.setSolver(Solver.SVD)",
+};
+/** Native fit with the settings made on a Config; the solver is SIMPLS unless set. */
+function _fit_with_settings(context, settings, X, Y, n_components) {
+    if (X.rows !== Y.rows) {
+        throw new Error(`X.rows (${X.rows}) must equal Y.rows (${Y.rows})`);
+    }
+    const M = getModule();
+    const cleanup = [];
+    try {
+        let ctx;
+        if (context instanceof Context && context.handle !== 0) {
+            ctx = context;
+        }
+        else {
+            const own = Context.create();
+            cleanup.push(() => own.destroy());
+            ctx = own;
+        }
+        const cfg = Config.create();
+        cleanup.push(() => cfg.destroy());
+        cfg.setSolver(Solver.SIMPLS);
+        for (const [setter, value] of new Map(settings).set(SET_N_COMPONENTS, n_components)) {
+            checkStatus(M.ccall(setter, "number", ["number", "number"], [cfg.handle, value]));
+        }
+        const x = makeMatrixView(X.data, X.rows, X.cols);
+        cleanup.push(() => x.free());
+        const y = makeMatrixView(Y.data, Y.rows, Y.cols);
+        cleanup.push(() => y.free());
+        const out = M._malloc(4);
+        cleanup.push(() => M._free(out));
+        M.setValue(out, 0, "i32");
+        const status = M.ccall("n4m_model_fit", "number", ["number", "number", "number", "number", "number"], [ctx.handle, cfg.handle, x.viewPtr, y.viewPtr, out]);
+        const algorithm = settings.get("n4m_config_set_algorithm");
+        const required = algorithm === undefined ? undefined : REQUIRED_SETTERS[algorithm];
+        if (status === Status.ERR_UNSUPPORTED && required !== undefined) {
+            throw new N4mError(status, `Algorithm.${Algorithm[algorithm]} needs ${required} before Model.fit`);
+        }
+        checkStatus(status, ctx.handle);
+        const model = M.getValue(out, "i32");
+        cleanup.push(() => { M.ccall("n4m_model_destroy", null, ["number"], [model]); });
+        const read = (which) => {
+            M.setValue(out, 0, "i32");
+            checkStatus(M.ccall("n4m_model_get_array", "number", ["number", "number", "number", "number"], [ctx.handle, model, which, out]), ctx.handle);
+            const array = M.getValue(out, "i32");
+            try {
+                return readArrayView(array).data;
+            }
+            finally {
+                M.ccall("n4m_array_free", null, ["number"], [array]);
+            }
+        };
+        return {
+            coefficients: read(ModelArray.COEFFICIENTS),
+            xMean: read(ModelArray.X_MEAN),
+            yMean: read(ModelArray.Y_MEAN),
+            n_features: X.cols,
+            n_targets: Y.cols,
+        };
+    }
+    finally {
+        for (const release of cleanup.reverse())
+            release();
+    }
+}
 /* Legacy class wrapper preserved for backwards compat with the
- * scaffold; not yet exposed via index.ts. */
+ * scaffold. */
 export class Model {
     _data;
     constructor(data) { this._data = data; }
-    static fit(_ctx, _cfg, X, Y, n_components = 3) {
-        return new Model(fitPls(X, Y, n_components));
+    /** Fit with the settings made on `cfg`. A setting that was never made is the one of
+     *  {@link fitPls}: SIMPLS, X and Y centred and scaled, and 3 components.
+     *  `n_components`, when given, wins over `cfg.setNComponents`. */
+    static fit(ctx, cfg, X, Y, n_components) {
+        const settings = configSettings(cfg);
+        const components = n_components === undefined
+            ? settings.get(SET_N_COMPONENTS) ?? 3 : n_components;
+        const simple = [...settings.keys()].every((setter) => setter === SET_N_COMPONENTS);
+        return new Model(simple
+            ? fitPls(X, Y, components)
+            : _fit_with_settings(ctx, settings, X, Y, components));
     }
     predict(_ctx, X_new) {
         return predictPls(this._data, X_new);

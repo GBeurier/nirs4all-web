@@ -36,6 +36,12 @@ export function version() {
     const ptr = m.ccall("n4m_get_version_string", "number", [], []);
     return ptr === 0 ? "" : m.UTF8ToString(ptr);
 }
+/** Git revision the loaded WASM module was built from, or "" when none was recorded. */
+export function gitRevision() {
+    const m = getModule();
+    const ptr = m.ccall("n4m_get_git_revision", "number", [], []);
+    return ptr === 0 ? "" : m.UTF8ToString(ptr);
+}
 /** ABI MAJOR.MINOR.PATCH triple. */
 export function abiVersion() {
     const m = getModule();
@@ -45,6 +51,8 @@ export function abiVersion() {
         m.ccall("n4m_get_abi_version_patch", "number", [], []),
     ];
 }
-export { rank } from "./ranking.js";
+export { rank, pairedRelativeGain } from "./ranking.js";
 export { mixedEffects, fanova, normalizeLoss } from "./componentAnalysis.js";
-export { explainModel, linearShap, treeShap, groupsFixedWidth, groupsFromRanges, summarizeAttributions, perturbRows, modelImportance, aggregateProfile, compareProfiles } from "./explain.js";
+export { explainModel, explainModelSync, linearShap, explainLinearEstimator, explainLinearPipeline, treeShap, groupsFixedWidth, groupsFromRanges, defaultGroupWidth, groupsBySource, backgroundRows, affineForm, affineFormSync, summarizeAttributions, perturbRows, modelImportance, aggregateProfile, compareProfiles } from "./explain.js";
+export { TransferChoiceSession, transferChoice, transferChoiceDefaultCandidates } from "./transferChoice.js";
+export { CompositeFilter } from "./compositeFilter.js";

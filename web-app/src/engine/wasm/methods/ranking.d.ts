@@ -59,3 +59,17 @@ export interface RankingResult {
  * row-major presence mask contains 0 or 1; masked scores may be nonfinite.
  * Bayesian uncertainty is an approximate posterior SD, not a standard error. */
 export declare function rank(scores: Matrix, present: Uint8Array, options?: RankingOptions): RankingResult;
+export interface RelativeGainResult {
+    n: number;
+    mean_gain: number | null;
+    sample_sd: number | null;
+    pooled_gain: number | null;
+    standard_error: number | null;
+    tau_squared: number | null;
+    q: number | null;
+    i_squared: number | null;
+}
+/** Summarize paired positive losses. Optional variances are sampling
+ * variances of the relative effects, including paired covariance. Random
+ * effects inference requires independent study effects. */
+export declare function pairedRelativeGain(baseline: Float64Array, candidate: Float64Array, present: Uint8Array, variances?: Float64Array): RelativeGainResult;

@@ -5,34 +5,52 @@
   "metadata": {
     "component": {
       "type": "library",
-      "bom-ref": "pkg:cargo/nirs4all-io-wasm@0.4.0",
+      "bom-ref": "pkg:cargo/nirs4all-io-wasm@0.8.0",
       "name": "nirs4all-io-wasm",
-      "version": "0.4.0",
+      "version": "0.8.0",
       "licenses": [
         {
           "expression": "CECILL-2.1 OR AGPL-3.0-or-later"
         }
       ],
-      "purl": "pkg:cargo/nirs4all-io-wasm@0.4.0",
+      "purl": "pkg:cargo/nirs4all-io-wasm@0.8.0",
       "externalReferences": [
         {
           "type": "vcs",
-          "url": "https://github.com/GBeurier/nirs4all-io/tree/c1c3cdfa0e394ef696c56ac65bfabdef1b65a468"
+          "url": "https://github.com/GBeurier/nirs4all-io/tree/52b8e3471e75ba197cfaa2257210d21953c3bfe8"
         }
       ],
       "properties": [
         {
           "name": "nirs4all:source:commit",
-          "value": "c1c3cdfa0e394ef696c56ac65bfabdef1b65a468"
+          "value": "52b8e3471e75ba197cfaa2257210d21953c3bfe8"
         },
         {
           "name": "nirs4all:source:tree",
-          "value": "a342170073609eb80ba500e28db5cb4e46ca26d6"
+          "value": "4b9316abef7024dddb65f7ed2a6c9982fb7210a1"
         }
       ]
     }
   },
   "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/adler2@2.0.1",
+      "name": "adler2",
+      "version": "2.0.1",
+      "licenses": [
+        {
+          "expression": "0BSD OR MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/adler2@2.0.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
+        }
+      ]
+    },
     {
       "type": "library",
       "bom-ref": "pkg:cargo/aho-corasick@1.1.4",
@@ -48,6 +66,60 @@
         {
           "alg": "SHA-256",
           "content": "ddd31a130427c27518df266943a5308ed92d4b226cc639f5a8f1002816174301"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/atoi_simd@0.18.1",
+      "name": "atoi_simd",
+      "version": "0.18.1",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/atoi_simd@0.18.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f3cdb3708a128e559a30fb830e8a77a5022ee6902806925c216658652b452a44"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/autocfg@1.5.1",
+      "name": "autocfg",
+      "version": "1.5.1",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR MIT"
+        }
+      ],
+      "purl": "pkg:cargo/autocfg@1.5.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/bitflags@2.13.2",
+      "name": "bitflags",
+      "version": "2.13.2",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/bitflags@2.13.2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
         }
       ]
     },
@@ -71,6 +143,24 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/block-buffer@0.12.1",
+      "name": "block-buffer",
+      "version": "0.12.1",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/block-buffer@0.12.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d2f6c7dbe95a6ed67ad9f18e57daf93a2f034c524b99fd2b76d18fdfeb6660aa"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/bumpalo@3.20.3",
       "name": "bumpalo",
       "version": "3.20.3",
@@ -84,6 +174,78 @@
         {
           "alg": "SHA-256",
           "content": "72f5acc6cb2ba439de613abc23857ec3d78374d8ed5ac84e9d11336e87da8649"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/byteorder@1.5.1",
+      "name": "byteorder",
+      "version": "1.5.1",
+      "licenses": [
+        {
+          "expression": "Unlicense OR MIT"
+        }
+      ],
+      "purl": "pkg:cargo/byteorder@1.5.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "34fb07aac3b9f547c7af8dc897dfe73c10847b6c71130c364bdd7891d979c816"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/calamine@0.39.0",
+      "name": "calamine",
+      "version": "0.39.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "purl": "pkg:cargo/calamine@0.39.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9398389a38765d5f346e2c6fff6515d2b222b3d1578c1177bc2222e9e5f17710"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/cfb@0.16.0",
+      "name": "cfb",
+      "version": "0.16.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "purl": "pkg:cargo/cfb@0.16.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "fef29b910ef2b9dbecc60168d1568d643c633b0518af970c17e83bd5f6e2c94f"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/cfg_aliases@0.2.2",
+      "name": "cfg_aliases",
+      "version": "0.2.2",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "purl": "pkg:cargo/cfg_aliases@0.2.2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
         }
       ]
     },
@@ -107,6 +269,78 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/chrono@0.4.45",
+      "name": "chrono",
+      "version": "0.4.45",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/chrono@0.4.45",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1aa79e62e7697b8e29b513a68abacf485adcd1fe8284a4316c5ae868e6633327"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/codepage@0.1.3",
+      "name": "codepage",
+      "version": "0.1.3",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR MIT"
+        }
+      ],
+      "purl": "pkg:cargo/codepage@0.1.3",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "bdff162541cd8b79de82e2edcc7eff3a8c2a6dc3d75152636028f96d93de3b26"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/const-oid@0.10.3",
+      "name": "const-oid",
+      "version": "0.10.3",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR MIT"
+        }
+      ],
+      "purl": "pkg:cargo/const-oid@0.10.3",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "be95d4a884358a21a199689323c29e9256b4a1b315e22f183d155422041d3a9a"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/core_detect@1.0.0",
+      "name": "core_detect",
+      "version": "1.0.0",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/core_detect@1.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7f8f80099a98041a3d1622845c271458a2d73e688351bf3cb999266764b81d48"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/cpufeatures@0.2.17",
       "name": "cpufeatures",
       "version": "0.2.17",
@@ -125,6 +359,42 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/cpufeatures@0.3.1",
+      "name": "cpufeatures",
+      "version": "0.3.1",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/cpufeatures@0.3.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5ca28b0ae3115b884660db4118d803791fd6756b6e88f39c0f3f7859060d7566"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/crc32fast@1.5.6",
+      "name": "crc32fast",
+      "version": "1.5.6",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/crc32fast@1.5.6",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "fd9ae8fcb3ea71b0b26338b4ffb13006bb175de8fd07921089a906ce7e5e6945"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/crypto-common@0.1.7",
       "name": "crypto-common",
       "version": "0.1.7",
@@ -138,6 +408,24 @@
         {
           "alg": "SHA-256",
           "content": "78c8292055d1c1df0cce5d180393dc8cce0abec0a7102adb6c7b1eef6016d60a"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/crypto-common@0.2.2",
+      "name": "crypto-common",
+      "version": "0.2.2",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/crypto-common@0.2.2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ce6e4c961d6cd6c9a86db418387425e8bdeaf05b3c8bc1411e6dca4c252f1453"
         }
       ]
     },
@@ -179,6 +467,24 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/debug_unsafe@0.1.4",
+      "name": "debug_unsafe",
+      "version": "0.1.4",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/debug_unsafe@0.1.4",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7eed2c4702fa172d1ce21078faa7c5203e69f5394d48cc436d25928394a867a2"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/digest@0.10.7",
       "name": "digest",
       "version": "0.10.7",
@@ -197,6 +503,42 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/digest@0.11.3",
+      "name": "digest",
+      "version": "0.11.3",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/digest@0.11.3",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f1dd6dbb5841937940781866fa1281a1ff7bd3bf827091440879f9994983d5c2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/encoding_rs@0.8.44",
+      "name": "encoding_rs",
+      "version": "0.8.44",
+      "licenses": [
+        {
+          "expression": "(Apache-2.0 OR MIT) AND BSD-3-Clause"
+        }
+      ],
+      "purl": "pkg:cargo/encoding_rs@0.8.44",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "89253175e704ab869b04f9db224d38630e0211a53841a79181deae0889e169f5"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/equivalent@1.0.2",
       "name": "equivalent",
       "version": "1.0.2",
@@ -210,6 +552,78 @@
         {
           "alg": "SHA-256",
           "content": "877a4ace8713b0bcf2a4e7eec82529c029f1d0619886d18145fea96c3ffe5c0f"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/fast-float2@0.2.4",
+      "name": "fast-float2",
+      "version": "0.2.4",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/fast-float2@0.2.4",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c6e8948ce679d00a02a94739ea185595dca7118ed04feb991127e443bd3d761f"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/flate2@1.1.11",
+      "name": "flate2",
+      "version": "1.1.11",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/flate2@1.1.11",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "626d4928326b646e70f65ed36fc7cf9f206bdb68a0019ee7c6b4709da4e084c4"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/fnv@1.0.7",
+      "name": "fnv",
+      "version": "1.0.7",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR MIT"
+        }
+      ],
+      "purl": "pkg:cargo/fnv@1.0.7",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3f9eec918d3f24069decb9af1554cad7c880e2da24a9afd88aca000531ab82c1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/foldhash@0.2.0",
+      "name": "foldhash",
+      "version": "0.2.0",
+      "licenses": [
+        {
+          "expression": "Zlib"
+        }
+      ],
+      "purl": "pkg:cargo/foldhash@0.2.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
         }
       ]
     },
@@ -287,6 +701,24 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/getrandom@0.4.3",
+      "name": "getrandom",
+      "version": "0.4.3",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/getrandom@0.4.3",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "300e883d756b2e4ec94e02791f39b04b522276138852cfc41d9fb7e904106099"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/hashbrown@0.17.1",
       "name": "hashbrown",
       "version": "0.17.1",
@@ -300,6 +732,42 @@
         {
           "alg": "SHA-256",
           "content": "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/hdf5-core@0.9.3",
+      "name": "hdf5-core",
+      "version": "0.9.3",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/hdf5-core@0.9.3",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ead172cd4849c50e80e990267b4c06f02e3a3eed58b987cfe8e4a77dec67d93f"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/hybrid-array@0.4.15",
+      "name": "hybrid-array",
+      "version": "0.4.15",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/hybrid-array@0.4.15",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "27f864f10dfb56725ce5ce5472bc52252c8f93a4ab86327122cebf62c5f59a17"
         }
       ]
     },
@@ -341,19 +809,19 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:cargo/js-sys@0.3.99",
+      "bom-ref": "pkg:cargo/js-sys@0.3.104",
       "name": "js-sys",
-      "version": "0.3.99",
+      "version": "0.3.104",
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0"
         }
       ],
-      "purl": "pkg:cargo/js-sys@0.3.99",
+      "purl": "pkg:cargo/js-sys@0.3.104",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "142bc4740e452c1e57ade0cbc129f139c9093e354346f0872ef985f4f5cf5f11"
+          "content": "0e0c1080212aad755ea003d18543e8768dd432c48819efd73a7bf1e39b7a5a3a"
         }
       ]
     },
@@ -377,6 +845,96 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/libyaml-rs@0.3.0",
+      "name": "libyaml-rs",
+      "version": "0.3.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "purl": "pkg:cargo/libyaml-rs@0.3.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2e126dda6f34391ab7b444f9922055facc83c07a910da3eb16f1e4d9c45dc777"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/lock_api@0.4.14",
+      "name": "lock_api",
+      "version": "0.4.14",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/lock_api@0.4.14",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "224399e74b87b5f3557511d98dff8b14089b3dadafcab6bb93eab67d3aace965"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/log@0.4.35",
+      "name": "log",
+      "version": "0.4.35",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/log@0.4.35",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/lru@0.18.5",
+      "name": "lru",
+      "version": "0.18.5",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "purl": "pkg:cargo/lru@0.18.5",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ef9ac18847474e638e3702b76c65d4eb93428471a74778ef0f1be711717f89b5"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/matrixmultiply@0.3.11",
+      "name": "matrixmultiply",
+      "version": "0.3.11",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/matrixmultiply@0.3.11",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3f607c237553f086e7043417a51df26b2eb899d3caff94e6a67592ff992fedc7"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/memchr@2.8.1",
       "name": "memchr",
       "version": "2.8.1",
@@ -395,57 +953,255 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:cargo/nirs4all-io-core@0.4.0",
-      "name": "nirs4all-io-core",
-      "version": "0.4.0",
+      "bom-ref": "pkg:cargo/memmap2@0.9.12",
+      "name": "memmap2",
+      "version": "0.9.12",
       "licenses": [
         {
-          "expression": "CECILL-2.1 OR AGPL-3.0-or-later"
+          "expression": "MIT OR Apache-2.0"
         }
       ],
-      "purl": "pkg:cargo/nirs4all-io-core@0.4.0",
-      "externalReferences": [
+      "purl": "pkg:cargo/memmap2@0.9.12",
+      "hashes": [
         {
-          "type": "vcs",
-          "url": "https://github.com/GBeurier/nirs4all-io/tree/c1c3cdfa0e394ef696c56ac65bfabdef1b65a468"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nirs4all:source:commit",
-          "value": "c1c3cdfa0e394ef696c56ac65bfabdef1b65a468"
-        },
-        {
-          "name": "nirs4all:source:tree",
-          "value": "a342170073609eb80ba500e28db5cb4e46ca26d6"
+          "alg": "SHA-256",
+          "content": "6b0ca1155a9ecc25aa12e8313a119f32edf0255fea2f44839c4ac0a12b2ac157"
         }
       ]
     },
     {
       "type": "library",
-      "bom-ref": "pkg:cargo/nirs4all-io-wasm@0.4.0",
-      "name": "nirs4all-io-wasm",
-      "version": "0.4.0",
+      "bom-ref": "pkg:cargo/miniz_oxide@0.9.1",
+      "name": "miniz_oxide",
+      "version": "0.9.1",
+      "licenses": [
+        {
+          "expression": "MIT OR Zlib OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/miniz_oxide@0.9.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b63fbc4a50860e98e7b2aa7804ded1db5cbc3aff9193adaff57a6931bf7c4b4c"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/multiversion_no_op@1.0.0",
+      "name": "multiversion_no_op",
+      "version": "1.0.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR MIT"
+        }
+      ],
+      "purl": "pkg:cargo/multiversion_no_op@1.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/ndarray@0.17.2",
+      "name": "ndarray",
+      "version": "0.17.2",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/ndarray@0.17.2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "520080814a7a6b4a6e9070823bb24b4531daac8c4627e08ba5de8c5ef2f2752d"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/nirs4all-formats-core@0.6.0",
+      "name": "nirs4all-formats-core",
+      "version": "0.6.0",
       "licenses": [
         {
           "expression": "CECILL-2.1 OR AGPL-3.0-or-later"
         }
       ],
-      "purl": "pkg:cargo/nirs4all-io-wasm@0.4.0",
+      "purl": "pkg:cargo/nirs4all-formats-core@0.6.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6d147d25d07dfea301405e78ba9b403ffdd9f9e25cd7a899ed42f19bfbc7dabd"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/nirs4all-formats@0.6.0",
+      "name": "nirs4all-formats",
+      "version": "0.6.0",
+      "licenses": [
+        {
+          "expression": "CECILL-2.1 OR AGPL-3.0-or-later"
+        }
+      ],
+      "purl": "pkg:cargo/nirs4all-formats@0.6.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "cce8b70f7c0124289bd284ce3a8e263732bf24d08711d93df183144d4716b677"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/nirs4all-hdf5-reader@0.9.3-nirs4all.2",
+      "name": "nirs4all-hdf5-reader",
+      "version": "0.9.3-nirs4all.2",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/nirs4all-hdf5-reader@0.9.3-nirs4all.2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "21f56011f29ea2220ce437eca23f038f6750556c471b7c0af171918c781a6260"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/nirs4all-io-core@0.8.0",
+      "name": "nirs4all-io-core",
+      "version": "0.8.0",
+      "licenses": [
+        {
+          "expression": "CECILL-2.1 OR AGPL-3.0-or-later"
+        }
+      ],
+      "purl": "pkg:cargo/nirs4all-io-core@0.8.0",
       "externalReferences": [
         {
           "type": "vcs",
-          "url": "https://github.com/GBeurier/nirs4all-io/tree/c1c3cdfa0e394ef696c56ac65bfabdef1b65a468"
+          "url": "https://github.com/GBeurier/nirs4all-io/tree/52b8e3471e75ba197cfaa2257210d21953c3bfe8"
         }
       ],
       "properties": [
         {
           "name": "nirs4all:source:commit",
-          "value": "c1c3cdfa0e394ef696c56ac65bfabdef1b65a468"
+          "value": "52b8e3471e75ba197cfaa2257210d21953c3bfe8"
         },
         {
           "name": "nirs4all:source:tree",
-          "value": "a342170073609eb80ba500e28db5cb4e46ca26d6"
+          "value": "4b9316abef7024dddb65f7ed2a6c9982fb7210a1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/nirs4all-io-wasm@0.8.0",
+      "name": "nirs4all-io-wasm",
+      "version": "0.8.0",
+      "licenses": [
+        {
+          "expression": "CECILL-2.1 OR AGPL-3.0-or-later"
+        }
+      ],
+      "purl": "pkg:cargo/nirs4all-io-wasm@0.8.0",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/GBeurier/nirs4all-io/tree/52b8e3471e75ba197cfaa2257210d21953c3bfe8"
+        }
+      ],
+      "properties": [
+        {
+          "name": "nirs4all:source:commit",
+          "value": "52b8e3471e75ba197cfaa2257210d21953c3bfe8"
+        },
+        {
+          "name": "nirs4all:source:tree",
+          "value": "4b9316abef7024dddb65f7ed2a6c9982fb7210a1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/nix@0.31.3",
+      "name": "nix",
+      "version": "0.31.3",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "purl": "pkg:cargo/nix@0.31.3",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "cf20d2fde8ff38632c426f1165ed7436270b44f199fc55284c38276f9db47c3d"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/num-complex@0.4.6",
+      "name": "num-complex",
+      "version": "0.4.6",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/num-complex@0.4.6",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "73f88a1307638156682bada9d7604135552957b7818057dcef22705b4d509495"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/num-integer@0.1.47",
+      "name": "num-integer",
+      "version": "0.1.47",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/num-integer@0.1.47",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7ce2d95d4b3734dc35aa2f45e1aa22cd416814592a4f9d9205e11affd5b8e10b"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/num-traits@0.2.19",
+      "name": "num-traits",
+      "version": "0.2.19",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/num-traits@0.2.19",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "071dfc062690e90b734c0b2273ce72ad0ffa95f0c74596bc250dcfd960262841"
         }
       ]
     },
@@ -469,19 +1225,91 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:cargo/pin-project-lite@0.2.17",
+      "bom-ref": "pkg:cargo/parking_lot_core@0.9.12",
+      "name": "parking_lot_core",
+      "version": "0.9.12",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/parking_lot_core@0.9.12",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2621685985a2ebf1c516881c026032ac7deafcda1a2c9b7850dc81e3dfcb64c1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/parking_lot@0.12.5",
+      "name": "parking_lot",
+      "version": "0.12.5",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/parking_lot@0.12.5",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "93857453250e3077bd71ff98b6a65ea6621a19bb0f559a85248955ac12c45a1a"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/pin-project-lite@0.2.19",
       "name": "pin-project-lite",
-      "version": "0.2.17",
+      "version": "0.2.19",
       "licenses": [
         {
           "expression": "Apache-2.0 OR MIT"
         }
       ],
-      "purl": "pkg:cargo/pin-project-lite@0.2.17",
+      "purl": "pkg:cargo/pin-project-lite@0.2.19",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd"
+          "content": "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/portable-atomic-util@0.2.8",
+      "name": "portable-atomic-util",
+      "version": "0.2.8",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR MIT"
+        }
+      ],
+      "purl": "pkg:cargo/portable-atomic-util@0.2.8",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "10ab3eb7f3becc3a1cbc4f2c6f20267996cfc1a6467a873763411b136a122715"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/portable-atomic@1.15.0",
+      "name": "portable-atomic",
+      "version": "1.15.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR MIT"
+        }
+      ],
+      "purl": "pkg:cargo/portable-atomic@1.15.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "05c8b63e8d9609db387f0324918f81d68fe27748f084ef092fb35954d0539a85"
         }
       ]
     },
@@ -505,6 +1333,24 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/quick-xml@0.42.0",
+      "name": "quick-xml",
+      "version": "0.42.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "purl": "pkg:cargo/quick-xml@0.42.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "41b1177fdf999d2321d3fb46ff47159d9c1fb9ad66a4879f8c50a0b504615e9b"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/quote@1.0.45",
       "name": "quote",
       "version": "1.0.45",
@@ -518,6 +1364,60 @@
         {
           "alg": "SHA-256",
           "content": "41f2619966050689382d2b44f664f4bc593e129785a36d6ee376ddf37259b924"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/r-efi@6.0.0",
+      "name": "r-efi",
+      "version": "6.0.0",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0 OR LGPL-2.1-or-later"
+        }
+      ],
+      "purl": "pkg:cargo/r-efi@6.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/rawpointer@0.2.1",
+      "name": "rawpointer",
+      "version": "0.2.1",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/rawpointer@0.2.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "60a357793950651c4ed0f3f52338f53b2f809f32d83a07f72909fa13e4c6c1e3"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/redox_syscall@0.5.18",
+      "name": "redox_syscall",
+      "version": "0.5.18",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "purl": "pkg:cargo/redox_syscall@0.5.18",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ed2bf2547551a7053d6fdfafda3f938979645c44812fbfcda098faae3f1a362d"
         }
       ]
     },
@@ -613,6 +1513,24 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/scopeguard@1.2.0",
+      "name": "scopeguard",
+      "version": "1.2.0",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/scopeguard@1.2.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/serde_bytes@0.11.19",
       "name": "serde_bytes",
       "version": "0.11.19",
@@ -667,19 +1585,19 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:cargo/serde_json@1.0.150",
+      "bom-ref": "pkg:cargo/serde_json@1.0.157",
       "name": "serde_json",
-      "version": "1.0.150",
+      "version": "1.0.157",
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0"
         }
       ],
-      "purl": "pkg:cargo/serde_json@1.0.150",
+      "purl": "pkg:cargo/serde_json@1.0.157",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "e8014e44b4736ed0538adeecded0fce2a272f22dc9578a7eb6b2d9993c74cfb9"
+          "content": "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
         }
       ]
     },
@@ -757,6 +1675,60 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/sha2@0.11.3",
+      "name": "sha2",
+      "version": "0.11.3",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/sha2@0.11.3",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "820083d430c52864bf834423fc988cbcf61685d6f9d22a765a64e3f6cfe3521c"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/simd-adler32@0.3.10",
+      "name": "simd-adler32",
+      "version": "0.3.10",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "purl": "pkg:cargo/simd-adler32@0.3.10",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/simdutf8@0.1.5",
+      "name": "simdutf8",
+      "version": "0.1.5",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/simdutf8@0.1.5",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e3a9fe34e3e7a50316060351f37187a3f546bce95496156754b601a5fa71b76e"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/slab@0.4.12",
       "name": "slab",
       "version": "0.4.12",
@@ -770,6 +1742,24 @@
         {
           "alg": "SHA-256",
           "content": "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/smallvec@1.16.7",
+      "name": "smallvec",
+      "version": "1.16.7",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/smallvec@1.16.7",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
         }
       ]
     },
@@ -901,6 +1891,24 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/typed-path@0.13.0",
+      "name": "typed-path",
+      "version": "0.13.0",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/typed-path@0.13.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9ce898823d8cd0f028662d2f349694b1af0a5cc9be83f1d213a00d3147445e1e"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/typenum@1.20.1",
       "name": "typenum",
       "version": "1.20.1",
@@ -937,6 +1945,24 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/uuid@1.26.1",
+      "name": "uuid",
+      "version": "1.26.1",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR MIT"
+        }
+      ],
+      "purl": "pkg:cargo/uuid@1.26.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2ef6dac1e96601b4fb3acccccff2139741fcb757cb9a36089bf5be91cfb285ce"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/version_check@0.9.5",
       "name": "version_check",
       "version": "0.9.5",
@@ -955,73 +1981,127 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:cargo/wasm-bindgen-macro-support@0.2.122",
+      "bom-ref": "pkg:cargo/wasm-bindgen-macro-support@0.2.127",
       "name": "wasm-bindgen-macro-support",
-      "version": "0.2.122",
+      "version": "0.2.127",
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0"
         }
       ],
-      "purl": "pkg:cargo/wasm-bindgen-macro-support@0.2.122",
+      "purl": "pkg:cargo/wasm-bindgen-macro-support@0.2.127",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "299047362ccbfce148b67ab7e73349f77748e00c8296f9542adfad2ad82c5c5e"
+          "content": "e11d33f857dc2fb11b8bc75aee111aa9cbeb12cd9f25efd3d4c2a3dd4e235284"
         }
       ]
     },
     {
       "type": "library",
-      "bom-ref": "pkg:cargo/wasm-bindgen-macro@0.2.122",
+      "bom-ref": "pkg:cargo/wasm-bindgen-macro@0.2.127",
       "name": "wasm-bindgen-macro",
-      "version": "0.2.122",
+      "version": "0.2.127",
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0"
         }
       ],
-      "purl": "pkg:cargo/wasm-bindgen-macro@0.2.122",
+      "purl": "pkg:cargo/wasm-bindgen-macro@0.2.127",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "916151b09da36bd82f6615cbf3a419e2f0ba23a03c6160e8e92eb6bd4aa1dec6"
+          "content": "77775f8f3f7217702089053b94958f8f54061a3f663417df76e19cbdcca29bc1"
         }
       ]
     },
     {
       "type": "library",
-      "bom-ref": "pkg:cargo/wasm-bindgen-shared@0.2.122",
+      "bom-ref": "pkg:cargo/wasm-bindgen-shared@0.2.127",
       "name": "wasm-bindgen-shared",
-      "version": "0.2.122",
+      "version": "0.2.127",
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0"
         }
       ],
-      "purl": "pkg:cargo/wasm-bindgen-shared@0.2.122",
+      "purl": "pkg:cargo/wasm-bindgen-shared@0.2.127",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "9a929b2c61f11ba3e9bc35b50c1f25cb38e0e892c0c231ae2b8cf78d5dad4437"
+          "content": "7ef64dbcc55df09c7e5a46182d181c2cfa3e925f3da937ea764728b4bbb9dcbf"
         }
       ]
     },
     {
       "type": "library",
-      "bom-ref": "pkg:cargo/wasm-bindgen@0.2.122",
+      "bom-ref": "pkg:cargo/wasm-bindgen@0.2.127",
       "name": "wasm-bindgen",
-      "version": "0.2.122",
+      "version": "0.2.127",
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0"
         }
       ],
-      "purl": "pkg:cargo/wasm-bindgen@0.2.122",
+      "purl": "pkg:cargo/wasm-bindgen@0.2.127",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "3ed04576f974d2b2fba0f38c51dbc5518011e38c36bf1143164be765528fd409"
+          "content": "1b70935747edd64d89de3efa29d73789b806c15798f8e7dca4d8ac356b50ce70"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/web-time@1.1.0",
+      "name": "web-time",
+      "version": "1.1.0",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/web-time@1.1.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5a6580f308b1fad9207618087a65c04e7a10bc77e02c8e84e9b00dd4b12fa0bb"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/windows-link@0.2.1",
+      "name": "windows-link",
+      "version": "0.2.1",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/windows-link@0.2.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f0805222e57f7521d6a62e36fa9163bc891acd422f971defe97d64e70d0a4fe5"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/windows-sys@0.61.2",
+      "name": "windows-sys",
+      "version": "0.61.2",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/windows-sys@0.61.2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ae137229bcbd6cdf0f7b80a31df61766145077ddf49416a728b02cb3921ff3fc"
         }
       ]
     },
@@ -1045,6 +2125,60 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/yaml_serde@0.10.7",
+      "name": "yaml_serde",
+      "version": "0.10.7",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/yaml_serde@0.10.7",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "33b729a08a9a6be689bbad3e2bf8015926db54b6622cc89c3a5f7dc174b9e918"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/zip@9.1.3",
+      "name": "zip",
+      "version": "9.1.3",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "purl": "pkg:cargo/zip@9.1.3",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1156b39d142a34b999c2310a50455e0cb3760bf7efad0122f796d813bee26ccb"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/zlib-rs@0.6.8",
+      "name": "zlib-rs",
+      "version": "0.6.8",
+      "licenses": [
+        {
+          "expression": "Zlib"
+        }
+      ],
+      "purl": "pkg:cargo/zlib-rs@0.6.8",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b268e58e7c693d7c271f93ffc4ba3b380412554231c85bf61ca7af91042a4112"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/zmij@1.0.21",
       "name": "zmij",
       "version": "1.0.21",
@@ -1060,14 +2194,51 @@
           "content": "b8848ee67ecc8aedbaf3e4122217aff892639231befc6a1b58d29fff4c2cabaa"
         }
       ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/zopfli@0.8.4",
+      "name": "zopfli",
+      "version": "0.8.4",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/zopfli@0.8.4",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "aaf7fc5d30c28483d93805c4a5e12b05bbb52407fa67c5f8bd552374cd01fb11"
+        }
+      ]
     }
   ],
   "dependencies": [
+    {
+      "ref": "pkg:cargo/adler2@2.0.1",
+      "dependsOn": []
+    },
     {
       "ref": "pkg:cargo/aho-corasick@1.1.4",
       "dependsOn": [
         "pkg:cargo/memchr@2.8.1"
       ]
+    },
+    {
+      "ref": "pkg:cargo/atoi_simd@0.18.1",
+      "dependsOn": [
+        "pkg:cargo/debug_unsafe@0.1.4",
+        "pkg:cargo/rustversion@1.0.22"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/autocfg@1.5.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/bitflags@2.13.2",
+      "dependsOn": []
     },
     {
       "ref": "pkg:cargo/block-buffer@0.10.4",
@@ -1076,11 +2247,70 @@
       ]
     },
     {
+      "ref": "pkg:cargo/block-buffer@0.12.1",
+      "dependsOn": [
+        "pkg:cargo/hybrid-array@0.4.15"
+      ]
+    },
+    {
       "ref": "pkg:cargo/bumpalo@3.20.3",
       "dependsOn": []
     },
     {
+      "ref": "pkg:cargo/byteorder@1.5.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/calamine@0.39.0",
+      "dependsOn": [
+        "pkg:cargo/atoi_simd@0.18.1",
+        "pkg:cargo/byteorder@1.5.1",
+        "pkg:cargo/cfb@0.16.0",
+        "pkg:cargo/chrono@0.4.45",
+        "pkg:cargo/codepage@0.1.3",
+        "pkg:cargo/encoding_rs@0.8.44",
+        "pkg:cargo/fast-float2@0.2.4",
+        "pkg:cargo/log@0.4.35",
+        "pkg:cargo/quick-xml@0.42.0",
+        "pkg:cargo/serde@1.0.228",
+        "pkg:cargo/zip@9.1.3"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/cfb@0.16.0",
+      "dependsOn": [
+        "pkg:cargo/fnv@1.0.7",
+        "pkg:cargo/uuid@1.26.1",
+        "pkg:cargo/web-time@1.1.0"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/cfg_aliases@0.2.2",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:cargo/cfg-if@1.0.4",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/chrono@0.4.45",
+      "dependsOn": [
+        "pkg:cargo/num-traits@0.2.19",
+        "pkg:cargo/serde@1.0.228"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/codepage@0.1.3",
+      "dependsOn": [
+        "pkg:cargo/encoding_rs@0.8.44"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/const-oid@0.10.3",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/core_detect@1.0.0",
       "dependsOn": []
     },
     {
@@ -1090,10 +2320,28 @@
       ]
     },
     {
+      "ref": "pkg:cargo/cpufeatures@0.3.1",
+      "dependsOn": [
+        "pkg:cargo/libc@0.2.186"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/crc32fast@1.5.6",
+      "dependsOn": [
+        "pkg:cargo/cfg-if@1.0.4"
+      ]
+    },
+    {
       "ref": "pkg:cargo/crypto-common@0.1.7",
       "dependsOn": [
         "pkg:cargo/generic-array@0.14.7",
         "pkg:cargo/typenum@1.20.1"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/crypto-common@0.2.2",
+      "dependsOn": [
+        "pkg:cargo/hybrid-array@0.4.15"
       ]
     },
     {
@@ -1112,6 +2360,10 @@
       ]
     },
     {
+      "ref": "pkg:cargo/debug_unsafe@0.1.4",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:cargo/digest@0.10.7",
       "dependsOn": [
         "pkg:cargo/block-buffer@0.10.4",
@@ -1119,7 +2371,46 @@
       ]
     },
     {
+      "ref": "pkg:cargo/digest@0.11.3",
+      "dependsOn": [
+        "pkg:cargo/block-buffer@0.12.1",
+        "pkg:cargo/const-oid@0.10.3",
+        "pkg:cargo/crypto-common@0.2.2"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/encoding_rs@0.8.44",
+      "dependsOn": [
+        "pkg:cargo/cfg-if@1.0.4",
+        "pkg:cargo/core_detect@1.0.0",
+        "pkg:cargo/multiversion_no_op@1.0.0",
+        "pkg:cargo/rustversion@1.0.22",
+        "pkg:cargo/scopeguard@1.2.0",
+        "pkg:cargo/simdutf8@0.1.5"
+      ]
+    },
+    {
       "ref": "pkg:cargo/equivalent@1.0.2",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/fast-float2@0.2.4",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/flate2@1.1.11",
+      "dependsOn": [
+        "pkg:cargo/crc32fast@1.5.6",
+        "pkg:cargo/miniz_oxide@0.9.1",
+        "pkg:cargo/zlib-rs@0.6.8"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/fnv@1.0.7",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/foldhash@0.2.0",
       "dependsOn": []
     },
     {
@@ -1135,7 +2426,7 @@
       "dependsOn": [
         "pkg:cargo/futures-core@0.3.32",
         "pkg:cargo/futures-task@0.3.32",
-        "pkg:cargo/pin-project-lite@0.2.17",
+        "pkg:cargo/pin-project-lite@0.2.19",
         "pkg:cargo/slab@0.4.12"
       ]
     },
@@ -1147,8 +2438,32 @@
       ]
     },
     {
+      "ref": "pkg:cargo/getrandom@0.4.3",
+      "dependsOn": [
+        "pkg:cargo/cfg-if@1.0.4",
+        "pkg:cargo/js-sys@0.3.104",
+        "pkg:cargo/libc@0.2.186",
+        "pkg:cargo/r-efi@6.0.0",
+        "pkg:cargo/wasm-bindgen@0.2.127"
+      ]
+    },
+    {
       "ref": "pkg:cargo/hashbrown@0.17.1",
-      "dependsOn": []
+      "dependsOn": [
+        "pkg:cargo/foldhash@0.2.0"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/hdf5-core@0.9.3",
+      "dependsOn": [
+        "pkg:cargo/thiserror@2.0.18"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/hybrid-array@0.4.15",
+      "dependsOn": [
+        "pkg:cargo/typenum@1.20.1"
+      ]
     },
     {
       "ref": "pkg:cargo/indexmap@2.14.0",
@@ -1164,12 +2479,11 @@
       "dependsOn": []
     },
     {
-      "ref": "pkg:cargo/js-sys@0.3.99",
+      "ref": "pkg:cargo/js-sys@0.3.104",
       "dependsOn": [
         "pkg:cargo/cfg-if@1.0.4",
         "pkg:cargo/futures-util@0.3.32",
-        "pkg:cargo/once_cell@1.21.4",
-        "pkg:cargo/wasm-bindgen@0.2.122"
+        "pkg:cargo/wasm-bindgen@0.2.127"
       ]
     },
     {
@@ -1177,32 +2491,156 @@
       "dependsOn": []
     },
     {
+      "ref": "pkg:cargo/libyaml-rs@0.3.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/lock_api@0.4.14",
+      "dependsOn": [
+        "pkg:cargo/scopeguard@1.2.0"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/log@0.4.35",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/lru@0.18.5",
+      "dependsOn": [
+        "pkg:cargo/hashbrown@0.17.1"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/matrixmultiply@0.3.11",
+      "dependsOn": [
+        "pkg:cargo/autocfg@1.5.1",
+        "pkg:cargo/rawpointer@0.2.1"
+      ]
+    },
+    {
       "ref": "pkg:cargo/memchr@2.8.1",
       "dependsOn": []
     },
     {
-      "ref": "pkg:cargo/nirs4all-io-core@0.4.0",
+      "ref": "pkg:cargo/memmap2@0.9.12",
       "dependsOn": [
-        "pkg:cargo/csv@1.4.0",
-        "pkg:cargo/indexmap@2.14.0",
-        "pkg:cargo/regex@1.12.3",
-        "pkg:cargo/serde@1.0.228",
-        "pkg:cargo/serde_json@1.0.150",
-        "pkg:cargo/sha2@0.10.9",
-        "pkg:cargo/thiserror@2.0.18",
-        "pkg:cargo/toml@0.8.23"
+        "pkg:cargo/libc@0.2.186"
       ]
     },
     {
-      "ref": "pkg:cargo/nirs4all-io-wasm@0.4.0",
+      "ref": "pkg:cargo/miniz_oxide@0.9.1",
       "dependsOn": [
-        "pkg:cargo/js-sys@0.3.99",
-        "pkg:cargo/nirs4all-io-core@0.4.0",
+        "pkg:cargo/adler2@2.0.1",
+        "pkg:cargo/simd-adler32@0.3.10"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/multiversion_no_op@1.0.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/ndarray@0.17.2",
+      "dependsOn": [
+        "pkg:cargo/matrixmultiply@0.3.11",
+        "pkg:cargo/num-complex@0.4.6",
+        "pkg:cargo/num-integer@0.1.47",
+        "pkg:cargo/num-traits@0.2.19",
+        "pkg:cargo/portable-atomic-util@0.2.8",
+        "pkg:cargo/portable-atomic@1.15.0",
+        "pkg:cargo/rawpointer@0.2.1"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/nirs4all-formats-core@0.6.0",
+      "dependsOn": [
+        "pkg:cargo/serde@1.0.228",
+        "pkg:cargo/serde_json@1.0.157",
+        "pkg:cargo/sha2@0.11.3",
+        "pkg:cargo/thiserror@2.0.18"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/nirs4all-formats@0.6.0",
+      "dependsOn": [
+        "pkg:cargo/calamine@0.39.0",
+        "pkg:cargo/cfb@0.16.0",
+        "pkg:cargo/flate2@1.1.11",
+        "pkg:cargo/nirs4all-formats-core@0.6.0",
+        "pkg:cargo/nirs4all-hdf5-reader@0.9.3-nirs4all.2",
+        "pkg:cargo/quick-xml@0.42.0",
+        "pkg:cargo/serde@1.0.228",
+        "pkg:cargo/serde_json@1.0.157",
+        "pkg:cargo/sha2@0.11.3",
+        "pkg:cargo/zip@9.1.3"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/nirs4all-hdf5-reader@0.9.3-nirs4all.2",
+      "dependsOn": [
+        "pkg:cargo/flate2@1.1.11",
+        "pkg:cargo/hdf5-core@0.9.3",
+        "pkg:cargo/libc@0.2.186",
+        "pkg:cargo/lru@0.18.5",
+        "pkg:cargo/memmap2@0.9.12",
+        "pkg:cargo/ndarray@0.17.2",
+        "pkg:cargo/parking_lot@0.12.5",
+        "pkg:cargo/smallvec@1.16.7",
+        "pkg:cargo/thiserror@2.0.18"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/nirs4all-io-core@0.8.0",
+      "dependsOn": [
+        "pkg:cargo/csv@1.4.0",
+        "pkg:cargo/indexmap@2.14.0",
+        "pkg:cargo/nirs4all-formats-core@0.6.0",
+        "pkg:cargo/regex@1.12.3",
+        "pkg:cargo/serde@1.0.228",
+        "pkg:cargo/serde_json@1.0.157",
+        "pkg:cargo/sha2@0.10.9",
+        "pkg:cargo/thiserror@2.0.18",
+        "pkg:cargo/toml@0.8.23",
+        "pkg:cargo/yaml_serde@0.10.7"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/nirs4all-io-wasm@0.8.0",
+      "dependsOn": [
+        "pkg:cargo/js-sys@0.3.104",
+        "pkg:cargo/nirs4all-formats@0.6.0",
+        "pkg:cargo/nirs4all-io-core@0.8.0",
         "pkg:cargo/serde-wasm-bindgen@0.6.5",
         "pkg:cargo/serde@1.0.228",
         "pkg:cargo/serde_bytes@0.11.19",
-        "pkg:cargo/serde_json@1.0.150",
-        "pkg:cargo/wasm-bindgen@0.2.122"
+        "pkg:cargo/serde_json@1.0.157",
+        "pkg:cargo/wasm-bindgen@0.2.127"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/nix@0.31.3",
+      "dependsOn": [
+        "pkg:cargo/bitflags@2.13.2",
+        "pkg:cargo/cfg-if@1.0.4",
+        "pkg:cargo/cfg_aliases@0.2.2",
+        "pkg:cargo/libc@0.2.186"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/num-complex@0.4.6",
+      "dependsOn": [
+        "pkg:cargo/num-traits@0.2.19"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/num-integer@0.1.47",
+      "dependsOn": [
+        "pkg:cargo/num-traits@0.2.19"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/num-traits@0.2.19",
+      "dependsOn": [
+        "pkg:cargo/autocfg@1.5.1"
       ]
     },
     {
@@ -1210,7 +2648,34 @@
       "dependsOn": []
     },
     {
-      "ref": "pkg:cargo/pin-project-lite@0.2.17",
+      "ref": "pkg:cargo/parking_lot_core@0.9.12",
+      "dependsOn": [
+        "pkg:cargo/cfg-if@1.0.4",
+        "pkg:cargo/libc@0.2.186",
+        "pkg:cargo/redox_syscall@0.5.18",
+        "pkg:cargo/smallvec@1.16.7",
+        "pkg:cargo/windows-link@0.2.1"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/parking_lot@0.12.5",
+      "dependsOn": [
+        "pkg:cargo/lock_api@0.4.14",
+        "pkg:cargo/parking_lot_core@0.9.12"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/pin-project-lite@0.2.19",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/portable-atomic-util@0.2.8",
+      "dependsOn": [
+        "pkg:cargo/portable-atomic@1.15.0"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/portable-atomic@1.15.0",
       "dependsOn": []
     },
     {
@@ -1220,9 +2685,30 @@
       ]
     },
     {
+      "ref": "pkg:cargo/quick-xml@0.42.0",
+      "dependsOn": [
+        "pkg:cargo/encoding_rs@0.8.44",
+        "pkg:cargo/memchr@2.8.1"
+      ]
+    },
+    {
       "ref": "pkg:cargo/quote@1.0.45",
       "dependsOn": [
         "pkg:cargo/proc-macro2@1.0.106"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/r-efi@6.0.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/rawpointer@0.2.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/redox_syscall@0.5.18",
+      "dependsOn": [
+        "pkg:cargo/bitflags@2.13.2"
       ]
     },
     {
@@ -1255,6 +2741,10 @@
       "dependsOn": []
     },
     {
+      "ref": "pkg:cargo/scopeguard@1.2.0",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:cargo/serde_bytes@0.11.19",
       "dependsOn": [
         "pkg:cargo/serde@1.0.228",
@@ -1276,8 +2766,9 @@
       ]
     },
     {
-      "ref": "pkg:cargo/serde_json@1.0.150",
+      "ref": "pkg:cargo/serde_json@1.0.157",
       "dependsOn": [
+        "pkg:cargo/foldhash@0.2.0",
         "pkg:cargo/indexmap@2.14.0",
         "pkg:cargo/itoa@1.0.18",
         "pkg:cargo/memchr@2.8.1",
@@ -1295,9 +2786,9 @@
     {
       "ref": "pkg:cargo/serde-wasm-bindgen@0.6.5",
       "dependsOn": [
-        "pkg:cargo/js-sys@0.3.99",
+        "pkg:cargo/js-sys@0.3.104",
         "pkg:cargo/serde@1.0.228",
-        "pkg:cargo/wasm-bindgen@0.2.122"
+        "pkg:cargo/wasm-bindgen@0.2.127"
       ]
     },
     {
@@ -1316,7 +2807,27 @@
       ]
     },
     {
+      "ref": "pkg:cargo/sha2@0.11.3",
+      "dependsOn": [
+        "pkg:cargo/cfg-if@1.0.4",
+        "pkg:cargo/cpufeatures@0.3.1",
+        "pkg:cargo/digest@0.11.3"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/simd-adler32@0.3.10",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/simdutf8@0.1.5",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:cargo/slab@0.4.12",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/smallvec@1.16.7",
       "dependsOn": []
     },
     {
@@ -1372,6 +2883,10 @@
       ]
     },
     {
+      "ref": "pkg:cargo/typed-path@0.13.0",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:cargo/typenum@1.20.1",
       "dependsOn": []
     },
@@ -1380,40 +2895,64 @@
       "dependsOn": []
     },
     {
+      "ref": "pkg:cargo/uuid@1.26.1",
+      "dependsOn": [
+        "pkg:cargo/js-sys@0.3.104",
+        "pkg:cargo/wasm-bindgen@0.2.127"
+      ]
+    },
+    {
       "ref": "pkg:cargo/version_check@0.9.5",
       "dependsOn": []
     },
     {
-      "ref": "pkg:cargo/wasm-bindgen-macro-support@0.2.122",
+      "ref": "pkg:cargo/wasm-bindgen-macro-support@0.2.127",
       "dependsOn": [
         "pkg:cargo/bumpalo@3.20.3",
         "pkg:cargo/proc-macro2@1.0.106",
         "pkg:cargo/quote@1.0.45",
         "pkg:cargo/syn@2.0.117",
-        "pkg:cargo/wasm-bindgen-shared@0.2.122"
+        "pkg:cargo/wasm-bindgen-shared@0.2.127"
       ]
     },
     {
-      "ref": "pkg:cargo/wasm-bindgen-macro@0.2.122",
+      "ref": "pkg:cargo/wasm-bindgen-macro@0.2.127",
       "dependsOn": [
         "pkg:cargo/quote@1.0.45",
-        "pkg:cargo/wasm-bindgen-macro-support@0.2.122"
+        "pkg:cargo/wasm-bindgen-macro-support@0.2.127"
       ]
     },
     {
-      "ref": "pkg:cargo/wasm-bindgen-shared@0.2.122",
+      "ref": "pkg:cargo/wasm-bindgen-shared@0.2.127",
       "dependsOn": [
         "pkg:cargo/unicode-ident@1.0.24"
       ]
     },
     {
-      "ref": "pkg:cargo/wasm-bindgen@0.2.122",
+      "ref": "pkg:cargo/wasm-bindgen@0.2.127",
       "dependsOn": [
         "pkg:cargo/cfg-if@1.0.4",
         "pkg:cargo/once_cell@1.21.4",
         "pkg:cargo/rustversion@1.0.22",
-        "pkg:cargo/wasm-bindgen-macro@0.2.122",
-        "pkg:cargo/wasm-bindgen-shared@0.2.122"
+        "pkg:cargo/wasm-bindgen-macro@0.2.127",
+        "pkg:cargo/wasm-bindgen-shared@0.2.127"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/web-time@1.1.0",
+      "dependsOn": [
+        "pkg:cargo/js-sys@0.3.104",
+        "pkg:cargo/wasm-bindgen@0.2.127"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/windows-link@0.2.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/windows-sys@0.61.2",
+      "dependsOn": [
+        "pkg:cargo/windows-link@0.2.1"
       ]
     },
     {
@@ -1423,8 +2962,45 @@
       ]
     },
     {
+      "ref": "pkg:cargo/yaml_serde@0.10.7",
+      "dependsOn": [
+        "pkg:cargo/indexmap@2.14.0",
+        "pkg:cargo/itoa@1.0.18",
+        "pkg:cargo/libyaml-rs@0.3.0",
+        "pkg:cargo/ryu@1.0.23",
+        "pkg:cargo/serde@1.0.228"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/zip@9.1.3",
+      "dependsOn": [
+        "pkg:cargo/crc32fast@1.5.6",
+        "pkg:cargo/flate2@1.1.11",
+        "pkg:cargo/getrandom@0.4.3",
+        "pkg:cargo/indexmap@2.14.0",
+        "pkg:cargo/memchr@2.8.1",
+        "pkg:cargo/nix@0.31.3",
+        "pkg:cargo/typed-path@0.13.0",
+        "pkg:cargo/windows-sys@0.61.2",
+        "pkg:cargo/zopfli@0.8.4"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/zlib-rs@0.6.8",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:cargo/zmij@1.0.21",
       "dependsOn": []
+    },
+    {
+      "ref": "pkg:cargo/zopfli@0.8.4",
+      "dependsOn": [
+        "pkg:cargo/bumpalo@3.20.3",
+        "pkg:cargo/crc32fast@1.5.6",
+        "pkg:cargo/log@0.4.35",
+        "pkg:cargo/simd-adler32@0.3.10"
+      ]
     }
   ]
 }

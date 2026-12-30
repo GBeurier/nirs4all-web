@@ -9,14 +9,28 @@
 // implements exactly the role interfaces its native method declares
 // (Regressor, Transformer, ...). Parameters, defaults, required inputs,
 // fitting and the portable N4ME state are native; this file marshals only.
+import { readTypedEntries, readTypedEntry } from "./methodResult.js";
+import { explainFitted } from "./explain.js";
 import { checkStatus, getModule, makeMatrixView } from "./ffi.js";
+const FIT_KEYS = [
+    "labels", "sampleWeight", "groups", "featureGroups", "blocks", "axis", "XTarget",
+    "foldIds", "externalParameter", "draws",
+];
+export function checkKeys(values, known, kind) {
+    for (const key of Object.keys(values)) {
+        if (!known.includes(key)) {
+            throw new TypeError(`unknown ${kind} '${key}'; known keys: ${known.join(", ") || "none"}`);
+        }
+    }
+}
 // n4m_fit_inputs_v1_t on wasm32 (pointers 4 bytes, int64 8-aligned); checked
 // against offsetof() of the C header when the layout was written.
-const FIT_INPUTS_SIZE = 120;
+const FIT_INPUTS_SIZE = 168;
 const OFF = {
     X: 4, Y: 8, labels: 12, nLabels: 16, sampleWeight: 24, nSampleWeight: 32, groups: 40, nGroups: 48,
     featureGroups: 56, nFeatureGroups: 64, blocks: 72, nBlocks: 80, axis: 88,
-    nAxis: 96, XTarget: 104, foldIds: 108, nFoldIds: 112,
+    nAxis: 96, XTarget: 104, foldIds: 108, nFoldIds: 112, externalParameter: 120, nExternalParameter: 128,
+    draws: 136, nDraws: 144, drawLengths: 152, nDrawCalls: 160,
 };
 /** Runs `fn` with a fresh native context, destroyed afterwards. */
 export function withContext(fn) {
@@ -79,6 +93,7 @@ function validateSnvParams(method) {
 }
 /** Validated native parameters of a method; the caller destroys them. */
 export function nativeParams(ctx, method) {
+    checkKeys(method.params, Object.keys(method.paramTypes), "parameter");
     validateSnvParams(method);
     const m = getModule();
     const indexPtr = m._malloc(4);
@@ -96,8 +111,6 @@ export function nativeParams(ctx, method) {
                 if (value === undefined)
                     continue;
                 const type = method.paramTypes[name];
-                if (type === undefined)
-                    throw new Error(`${method.methodId}: unknown parameter '${name}'`);
                 const key = cString(name);
                 allocs.push(key);
                 let status;
@@ -155,9 +168,11 @@ function checkLength(name, values, length, what) {
     }
 }
 function checkIntegers(name, values) {
+    if (values instanceof BigInt64Array)
+        return;
     for (let i = 0; i < values.length; ++i) {
         if (!Number.isSafeInteger(values[i]))
-            throw new Error(`${name} must contain integers`);
+            throw new Error(`${name} must contain integers in the safe numeric range`);
     }
 }
 /** The target as a matrix with one row per row of X (a vector is one column). */
@@ -176,7 +191,7 @@ function targetMatrix(y, rows) {
 }
 /**
  * Runs `fn` over an n4m_fit_inputs_v1_t built from the given data. Per-row
- * inputs (y, labels, sampleWeight, groups, foldIds) must have one entry per
+ * inputs (y, labels, sampleWeight, groups, foldIds, externalParameter) must have one entry per
  * row of X and per-column inputs (featureGroups, axis) one per column; the
  * lengths are checked here with the argument named, and again natively.
  */
@@ -184,6 +199,7 @@ export function withFitInputs(X, y, labels, inputs, fn) {
     const m = getModule();
     const allocs = [];
     const hold = (a) => (allocs.push(a), a.ptr);
+    checkKeys(inputs, FIT_KEYS, "fit input");
     const struct = m._malloc(FIT_INPUTS_SIZE);
     try {
         m.HEAPU8.fill(0, struct, struct + FIT_INPUTS_SIZE);
@@ -191,8 +207,17 @@ export function withFitInputs(X, y, labels, inputs, fn) {
         checkMatrix("X", X);
         const rows = "one per row of X";
         const cols = "one per column of X";
+        if (inputs.labels) {
+            if (labels && y !== undefined) {
+                throw new Error("labels are given twice: as the y of a labelled role and as inputs.labels");
+            }
+            checkLength("labels", inputs.labels, X.rows, rows);
+            checkIntegers("labels", inputs.labels);
+        }
         if (inputs.sampleWeight)
             checkLength("sampleWeight", inputs.sampleWeight, X.rows, rows);
+        if (inputs.externalParameter)
+            checkLength("externalParameter", inputs.externalParameter, X.rows, rows);
         for (const [name, values] of [["groups", inputs.groups], ["foldIds", inputs.foldIds]]) {
             if (values) {
                 checkLength(name, values, X.rows, rows);
@@ -228,6 +253,8 @@ export function withFitInputs(X, y, labels, inputs, fn) {
             allocs.push({ ptr: yv.viewPtr, free: yv.free });
             m.setValue(struct + OFF.Y, yv.viewPtr, "i32");
         }
+        if (inputs.labels)
+            setArray(OFF.labels, OFF.nLabels, allocI64(inputs.labels), inputs.labels.length);
         if (inputs.sampleWeight)
             setArray(OFF.sampleWeight, OFF.nSampleWeight, allocF64(inputs.sampleWeight), inputs.sampleWeight.length);
         if (inputs.groups)
@@ -240,6 +267,20 @@ export function withFitInputs(X, y, labels, inputs, fn) {
             setArray(OFF.axis, OFF.nAxis, allocF64(inputs.axis), inputs.axis.length);
         if (inputs.foldIds)
             setArray(OFF.foldIds, OFF.nFoldIds, allocI64(inputs.foldIds), inputs.foldIds.length);
+        if (inputs.externalParameter) {
+            setArray(OFF.externalParameter, OFF.nExternalParameter, allocF64(inputs.externalParameter), inputs.externalParameter.length);
+        }
+        if (inputs.draws) {
+            const lengths = inputs.draws.map((r) => r.length);
+            const values = new Float64Array(lengths.reduce((a, b) => a + b, 0));
+            let at = 0;
+            for (const r of inputs.draws) {
+                values.set(r, at);
+                at += r.length;
+            }
+            setArray(OFF.draws, OFF.nDraws, allocF64(values), values.length);
+            setArray(OFF.drawLengths, OFF.nDrawCalls, allocI64(lengths), lengths.length);
+        }
         if (inputs.XTarget) {
             const tv = makeMatrixView(inputs.XTarget.data, inputs.XTarget.rows, inputs.XTarget.cols);
             allocs.push({ ptr: tv.viewPtr, free: tv.free });
@@ -256,12 +297,41 @@ export function withFitInputs(X, y, labels, inputs, fn) {
 export class NativeMethod {
     /** Explicit parameter values (unset ones take the native default). */
     params = {};
+    /**
+     * Columns of X after a step with these parameters, for an X of `nColumns`
+     * columns, before any fit. Throws what a fit on that number of columns
+     * would also throw, for example too many PLS components.
+     */
+    outputColumns(nColumns) {
+        const m = getModule(), out = allocI64([0, 0]);
+        try {
+            return withContext((ctx) => {
+                const params = nativeParams(ctx, this);
+                try {
+                    checkStatus(m.ccall("n4m_params_output_columns", "number", ["number", "number", "i64", "number", "number"], [ctx, params, BigInt(nColumns), out.ptr, out.ptr + 8]), ctx);
+                }
+                finally {
+                    m.ccall("n4m_params_destroy", null, ["number"], [params]);
+                }
+                const form = m.getValue(out.ptr, "i32");
+                if (form === 0)
+                    return { form: "unknown" };
+                return { form: form === 1 ? "exact" : "at_most", columns: readI64(out.ptr + 8) };
+            });
+        }
+        finally {
+            out.free();
+        }
+    }
     /** Registers a generated class so fromN4me() and methodClass() find it. */
     static register(methodId, cls) {
         registry.set(methodId, cls);
     }
 }
-/** The native manifest: every method's roles, node kinds, fit inputs and typed parameters. */
+/**
+ * The native manifest: every method's roles, node kinds, fit inputs, conditional
+ * input requirements (`required_when`, ABI 2.29) and typed parameters.
+ */
 export function manifest() {
     const m = getModule();
     const sizePtr = m._malloc(4);
@@ -281,6 +351,7 @@ export function manifest() {
         m._free(sizePtr);
     }
 }
+let manifestMethods; // read once: every import needs it
 /** The generated class of a catalog method id. */
 export function methodClass(methodId) {
     const cls = registry.get(methodId);
@@ -328,6 +399,34 @@ export class NativeEstimator extends NativeMethod {
         this.ptr = est;
         return this;
     }
+    /** The value in use of every parameter: of the fitted state, also after fromN4me, else of `params`. */
+    getParams() {
+        const m = getModule(), cell = allocI64([0]);
+        manifestMethods ??= manifest().methods;
+        const specs = manifestMethods.find((item) => item.method_id === this.methodId).params;
+        return withContext((ctx) => {
+            if (this.fitted) {
+                checkStatus(m.ccall("n4m_estimator_get_params", "number", ["number", "number", "number"], [ctx, this.ptr, cell.ptr]), ctx);
+            }
+            const params = this.fitted ? m.getValue(cell.ptr, "i32") : nativeParams(ctx, this);
+            const entries = specs.map(({ name, type, choices }) => {
+                const real = type.startsWith("double"), key = cString(name);
+                const read = (out, size) => m.ccall(real ? "n4m_params_get_double" : "n4m_params_get_int", "number", ["number", "number", "number", "i64", "number"], [params, key.ptr, out, BigInt(size), cell.ptr]);
+                read(0, 0);
+                const count = readI64(cell.ptr), out = allocF64(new Float64Array(count));
+                read(out.ptr, count);
+                const values = Array.from({ length: count }, (_, i) => real ? m.HEAPF64[out.ptr / 8 + i] : readI64(out.ptr + 8 * i));
+                out.free();
+                key.free();
+                if (type.endsWith("_array"))
+                    return [name, values];
+                return [name, type === "enum" ? choices[values[0]] : type === "bool" ? values[0] === 1 : values[0]];
+            });
+            m.ccall("n4m_params_destroy", null, ["number"], [params]);
+            cell.free();
+            return Object.fromEntries(entries);
+        });
+    }
     /** True when the fitted state embeds training rows (kernel PLS, GPR-PLS, LW-PLS, ...). */
     containsTrainingRows() {
         const m = getModule();
@@ -355,16 +454,7 @@ export class NativeEstimator extends NativeMethod {
             if (status === 10)
                 return null; // N4M_ERR_UNSUPPORTED: no fit diagnostics
             checkStatus(status);
-            const result = m.getValue(out, "i32");
-            checkStatus(m.ccall("n4m_method_result_entry_count", "number", ["number", "number"], [result, out]));
-            const count = m.getValue(out, "i32");
-            const entries = {};
-            for (let i = 0; i < count; ++i) {
-                checkStatus(m.ccall("n4m_method_result_entry", "number", ["number", "number", "number", "number"], [result, i, out, out + 4]));
-                const name = m.UTF8ToString(m.getValue(out, "i32"));
-                entries[name] = readEntry(result, name, m.getValue(out + 4, "i32"));
-            }
-            return entries;
+            return untypedOutputs(m.getValue(out, "i32"));
         }
         finally {
             m._free(out);
@@ -417,6 +507,7 @@ export class NativeEstimator extends NativeMethod {
             }
             const est = new cls();
             est.ptr = handle;
+            est.params = est.getParams(); // a new fit keeps the settings
             return est;
         }
         finally {
@@ -539,6 +630,9 @@ export class NativeEstimator extends NativeMethod {
     transformMatrix(X) {
         return this.matrixOp("n4m_estimator_transform", "n4m_estimator_transform_cols", X);
     }
+    inverseTransformMatrix(X) {
+        return this.matrixOp("n4m_estimator_inverse_transform", "n4m_estimator_n_features_in", X);
+    }
     decisionMatrix(X) {
         return this.matrixOp("n4m_estimator_decision_function", "n4m_estimator_n_outputs", X);
     }
@@ -563,11 +657,9 @@ export class NativeEstimator extends NativeMethod {
         const m = getModule();
         const handle = this.handle();
         checkMatrix("X", X);
-        if (y !== undefined)
-            checkLength("y", y, X.rows, "one per row of X");
+        const target = y === undefined ? undefined : targetMatrix(y, X.rows);
         const xv = makeMatrixView(X.data, X.rows, X.cols);
-        const yv = y === undefined ? undefined
-            : makeMatrixView(Float64Array.from(y), X.rows, 1);
+        const yv = target && makeMatrixView(target.data, target.rows, target.cols);
         const buf = m._malloc(Math.max(1, X.rows));
         try {
             withContext((ctx) => checkStatus(m.ccall("n4m_estimator_apply_mask", "number", ["number", "number", "number", "number", "number", "i64"], [ctx, handle, xv.viewPtr, yv ? yv.viewPtr : 0, buf, BigInt(X.rows)]), ctx));
@@ -627,6 +719,9 @@ export class NativeEstimator extends NativeMethod {
         finally {
             m._free(widthPtr);
         }
+    }
+    explainLinear(X, background, grouping) {
+        return explainFitted("estimator", this.handle(), X, background, grouping);
     }
     handle() {
         if (this.ptr === 0)
@@ -712,57 +807,44 @@ export class NativeProcedure extends NativeMethod {
         return this.runRaw(X, y, axis ? { axis } : {}, (result) => ({
             X: readEntry(result, "X", 0),
             Y: readEntry(result, "Y", 0),
+            ...(this.params.return_lineage === true && {
+                lineage: {
+                    partnerIndices: readEntry(result, "partner_indices", 2),
+                    primaryWeights: readEntry(result, "primary_weights", 0).data,
+                },
+            }),
         }));
     }
     runOutputs(X, y, inputs = {}) {
-        return this.runRaw(X, y, inputs, (result) => {
-            const m = getModule();
-            const scratch = m._malloc(8);
-            try {
-                checkStatus(m.ccall("n4m_method_result_entry_count", "number", ["number", "number"], [result, scratch]));
-                const count = m.getValue(scratch, "i32");
-                const out = {};
-                for (let i = 0; i < count; ++i) {
-                    checkStatus(m.ccall("n4m_method_result_entry", "number", ["number", "number", "number", "number"], [result, i, scratch, scratch + 4]));
-                    const name = m.UTF8ToString(m.getValue(scratch, "i32"));
-                    out[name] = readEntry(result, name, m.getValue(scratch + 4, "i32"));
-                }
-                return out;
-            }
-            finally {
-                m._free(scratch);
-            }
-        });
+        return this.runRaw(X, y, inputs, untypedOutputs);
+    }
+    /**
+     * Run once and return every native output in native order with its native
+     * kind (see TypedResultEntry): binary64 matrices with their native shape,
+     * a scalar distinct from a 1x1 matrix, int32 vectors as Int32Array, int64
+     * vectors as exact BigInt64Array, strings as UTF-8. Inputs, parameters and
+     * refusals are those of run(); the untyped outputs of run() are unchanged.
+     */
+    runTyped(X, y, inputs = {}) {
+        return this.runRaw(X, y, inputs, readTypedEntries);
     }
 }
-/** One named result entry (kinds of n4m_method_result_entry_kind_t). */
+/** The untyped view of one entry: integer vectors become number[] (int64 values beyond 2^53 round). */
+function untypedOutput(entry) {
+    if (entry.kind === "int_vector")
+        return Array.from(entry.value);
+    if (entry.kind === "int64_vector")
+        return Array.from(entry.value, Number);
+    return entry.value;
+}
+/** Untyped outputs by name (run(), fitResult()). */
+function untypedOutputs(result) {
+    const out = {};
+    for (const entry of readTypedEntries(result))
+        out[entry.name] = untypedOutput(entry);
+    return out;
+}
+/** One named entry, untyped; `kind` is its n4m_method_result_entry_kind_t. */
 function readEntry(result, name, kind) {
-    const m = getModule();
-    const key = cString(name);
-    const scratch = m._malloc(24);
-    try {
-        if (kind === 0) {
-            checkStatus(m.ccall("n4m_method_result_get_double_matrix", "number", ["number", "number", "number", "number", "number"], [result, key.ptr, scratch, scratch + 8, scratch + 16]));
-            const rows = readI64(scratch + 8);
-            const cols = readI64(scratch + 16);
-            const data = m.getValue(scratch, "i32") / 8;
-            return { data: m.HEAPF64.slice(data, data + rows * cols), rows, cols };
-        }
-        if (kind === 3) {
-            checkStatus(m.ccall("n4m_method_result_get_scalar", "number", ["number", "number", "number"], [result, key.ptr, scratch]));
-            return m.getValue(scratch, "double");
-        }
-        if (kind === 1) {
-            checkStatus(m.ccall("n4m_method_result_get_int_vector", "number", ["number", "number", "number", "number"], [result, key.ptr, scratch, scratch + 8]));
-            const base = m.getValue(scratch, "i32");
-            return Array.from({ length: m.getValue(scratch + 8, "i32") }, (_, i) => m.getValue(base + 4 * i, "i32"));
-        }
-        checkStatus(m.ccall("n4m_method_result_get_int64_vector", "number", ["number", "number", "number", "number"], [result, key.ptr, scratch, scratch + 8]));
-        const base = m.getValue(scratch, "i32");
-        return Array.from({ length: readI64(scratch + 8) }, (_, i) => readI64(base + 8 * i));
-    }
-    finally {
-        key.free();
-        m._free(scratch);
-    }
+    return untypedOutput(readTypedEntry(result, name, kind));
 }

@@ -9,13 +9,13 @@ function requireFunction(value, name) {
 
 function rowsFrom(input, label, requireTargets) {
   if (!input || typeof input !== 'object') throw new TypeError(`${label} must be a dataset.`);
-  const sampleIds = input.sampleIds ?? input.sample_ids;
-  if (!Array.isArray(sampleIds) || sampleIds.length === 0 ||
-      sampleIds.some((id) => typeof id !== 'string' || !id) ||
-      new Set(sampleIds).size !== sampleIds.length) {
-    throw new TypeError(`${label}.sampleIds must contain unique nonempty strings.`);
+  const { sample_ids } = input;
+  if (!Array.isArray(sample_ids) || sample_ids.length === 0 ||
+      sample_ids.some((id) => typeof id !== 'string' || !id) ||
+      new Set(sample_ids).size !== sample_ids.length) {
+    throw new TypeError(`${label}.sample_ids must contain unique nonempty strings.`);
   }
-  const count = sampleIds.length;
+  const count = sample_ids.length;
   const declared = input.cols ?? input.n_features;
   let X;
   if (Array.isArray(input.X) && Array.isArray(input.X[0])) {
@@ -30,14 +30,14 @@ function rowsFrom(input, label, requireTargets) {
   const cols = X[0]?.length;
   if (X.length !== count || !Number.isInteger(cols) || cols < 1 || (declared !== undefined && declared !== cols) ||
       X.some((row) => row.length !== cols || row.some((value) => !Number.isFinite(value)))) {
-    throw new TypeError(`${label}.X must be a finite rectangular matrix aligned to sampleIds.`);
+    throw new TypeError(`${label}.X must be a finite rectangular matrix aligned to sample_ids.`);
   }
   const y = input.y == null ? null : Array.from(input.y);
   if (requireTargets && (!y || y.length !== count || y.some((value) => !Number.isFinite(value)))) {
-    throw new TypeError(`${label}.y must be a finite target vector aligned to sampleIds.`);
+    throw new TypeError(`${label}.y must be a finite target vector aligned to sample_ids.`);
   }
-  const index = new Map(sampleIds.map((id, row) => [id, row]));
-  return { sampleIds, X, y, index, cols };
+  const index = new Map(sample_ids.map((id, row) => [id, row]));
+  return { sample_ids, X, y, index, cols };
 }
 
 function select(data, ids, withTargets) {
@@ -55,16 +55,35 @@ function select(data, ids, withTargets) {
   };
 }
 
+/** The error of the estimator itself: a comparison goes on without its variant. */
+function operatorFailure(cause) {
+  const error = new Error(cause?.message ?? String(cause), { cause });
+  error.name = cause?.name ?? 'Error';
+  error.code = 'operator_failure';
+  return error;
+}
+
+function columnOf(result, rows) {
+  const values = Array.from(result ?? []);
+  if (values.length !== rows) {
+    throw new TypeError('Estimator predictions must contain one finite number per sample.');
+  }
+  const bad = values.filter((value) => !Number.isFinite(value)).length;
+  if (bad) throw operatorFailure(`non-finite predictions in ${bad} of ${rows} rows`);
+  return values.map((value) => [value]);
+}
+
 function predictions(estimator, X, rows) {
-  const result = estimator.predict(X);
+  let result;
+  try {
+    result = estimator.predict(X);
+  } catch (error) {
+    throw operatorFailure(error);
+  }
   if (result && typeof result.then === 'function') {
     throw new TypeError('DAG-ML synchronous controllers require synchronous predict().');
   }
-  const values = Array.from(result ?? []);
-  if (values.length !== rows || values.some((value) => !Number.isFinite(value))) {
-    throw new TypeError('Estimator predictions must contain one finite number per sample.');
-  }
-  return values.map((value) => [value]);
+  return columnOf(result, rows);
 }
 
 function train(estimator, X, y) {
@@ -72,7 +91,12 @@ function train(estimator, X, y) {
   if (typeof fit !== 'function' || typeof estimator.predict !== 'function') {
     throw new TypeError('An estimator must expose fit()/train() and predict().');
   }
-  const fitted = fit.call(estimator, X, y);
+  let fitted;
+  try {
+    fitted = fit.call(estimator, X, y);
+  } catch (error) {
+    throw operatorFailure(error);
+  }
   if (fitted && typeof fitted.then === 'function') {
     throw new TypeError('DAG-ML synchronous controllers require synchronous fit()/train().');
   }
@@ -84,39 +108,44 @@ async function trainAsync(estimator, X, y) {
   if (typeof fit !== 'function' || typeof estimator.predict !== 'function') {
     throw new TypeError('An estimator must expose fit()/train() and predict().');
   }
-  await fit.call(estimator, X, y);
+  try {
+    await fit.call(estimator, X, y);
+  } catch (error) {
+    throw operatorFailure(error);
+  }
   return estimator;
 }
 
 async function predictionsAsync(estimator, X, rows) {
-  const result = await estimator.predict(X);
-  const values = Array.from(result ?? []);
-  if (values.length !== rows || values.some((value) => !Number.isFinite(value))) {
-    throw new TypeError('Estimator predictions must contain one finite number per sample.');
+  let result;
+  try {
+    result = await estimator.predict(X);
+  } catch (error) {
+    throw operatorFailure(error);
   }
-  return values.map((value) => [value]);
+  return columnOf(result, rows);
 }
 
-function seedFor(exactSeed) {
-  if (exactSeed == null) return { exactSeed: null, seed: 0 };
-  if (typeof exactSeed !== 'string' || !/^\d+$/.test(exactSeed)) {
+function seedFor(exact_seed) {
+  if (exact_seed == null) return { exact_seed: null, seed: 0 };
+  if (typeof exact_seed !== 'string' || !/^\d+$/.test(exact_seed)) {
     throw new TypeError('DAG-ML must supply the exact seed as a decimal string.');
   }
-  const value = BigInt(exactSeed);
+  const value = BigInt(exact_seed);
   if (value > 0xffffffffffffffffn) throw new RangeError('DAG-ML seed exceeds u64.');
-  return { exactSeed, seed: Number(value & 0xffffffffn) };
+  return { exact_seed, seed: Number(value & 0xffffffffn) };
 }
 
-export function createDagMlNodeResult(task, prediction = null) {
+export function create_dag_ml_node_result(task, prediction = null) {
   const node = task.node_plan;
   const block = prediction && {
     prediction_id: `pred:${node.node_id}:${task.variant_id ?? 'base'}:${task.fold_id ?? 'nofold'}:${task.phase}`,
     producer_node: node.node_id,
     partition: task.phase === 'FIT_CV' ? 'validation' : 'final',
     fold_id: task.fold_id ?? null,
-    sample_ids: prediction.sampleIds,
+    sample_ids: prediction.sample_ids,
     values: prediction.values,
-    target_names: prediction.targetNames,
+    target_names: prediction.target_names,
   };
   return {
     node_id: node.node_id,
@@ -151,57 +180,57 @@ export function createDagMlNodeResult(task, prediction = null) {
 }
 
 /** Derive the shared model manifest in native DAG-ML instead of mirroring its defaults. */
-export function createDagMlModelManifest({
-  dagMl,
-  controllerId,
-  controllerVersion = '1.0.0',
-  operatorSelectors = [],
+export function create_dag_ml_model_manifest({
+  dag_ml,
+  controller_id,
+  controller_version = '1.0.0',
+  operator_selectors = [],
   priority = 20,
-  artifactPolicy = 'host_only',
+  artifact_policy = 'host_only',
 }) {
-  if (typeof dagMl?.derive_controller_manifest_json !== 'function' ||
-      typeof dagMl?.validate_controller_manifest_json !== 'function') {
+  if (typeof dag_ml?.derive_controller_manifest_json !== 'function' ||
+      typeof dag_ml?.validate_controller_manifest_json !== 'function') {
     throw new TypeError('A current dag-ml-wasm module is required.');
   }
   const spec = {
-    controller_id: controllerId,
-    controller_version: controllerVersion,
+    controller_id,
+    controller_version,
     operator_kind: 'model',
     priority,
     rng_policy: 'uses_core_seed',
-    artifact_policy: artifactPolicy,
-    operator_selectors: operatorSelectors,
+    artifact_policy,
+    operator_selectors,
     input_ports: [{ name: 'x', kind: 'data', representation: 'tabular_numeric', cardinality: 'one', description: '' }],
     output_ports: [{ name: 'oof', kind: 'prediction', representation: null, cardinality: 'one', description: '' }],
   };
-  const manifest = JSON.parse(dagMl.derive_controller_manifest_json(JSON.stringify(spec)));
-  dagMl.validate_controller_manifest_json(JSON.stringify(manifest));
+  const manifest = JSON.parse(dag_ml.derive_controller_manifest_json(JSON.stringify(spec)));
+  dag_ml.validate_controller_manifest_json(JSON.stringify(manifest));
   return manifest;
 }
 
 function controllerSetup({
-  dagMl,
-  controllerId,
-  controllerVersion,
-  createEstimator,
+  dag_ml,
+  controller_id,
+  controller_version,
+  create_estimator,
   dataset,
-  foldSet,
-  operatorSelectors,
-  paramsForTask,
+  fold_set,
+  operator_selectors,
+  params_for_task,
 }) {
-  requireFunction(createEstimator, 'createEstimator');
-  requireFunction(paramsForTask, 'paramsForTask');
+  requireFunction(create_estimator, 'create_estimator');
+  requireFunction(params_for_task, 'params_for_task');
   const training = rowsFrom(dataset, 'dataset', true);
-  if (!foldSet || !Array.isArray(foldSet.folds) || foldSet.folds.length === 0) {
+  if (!fold_set || !Array.isArray(fold_set.folds) || fold_set.folds.length === 0) {
     throw new TypeError('A native DAG-ML FoldSet is required.');
   }
-  if (!Array.isArray(foldSet.sample_ids) || foldSet.sample_ids.length !== training.sampleIds.length ||
-      new Set(foldSet.sample_ids).size !== training.sampleIds.length ||
-      foldSet.sample_ids.some((id) => !training.index.has(id))) {
+  if (!Array.isArray(fold_set.sample_ids) || fold_set.sample_ids.length !== training.sample_ids.length ||
+      new Set(fold_set.sample_ids).size !== training.sample_ids.length ||
+      fold_set.sample_ids.some((id) => !training.index.has(id))) {
     throw new TypeError('The DAG-ML FoldSet sample IDs must exactly match the training dataset.');
   }
-  const folds = new Map(foldSet.folds.map((fold) => [fold.fold_id, fold]));
-  if (folds.size !== foldSet.folds.length) throw new TypeError('Fold IDs must be unique.');
+  const folds = new Map(fold_set.folds.map((fold) => [fold.fold_id, fold]));
+  if (folds.size !== fold_set.folds.length) throw new TypeError('Fold IDs must be unique.');
   for (const fold of folds.values()) {
     const trainIds = fold.train_sample_ids;
     const validationIds = fold.validation_sample_ids;
@@ -211,41 +240,49 @@ function controllerSetup({
       throw new TypeError('DAG-ML fold train and validation cohorts overlap.');
     }
   }
-  const manifest = createDagMlModelManifest({
-    dagMl, controllerId, controllerVersion, operatorSelectors,
+  // The split decides the rows: the final model learns no row that every fold leaves out.
+  const named = new Set([...folds.values()].flatMap((fold) => [...fold.train_sample_ids, ...fold.validation_sample_ids]));
+  const refitIds = fold_set.sample_ids.filter((id) => named.has(id));
+  const leftOut = fold_set.sample_ids.length - refitIds.length;
+  if (leftOut > 0) {
+    console.warn(`${leftOut} of ${fold_set.sample_ids.length} training rows are in no fold, so the final model does not ` +
+      'learn from them either. To keep them, use folds that name every training row.');
+  }
+  const manifest = create_dag_ml_model_manifest({
+    dag_ml, controller_id, controller_version, operator_selectors,
   });
-  return { training, folds, manifest };
+  return { training, folds, manifest, refitIds };
 }
 
 /**
  * Adapt a synchronous JS estimator to DAG-ML's native model-controller wire.
  * The host owns feature matrices and fitted objects; DAG-ML owns folds and lineage.
  */
-export function createJsEstimatorController({
-  dagMl,
-  controllerId,
-  controllerVersion = '1.0.0',
-  createEstimator,
-  restoreEstimator,
+export function create_js_estimator_controller({
+  dag_ml,
+  controller_id,
+  controller_version = '1.0.0',
+  create_estimator,
+  restore_estimator,
   dataset,
-  foldSet,
-  targetName = 'y',
-  operatorSelectors = [],
-  paramsForTask = (params) => params,
+  fold_set,
+  target_name = 'y',
+  operator_selectors = [],
+  params_for_task = (params) => params,
 }) {
-  const { training, folds, manifest } = controllerSetup({
-    dagMl, controllerId, controllerVersion, createEstimator,
-    dataset, foldSet, operatorSelectors, paramsForTask,
+  const { training, folds, manifest, refitIds } = controllerSetup({
+    dag_ml, controller_id, controller_version, create_estimator,
+    dataset, fold_set, operator_selectors, params_for_task,
   });
   let predictionData = null;
   let selectedVariant = null;
   const fitted = new Map();
 
-  function fitOn(ids, params, exactSeed, variantId = null) {
+  function fitOn(ids, params, exact_seed, variant_id = null) {
     const cohort = select(training, ids, true);
-    const estimator = createEstimator({ params, ...seedFor(exactSeed) });
+    const estimator = create_estimator({ params, ...seedFor(exact_seed) });
     train(estimator, cohort.X, cohort.y);
-    fitted.set(variantId ?? 'base', estimator);
+    fitted.set(variant_id ?? 'base', estimator);
     return estimator;
   }
 
@@ -254,39 +291,39 @@ export function createJsEstimatorController({
     return predictions(estimator, cohort.X, ids.length);
   }
 
-  function invoke(id, taskJson, exactSeed) {
-    if (id !== controllerId) throw new Error(`Unexpected controller '${id}'.`);
-    const task = JSON.parse(taskJson);
-    if (task.node_plan?.controller_id !== controllerId ||
-        task.node_plan?.controller_version !== controllerVersion) {
+  function invoke(id, task_json, exact_seed) {
+    if (id !== controller_id) throw new Error(`Unexpected controller '${id}'.`);
+    const task = JSON.parse(task_json);
+    if (task.node_plan?.controller_id !== controller_id ||
+        task.node_plan?.controller_version !== controller_version) {
       throw new Error('NodeTask controller identity does not match its registered implementation.');
     }
-    const variantId = task.variant_id ?? 'base';
-    const params = paramsForTask(task.node_plan.params ?? {});
+    const variant_id = task.variant_id ?? 'base';
+    const params = params_for_task(task.node_plan.params ?? {});
     if (task.phase === 'FIT_CV') {
       const fold = folds.get(task.fold_id);
       if (!fold) throw new Error(`Unknown DAG-ML fold '${task.fold_id}'.`);
       const cohort = select(training, fold.train_sample_ids, true);
-      const estimator = createEstimator({ params, ...seedFor(exactSeed) });
+      const estimator = create_estimator({ params, ...seedFor(exact_seed) });
       train(estimator, cohort.X, cohort.y);
       const values = predictFrom(estimator, training, fold.validation_sample_ids);
-      return JSON.stringify(createDagMlNodeResult(task, {
-        sampleIds: fold.validation_sample_ids, values, targetNames: [targetName],
+      return JSON.stringify(create_dag_ml_node_result(task, {
+        sample_ids: fold.validation_sample_ids, values, target_names: [target_name],
       }));
     }
     if (task.phase === 'REFIT') {
-      fitOn(foldSet.sample_ids ?? training.sampleIds, params, exactSeed, variantId);
-      selectedVariant = variantId;
-      return JSON.stringify(createDagMlNodeResult(task));
+      fitOn(refitIds, params, exact_seed, variant_id);
+      selectedVariant = variant_id;
+      return JSON.stringify(create_dag_ml_node_result(task));
     }
     if (task.phase === 'PREDICT') {
-      const estimator = fitted.get(variantId) ?? fitted.get(selectedVariant);
+      const estimator = fitted.get(variant_id) ?? fitted.get(selectedVariant);
       if (!estimator) throw new Error('Predict requires a refitted or restored estimator.');
-      if (!predictionData) throw new Error('Call setPredictionDataset() before DAG-ML PREDICT.');
-      return JSON.stringify(createDagMlNodeResult(task, {
-        sampleIds: predictionData.sampleIds,
-        values: predictFrom(estimator, predictionData, predictionData.sampleIds),
-        targetNames: [targetName],
+      if (!predictionData) throw new Error('Call set_prediction_dataset() before DAG-ML PREDICT.');
+      return JSON.stringify(create_dag_ml_node_result(task, {
+        sample_ids: predictionData.sample_ids,
+        values: predictFrom(estimator, predictionData, predictionData.sample_ids),
+        target_names: [target_name],
       }));
     }
     throw new Error(`Unsupported DAG-ML phase '${task.phase}'.`);
@@ -295,13 +332,13 @@ export function createJsEstimatorController({
   return {
     manifest,
     invoke,
-    setPredictionDataset(value) {
+    set_prediction_dataset(value) {
       const next = rowsFrom(value, 'prediction dataset', false);
       if (next.cols !== training.cols) throw new RangeError('Prediction feature count differs from training.');
       predictionData = next;
     },
-    fitFull(params = {}, seed = '0') {
-      const estimator = fitOn(foldSet.sample_ids, paramsForTask(params), seed);
+    fit_full(params = {}, seed = '0') {
+      const estimator = fitOn(refitIds, params_for_task(params), seed);
       selectedVariant = 'base';
       return estimator;
     },
@@ -310,53 +347,53 @@ export function createJsEstimatorController({
       if (!estimator) throw new Error('Fit or restore an estimator before prediction.');
       const data = rowsFrom(value, 'prediction dataset', false);
       if (data.cols !== training.cols) throw new RangeError('Prediction feature count differs from training.');
-      return predictFrom(estimator, data, data.sampleIds).map((row) => row[0]);
+      return predictFrom(estimator, data, data.sample_ids).map((row) => row[0]);
     },
-    exportModel() {
+    export_model() {
       const estimator = fitted.get(selectedVariant);
       if (!estimator || typeof estimator.toJSON !== 'function') {
         throw new Error('This estimator has no JSON model export.');
       }
       const model = estimator.toJSON();
       if (model && typeof model.then === 'function') {
-        throw new TypeError('This estimator exports asynchronously; use exportModelAsync().');
+        throw new TypeError('This estimator exports asynchronously; use export_model_async().');
       }
       return {
-        schema: MODEL_SCHEMA, controllerId, controllerVersion,
-        nFeatures: training.cols, model,
+        schema: MODEL_SCHEMA, controller_id, controller_version,
+        n_features: training.cols, model,
       };
     },
-    async exportModelAsync() {
+    async export_model_async() {
       const estimator = fitted.get(selectedVariant);
       if (!estimator || typeof estimator.toJSON !== 'function') {
         throw new Error('This estimator has no JSON model export.');
       }
       return {
-        schema: MODEL_SCHEMA, controllerId, controllerVersion,
-        nFeatures: training.cols, model: await estimator.toJSON(),
+        schema: MODEL_SCHEMA, controller_id, controller_version,
+        n_features: training.cols, model: await estimator.toJSON(),
       };
     },
-    importModel(payload) {
-      if (payload?.schema !== MODEL_SCHEMA || payload.controllerId !== controllerId ||
-          payload.controllerVersion !== controllerVersion || payload.nFeatures !== training.cols) {
+    import_model(payload) {
+      if (payload?.schema !== MODEL_SCHEMA || payload.controller_id !== controller_id ||
+          payload.controller_version !== controller_version || payload.n_features !== training.cols) {
         throw new Error('JS estimator artifact is incompatible with this controller.');
       }
-      requireFunction(restoreEstimator, 'restoreEstimator');
-      const estimator = restoreEstimator(payload.model);
+      requireFunction(restore_estimator, 'restore_estimator');
+      const estimator = restore_estimator(payload.model);
       if (estimator && typeof estimator.then === 'function') {
-        throw new TypeError('This estimator restores asynchronously; use importModelAsync().');
+        throw new TypeError('This estimator restores asynchronously; use import_model_async().');
       }
       if (typeof estimator?.predict !== 'function') throw new TypeError('Restored estimator lacks predict().');
       fitted.set('base', estimator);
       selectedVariant = 'base';
     },
-    async importModelAsync(payload) {
-      if (payload?.schema !== MODEL_SCHEMA || payload.controllerId !== controllerId ||
-          payload.controllerVersion !== controllerVersion || payload.nFeatures !== training.cols) {
+    async import_model_async(payload) {
+      if (payload?.schema !== MODEL_SCHEMA || payload.controller_id !== controller_id ||
+          payload.controller_version !== controller_version || payload.n_features !== training.cols) {
         throw new Error('JS estimator artifact is incompatible with this controller.');
       }
-      requireFunction(restoreEstimator, 'restoreEstimator');
-      const estimator = await restoreEstimator(payload.model);
+      requireFunction(restore_estimator, 'restore_estimator');
+      const estimator = await restore_estimator(payload.model);
       if (typeof estimator?.predict !== 'function') throw new TypeError('Restored estimator lacks predict().');
       fitted.set('base', estimator);
       selectedVariant = 'base';
@@ -366,34 +403,34 @@ export function createJsEstimatorController({
 
 /**
  * Await a host estimator outside the synchronous DAG-ML WASM callback.
- * The host supplies native NodeTasks and awaits invokeAsync before continuing.
+ * The host supplies native NodeTasks and awaits invoke_async before continuing.
  * This is intentionally not a drop-in callback for execute_*_phase_json.
  */
-export function createAsyncJsEstimatorController({
-  dagMl,
-  controllerId,
-  controllerVersion = '1.0.0',
-  createEstimator,
-  restoreEstimator,
+export function create_async_js_estimator_controller({
+  dag_ml,
+  controller_id,
+  controller_version = '1.0.0',
+  create_estimator,
+  restore_estimator,
   dataset,
-  foldSet,
-  targetName = 'y',
-  operatorSelectors = [],
-  paramsForTask = (params) => params,
+  fold_set,
+  target_name = 'y',
+  operator_selectors = [],
+  params_for_task = (params) => params,
 }) {
-  const { training, folds, manifest } = controllerSetup({
-    dagMl, controllerId, controllerVersion, createEstimator,
-    dataset, foldSet, operatorSelectors, paramsForTask,
+  const { training, folds, manifest, refitIds } = controllerSetup({
+    dag_ml, controller_id, controller_version, create_estimator,
+    dataset, fold_set, operator_selectors, params_for_task,
   });
   let predictionData = null;
   let selectedVariant = null;
   const fitted = new Map();
 
-  async function fitOn(ids, params, exactSeed, variantId = 'base') {
+  async function fitOn(ids, params, exact_seed, variant_id = 'base') {
     const cohort = select(training, ids, true);
-    const estimator = await createEstimator({ params, ...seedFor(exactSeed) });
+    const estimator = await create_estimator({ params, ...seedFor(exact_seed) });
     await trainAsync(estimator, cohort.X, cohort.y);
-    fitted.set(variantId, estimator);
+    fitted.set(variant_id, estimator);
     return estimator;
   }
 
@@ -403,58 +440,58 @@ export function createAsyncJsEstimatorController({
   }
 
   function validateArtifact(payload) {
-    if (payload?.schema !== MODEL_SCHEMA || payload.controllerId !== controllerId ||
-        payload.controllerVersion !== controllerVersion || payload.nFeatures !== training.cols) {
+    if (payload?.schema !== MODEL_SCHEMA || payload.controller_id !== controller_id ||
+        payload.controller_version !== controller_version || payload.n_features !== training.cols) {
       throw new Error('JS estimator artifact is incompatible with this controller.');
     }
   }
 
   return {
     manifest,
-    async invokeAsync(id, taskJson, exactSeed) {
-      if (id !== controllerId) throw new Error(`Unexpected controller '${id}'.`);
-      const task = JSON.parse(taskJson);
-      if (task.node_plan?.controller_id !== controllerId ||
-          task.node_plan?.controller_version !== controllerVersion) {
+    async invoke_async(id, task_json, exact_seed) {
+      if (id !== controller_id) throw new Error(`Unexpected controller '${id}'.`);
+      const task = JSON.parse(task_json);
+      if (task.node_plan?.controller_id !== controller_id ||
+          task.node_plan?.controller_version !== controller_version) {
         throw new Error('NodeTask controller identity does not match its registered implementation.');
       }
-      const variantId = task.variant_id ?? 'base';
-      const params = paramsForTask(task.node_plan.params ?? {});
+      const variant_id = task.variant_id ?? 'base';
+      const params = params_for_task(task.node_plan.params ?? {});
       if (task.phase === 'FIT_CV') {
         const fold = folds.get(task.fold_id);
         if (!fold) throw new Error(`Unknown DAG-ML fold '${task.fold_id}'.`);
         const cohort = select(training, fold.train_sample_ids, true);
-        const estimator = await createEstimator({ params, ...seedFor(exactSeed) });
+        const estimator = await create_estimator({ params, ...seedFor(exact_seed) });
         await trainAsync(estimator, cohort.X, cohort.y);
         const values = await predictFrom(estimator, training, fold.validation_sample_ids);
-        return JSON.stringify(createDagMlNodeResult(task, {
-          sampleIds: fold.validation_sample_ids, values, targetNames: [targetName],
+        return JSON.stringify(create_dag_ml_node_result(task, {
+          sample_ids: fold.validation_sample_ids, values, target_names: [target_name],
         }));
       }
       if (task.phase === 'REFIT') {
-        await fitOn(foldSet.sample_ids, params, exactSeed, variantId);
-        selectedVariant = variantId;
-        return JSON.stringify(createDagMlNodeResult(task));
+        await fitOn(refitIds, params, exact_seed, variant_id);
+        selectedVariant = variant_id;
+        return JSON.stringify(create_dag_ml_node_result(task));
       }
       if (task.phase === 'PREDICT') {
-        const estimator = fitted.get(variantId) ?? fitted.get(selectedVariant);
+        const estimator = fitted.get(variant_id) ?? fitted.get(selectedVariant);
         if (!estimator) throw new Error('Predict requires a refitted or restored estimator.');
-        if (!predictionData) throw new Error('Call setPredictionDataset() before DAG-ML PREDICT.');
-        return JSON.stringify(createDagMlNodeResult(task, {
-          sampleIds: predictionData.sampleIds,
-          values: await predictFrom(estimator, predictionData, predictionData.sampleIds),
-          targetNames: [targetName],
+        if (!predictionData) throw new Error('Call set_prediction_dataset() before DAG-ML PREDICT.');
+        return JSON.stringify(create_dag_ml_node_result(task, {
+          sample_ids: predictionData.sample_ids,
+          values: await predictFrom(estimator, predictionData, predictionData.sample_ids),
+          target_names: [target_name],
         }));
       }
       throw new Error(`Unsupported DAG-ML phase '${task.phase}'.`);
     },
-    setPredictionDataset(value) {
+    set_prediction_dataset(value) {
       const next = rowsFrom(value, 'prediction dataset', false);
       if (next.cols !== training.cols) throw new RangeError('Prediction feature count differs from training.');
       predictionData = next;
     },
-    async fitFull(params = {}, seed = '0') {
-      const estimator = await fitOn(foldSet.sample_ids, paramsForTask(params), seed);
+    async fit_full(params = {}, seed = '0') {
+      const estimator = await fitOn(refitIds, params_for_task(params), seed);
       selectedVariant = 'base';
       return estimator;
     },
@@ -463,105 +500,23 @@ export function createAsyncJsEstimatorController({
       if (!estimator) throw new Error('Fit or restore an estimator before prediction.');
       const data = rowsFrom(value, 'prediction dataset', false);
       if (data.cols !== training.cols) throw new RangeError('Prediction feature count differs from training.');
-      return (await predictFrom(estimator, data, data.sampleIds)).map((row) => row[0]);
+      return (await predictFrom(estimator, data, data.sample_ids)).map((row) => row[0]);
     },
-    async exportModel() {
+    async export_model() {
       const estimator = fitted.get(selectedVariant);
       if (!estimator || typeof estimator.toJSON !== 'function') {
         throw new Error('This estimator has no JSON model export.');
       }
-      return { schema: MODEL_SCHEMA, controllerId, controllerVersion,
-        nFeatures: training.cols, model: await estimator.toJSON() };
+      return { schema: MODEL_SCHEMA, controller_id, controller_version,
+        n_features: training.cols, model: await estimator.toJSON() };
     },
-    async importModel(payload) {
+    async import_model(payload) {
       validateArtifact(payload);
-      requireFunction(restoreEstimator, 'restoreEstimator');
-      const estimator = await restoreEstimator(payload.model);
+      requireFunction(restore_estimator, 'restore_estimator');
+      const estimator = await restore_estimator(payload.model);
       if (typeof estimator?.predict !== 'function') throw new TypeError('Restored estimator lacks predict().');
       fitted.set('base', estimator);
       selectedVariant = 'base';
     },
   };
-}
-
-/** Optional ml-random-forest adapter; the package is loaded only when requested. */
-export async function createRandomForestController(options) {
-  let forest;
-  try {
-    forest = await import('ml-random-forest');
-  } catch (error) {
-    if (error?.code !== 'ERR_MODULE_NOT_FOUND') throw error;
-    throw new Error('Install the optional ml-random-forest package to use this controller.', { cause: error });
-  }
-  const classification = options.task === 'classification';
-  const Constructor = classification ? forest.RandomForestClassifier : forest.RandomForestRegression;
-  if (typeof Constructor !== 'function') throw new TypeError('ml-random-forest lacks the requested estimator.');
-  return createJsEstimatorController({
-    ...options,
-    controllerId: options.controllerId ??
-      (classification ? 'controller:js.random_forest_classifier' : 'controller:js.random_forest_regression'),
-    paramsForTask: (params) => {
-      const { n_estimators, ...rest } = params;
-      return { ...rest, ...(n_estimators == null ? {} : { nEstimators: n_estimators }) };
-    },
-    createEstimator: ({ params, seed }) => new Constructor({ ...params, seed }),
-    restoreEstimator: (model) => Constructor.load(model),
-  });
-}
-
-/** Native n4m coefficient-model adapter. Numerics remain entirely in Methods WASM. */
-export function createN4mModelController({ methods, modelType, ...options }) {
-  if (typeof methods?.fitModel !== 'function' || typeof methods?.predictModel !== 'function') {
-    throw new TypeError('An initialized @nirs4all/methods binding is required.');
-  }
-  if (typeof modelType !== 'string' || !modelType) throw new TypeError('modelType is required.');
-  const asMatrix = (rows) => ({
-    data: Float64Array.from(rows.flat()), rows: rows.length, cols: rows[0].length,
-  });
-  const asEstimator = (model = null, params = {}) => ({
-    fit(X, y) {
-      const components = params.n_components ?? 1;
-      if (!Number.isInteger(components) || components < 1) {
-        throw new TypeError('n_components must be a positive integer.');
-      }
-      const vector = params.params ?? [];
-      if (!Array.isArray(vector) || vector.some((value) => !Number.isFinite(value))) {
-        throw new TypeError('n4m params must be a finite positional number array.');
-      }
-      model = methods.fitModel(modelType, asMatrix(X),
-        { data: Float64Array.from(y), rows: y.length, cols: 1 }, components, vector);
-    },
-    predict(X) {
-      if (!model) throw new Error('Fit or restore the n4m model before prediction.');
-      const result = methods.predictModel(model, asMatrix(X));
-      if (result.cols !== 1 || result.rows !== X.length) {
-        throw new TypeError('n4m model returned an incompatible prediction shape.');
-      }
-      return Array.from(result.data);
-    },
-    toJSON() {
-      if (!model) throw new Error('Fit the n4m model before export.');
-      return {
-        coefficients: Array.from(model.coefficients),
-        xMean: Array.from(model.xMean),
-        yMean: Array.from(model.yMean),
-        intercept: model.intercept == null ? null : Array.from(model.intercept),
-        n_features: model.n_features,
-        n_targets: model.n_targets,
-      };
-    },
-  });
-  return createJsEstimatorController({
-    ...options,
-    controllerId: options.controllerId ?? `controller:methods.${modelType.toLowerCase()}`,
-    createEstimator: ({ params }) => asEstimator(null, params),
-    restoreEstimator: (model) => asEstimator({
-      coefficients: Float64Array.from(model.coefficients),
-      xMean: Float64Array.from(model.xMean),
-      yMean: Float64Array.from(model.yMean),
-      intercept: model.intercept == null ? null : Float64Array.from(model.intercept),
-      n_features: model.n_features,
-      n_targets: model.n_targets,
-    }),
-  });
 }

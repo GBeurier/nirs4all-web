@@ -1,7 +1,9 @@
 import type { Matrix } from "./types.js";
+/** Integer option input: a safe-integer number or (for exact 64-bit values) a bigint. */
+export type IntegerOption = number | bigint;
 export interface MixedEffectsOptions {
     reml?: boolean;
-    max_evaluations?: number;
+    max_evaluations?: IntegerOption;
     tolerance?: number;
     rank_tolerance?: number;
     boundary_tolerance?: number;
@@ -14,8 +16,11 @@ export interface MixedEffectsResult {
     standard_errors: (number | null)[] | null;
     covariance: (number | null)[][] | null;
     variances: (number | null)[] | null;
-    diagnostics: Record<string, number | string | null>;
-    options: Record<string, number | null>;
+    diagnostics: Record<string, number | null>;
+    /** Every nonfinite (null) diagnostic: "NaN" is undefined, "Infinity"/"-Infinity" unbounded. */
+    nonfinite_diagnostics: Record<string, string>;
+    /** 64-bit integer options are numbers, or exact decimal strings beyond Number.MAX_SAFE_INTEGER. */
+    options: Record<string, number | string | null>;
     uncertainty_kind: "conditional_plugin_standard_error";
     warnings: string[];
 }
@@ -30,9 +35,10 @@ export interface FanovaOptions {
     max_depth?: number;
     min_samples_leaf?: number;
     max_features?: number;
-    seed?: number;
+    /** uint64; pass a bigint for values above Number.MAX_SAFE_INTEGER. */
+    seed?: IntegerOption;
     max_order?: number;
-    max_marginal_evaluations?: number;
+    max_marginal_evaluations?: IntegerOption;
     X_valid?: Matrix;
     y_valid?: Matrix;
 }
@@ -51,7 +57,8 @@ export interface FanovaResult {
         tree_sd: number | null;
     }[];
     diagnostics: Record<string, number | null>;
-    options: Record<string, number | null>;
+    /** 64-bit integer options are numbers, or exact decimal strings beyond Number.MAX_SAFE_INTEGER. */
+    options: Record<string, number | string | null>;
     domain_measure: "uniform_product";
     aggregation: "mean_per_tree_normalized_components";
     uncertainty_kind: "tree_dispersion_not_confidence";

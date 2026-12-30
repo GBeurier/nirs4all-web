@@ -1,12 +1,53 @@
 /* tslint:disable */
 /* eslint-disable */
 
+/**
+ * A reusable ENVI Standard scene over a synchronous JavaScript byte range source.
+ */
+export class EnviRangeScene {
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * Typed declarations in source band order.
+     */
+    calibration(): any;
+    /**
+     * Bind an immutable source and hash it in bounded chunks once.
+     *
+     * `readAt(offset, length)` must return precisely the requested bytes as
+     * a Uint8Array. Use a Blob and FileReaderSync from a browser worker.
+     */
+    constructor(header_name: string, header_bytes: Uint8Array, binary_name: string, binary_size: number, read_at: Function);
+    /**
+     * Read one half-open window as a dense SpectralRecord with Float64Array voxels.
+     */
+    readWindow(row_start: number, row_end: number | null | undefined, col_start: number, col_end?: number | null): any;
+    /**
+     * Original extent as [rows, columns, bands].
+     */
+    shape(): Uint32Array;
+    /**
+     * Selected extent as [rows, columns, bands], without reading voxels.
+     */
+    windowShape(row_start: number, row_end: number | null | undefined, col_start: number, col_end?: number | null): Uint32Array;
+    /**
+     * Bind an immutable source using its full SHA-256 already verified by the caller.
+     */
+    static withVerifiedSha256(header_name: string, header_bytes: Uint8Array, binary_name: string, binary_size: number, read_at: Function, sha256: Uint8Array): EnviRangeScene;
+}
+
 export function _start(): void;
 
 /**
  * Decode an explicitly declared non-spectral PNG/VCF profile through the Rust owner.
  */
-export function decodeMultimodalBytes(profile: string, bytes: Uint8Array | number[], max_decoded_bytes: number): any;
+export function decodeMultimodalBytes(profile: string, bytes: Uint8Array, max_decoded_bytes: number): any;
+
+/**
+ * Name of the signal to load from `records`, the objects of one file returned
+ * by `openBytes`, when the user names none; `undefined` without any signal.
+ */
+export function defaultSignal(records: any): string | undefined;
 
 /**
  * Export formats, software presets and the requirements of each format.
@@ -33,7 +74,7 @@ export function multimodalReaderCatalog(): any;
  * Single-file HDF5 / NetCDF payloads decode directly through this entry
  * point now that `fmt-hdf5` is on.
  */
-export function openBytes(filename: string, bytes: Uint8Array | number[]): any;
+export function openBytes(filename: string, bytes: Uint8Array, options?: object | null): any;
 
 /**
  * Decode a file by name + bytes plus a map of sidecar names → byte
@@ -42,7 +83,7 @@ export function openBytes(filename: string, bytes: Uint8Array | number[]): any;
  * AVIRIS/ERDAS LAN and the HDF5-backed sidecar formats (FGI XML+HDF5,
  * NetCDF MFRSR with its QC YAML) now that `fmt-hdf5` is on.
  */
-export function openWithSidecars(filename: string, bytes: Uint8Array | number[], sidecars: any): any;
+export function openWithSidecars(filename: string, bytes: Uint8Array, sidecars: any, options?: object | null): any;
 
 /**
  * Plan the conversions that make `records` writable for `target`.
@@ -62,7 +103,12 @@ export function planConversion(records: any, target: string | null | undefined, 
  * inspected; pass the entire buffer or just the head — the implementation is
  * the same.
  */
-export function probeBytes(filename: string, bytes: Uint8Array | number[]): any;
+export function probeBytes(filename: string, bytes: Uint8Array): any;
+
+/**
+ * Read declared ENVI Standard calibration without a binary source.
+ */
+export function readEnviCalibration(header_bytes: Uint8Array): any;
 
 /**
  * Readers compiled into this WASM bundle.
@@ -80,7 +126,7 @@ export function recommended_chunk_size_mb(): number;
  * payload. The rules live inside each format module; this binding only
  * serializes them for browser UIs.
  */
-export function sidecarRequirements(filename: string, bytes: Uint8Array | number[]): any;
+export function sidecarRequirements(filename: string, bytes: Uint8Array): any;
 
 /**
  * Crate version exposed to JS.
@@ -103,17 +149,26 @@ export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly _start: () => void;
     readonly decodeMultimodalBytes: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
+    readonly defaultSignal: (a: any) => [number, number, number, number];
     readonly exportTargets: () => [number, number, number];
     readonly features: () => [number, number, number];
     readonly multimodalReaderCatalog: () => [number, number, number];
-    readonly openBytes: (a: number, b: number, c: number, d: number) => [number, number, number];
-    readonly openWithSidecars: (a: number, b: number, c: number, d: number, e: any) => [number, number, number];
+    readonly openBytes: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
+    readonly openWithSidecars: (a: number, b: number, c: number, d: number, e: any, f: number) => [number, number, number];
     readonly planConversion: (a: any, b: number, c: number, d: any) => [number, number, number];
     readonly probeBytes: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly readerCatalog: () => [number, number, number];
-    readonly recommended_chunk_size_mb: () => number;
     readonly sidecarRequirements: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly version: () => [number, number];
+    readonly writeRecords: (a: any, b: number, c: number, d: any) => [number, number, number];
+    readonly __wbg_envirangescene_free: (a: number, b: number) => void;
+    readonly envirangescene_calibration: (a: number) => [number, number, number];
+    readonly envirangescene_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: any) => [number, number, number];
+    readonly envirangescene_readWindow: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
+    readonly envirangescene_shape: (a: number) => [number, number];
+    readonly envirangescene_windowShape: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
+    readonly envirangescene_withVerifiedSha256: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: any, i: number, j: number) => [number, number, number];
+    readonly readEnviCalibration: (a: number, b: number) => [number, number, number];
     readonly rust_zstd_wasm_shim_calloc: (a: number, b: number) => number;
     readonly rust_zstd_wasm_shim_free: (a: number) => void;
     readonly rust_zstd_wasm_shim_malloc: (a: number) => number;
@@ -122,14 +177,14 @@ export interface InitOutput {
     readonly rust_zstd_wasm_shim_memmove: (a: number, b: number, c: number) => number;
     readonly rust_zstd_wasm_shim_memset: (a: number, b: number, c: number) => number;
     readonly rust_zstd_wasm_shim_qsort: (a: number, b: number, c: number, d: number) => void;
-    readonly writeRecords: (a: any, b: number, c: number, d: any) => [number, number, number];
+    readonly recommended_chunk_size_mb: () => number;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
-    readonly __wbindgen_free: (a: number, b: number, c: number) => void;
     readonly __wbindgen_exn_store: (a: number) => void;
     readonly __externref_table_alloc: () => number;
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __externref_table_dealloc: (a: number) => void;
+    readonly __wbindgen_free: (a: number, b: number, c: number) => void;
     readonly __wbindgen_start: () => void;
 }
 

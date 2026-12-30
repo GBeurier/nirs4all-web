@@ -1,0 +1,26 @@
+{
+  "schema_version": "nirs4all.ui-release-artifact/v1",
+  "package": {
+    "name": "nirs4all-ui",
+    "version": "0.4.1",
+    "repository": "git+https://github.com/GBeurier/nirs4all-ui.git"
+  },
+  "source": {
+    "commit_sha": "314ae0cea89217835be95562255640b78acb97a5",
+    "dirty": false
+  },
+  "artifact": {
+    "filename": "nirs4all-ui-0.4.1.tgz",
+    "size": 4729917,
+    "sha256": "e43b7ca73f2e8b772db2dc19b45ee5832182fa24062c8add97f8cef9da964153",
+    "npm_integrity": "sha512-+BvkjWSb0Z6Km2T0of+d5mfuH/SrCCgYAgrnByjNg4BkCMr9qknYHjzHYrOMEhNgAWDz5VZVfcs4a4uH9SAhmQ==",
+    "npm_shasum": "426f7b260319149a5106807afe223f023b4c741a",
+    "entry_count": 1485,
+    "required_files": [
+      "LICENSE",
+      "dist/index.d.ts",
+      "dist/index.js",
+      "package.json"
+    ]
+  }
+}

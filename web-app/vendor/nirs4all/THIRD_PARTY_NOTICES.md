@@ -14,6 +14,8 @@ basis; the authoritative text always ships with each upstream project.
 | `anyhow`, `thiserror` | MIT OR Apache-2.0 | https://github.com/dtolnay |
 | `clap` | MIT OR Apache-2.0 | https://github.com/clap-rs/clap |
 | `sha2` (RustCrypto) | MIT OR Apache-2.0 | https://github.com/RustCrypto/hashes |
+| `rusqlite`, `libsqlite3-sys` (native builds) | MIT | https://github.com/rusqlite/rusqlite |
+| SQLite (bundled in native builds) | Public domain | https://sqlite.org/copyright.html |
 
 For the exhaustive, version-pinned dependency tree and its licenses, run:
 

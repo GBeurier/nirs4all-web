@@ -9,8 +9,8 @@ runs:
     - name: Clone nirs4all-core source next to the workspace
       shell: bash
       run: |
-        expected_ref="1dffd9f4472551cc09ad9d99ed9d40814bd003cc"
-        expected_tree="3990c98a44a49c2c3827f61daad78915e33e948a"
+        expected_ref="7a428631b4eecf50cf6e12939d4a77d880bc8611"
+        expected_tree="e56d9ab690f97c48db99d677b19f8d26d567feb6"
         sibling="$GITHUB_WORKSPACE/../nirs4all-core"
         rm -rf "$sibling"
         git clone --depth 1 https://github.com/GBeurier/nirs4all-core.git "$sibling"

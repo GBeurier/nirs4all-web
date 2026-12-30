@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.0 — 2026-12-30
 
 - Core runs the pipelines of the page, as in Python, R, Octave and Node.js: files, folds, searches, stacks, predictions and explanations. The default folds are those of Core, so the cross-validation scores of some models move; the final model and its test predictions stay the same.
 - The page uses the folds in an uploaded `folds.csv` and the sample column that IO identifies in metadata. It shows IO warnings about columns left out of the dataset.
@@ -12,10 +12,13 @@
 - The editor counts the combinations Core runs, including sweeps inside branches. Searches support up to 1,000 combinations by default, including zipped choices.
 - Without a split or a cross-validation step, Core uses two folds to choose between pipelines or parameter values. The test rows stay out of that choice. A fixed pipeline still fits once.
 - A split step replaces the dataset's test rows. The run says how many it replaces, and Explain uses the new test and training rows.
+- Permutation SHAP now includes wavelengths between named bands. The default Explain settings cover all wavelengths on the Corn and Beer samples.
+- Meat now uses the measured FTIR wavenumbers in ascending order. The two scans of each specimen stay together in validation, and each specimen contributes once to the score. The original training and test partitions are unchanged.
+- Download sample credits from the upload page, including in the offline app.
 - The results CSV shows class labels, and no residual between classes. Exported predictions keep the original row numbers even when the pipeline fits only once.
 - The starting pipeline limits the number of components to what the bands and the smallest training fold allow. An excessive setting now gives an error. Earlier fits silently used fewer components.
 - Runs and models kept in the browser by an earlier version are not read. The page says so and deletes nothing.
-- Use the 1.11 series: Methods 1.11, DAG-ML 0.13, DMD 0.3.3, IO 0.8, Formats 0.6.0, Core 0.11, UI 0.4 and Datasets 0.5. The node forms show the parameters and defaults of Methods 1.11.
+- Use Methods 1.11, DAG-ML 0.13, DMD 0.4, IO 0.8, Formats 0.6.0, Core 0.11, UI 0.4.1 and Datasets 0.5. The node forms show the parameters and defaults of Methods 1.11.
 - AOM-PLS-DA, AOM-Ridge, PLS-DA and OPLS-DA are classification models. The classification presets that name PLS-DA or AOM-PLS-DA run them; PLS-DA presets ran a PLS regression on class columns before and AOM-PLS-DA presets were left out.
 - A saved pipeline that sets a parameter its method no longer has shows a warning and its run is refused. The value was ignored without a message.
 - VSN is another algorithm in Methods 1.11. A saved pipeline with the former one is refused, and the message names its replacement, `preprocessing.scatter.correlation_weighted_snv`.

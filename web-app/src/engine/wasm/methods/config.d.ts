@@ -1,8 +1,12 @@
 import { Algorithm, Deflation, Solver } from "./types.js";
+/** Settings made on `config`, by native setter; empty for anything else. Used by
+ *  Model.fit, not exported by the package. */
+export declare function configSettings(config: unknown): ReadonlyMap<string, number>;
 /** RAII wrapper around n4m_config_t. */
 export declare class Config {
     private _ptr;
     private constructor();
+    private recordSetting;
     static create(): Config;
     get handle(): number;
     destroy(): void;

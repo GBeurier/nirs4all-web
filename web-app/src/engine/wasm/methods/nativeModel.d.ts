@@ -20,6 +20,8 @@ export declare class NativeModel {
     private constructor();
     /** Copy an affine MethodResult into a standalone native model. */
     static fromMethodResult(ctx: Context, result: MethodResult): NativeModel;
+    /** Import row-major features-by-targets coefficients as a predict-only model. */
+    static fromLinearPredictor(ctx: Context, coefficients: Matrix, intercept: Float64Array, sourceTrainingSamples?: number): NativeModel;
     /** Import a complete native N4MM model payload. */
     static fromN4mm(ctx: Context, payload: Uint8Array): NativeModel;
     /** Predict through libn4m; no coefficients are evaluated in JS. */

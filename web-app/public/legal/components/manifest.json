@@ -51,13 +51,13 @@
         },
         {
           "path": "PROVENANCE.json",
-          "size": 8686,
-          "sha256": "3a8bbf6536b1a3fc8d26181caea665f298038c826b50cdffcefda37655b0eeb2"
+          "size": 8909,
+          "sha256": "2bc9b5f986922036ef60446d310123f59d091e34086ce05afaa2fd1607640459"
         },
         {
           "path": "THIRD_PARTY_NOTICES.md",
-          "size": 1582,
-          "sha256": "36239a5e2cfb203f0f9b1a4d78578e938b35fc696e7bedc613e4030954ba14ac"
+          "size": 1766,
+          "sha256": "46f87ddad6dd36ca993a3cab1b3eae76d8a69e336200abd4610d723a32efd399"
         }
       ]
     },
@@ -106,13 +106,13 @@
         },
         {
           "path": "PROVENANCE.json",
-          "size": 4582,
-          "sha256": "7645d7260ded5905feaa98a0e62f36b212a10ec16f7636e164f9e30f62368955"
+          "size": 3560,
+          "sha256": "e631056a5cffbfea9f8c1a73b2414be624be63d23188490a8fa537483d16ff8c"
         },
         {
           "path": "THIRD_PARTY_NOTICES.md",
-          "size": 1573,
-          "sha256": "01a4064f18fa28336f49c40a4e2db4b40ebee4766160320174e5aaadc41304fd"
+          "size": 1964,
+          "sha256": "70ee0779117c72d94d55b9345e72f8e53152bcf9d52b5ba8d0cfa89f662c677b"
         }
       ]
     },
@@ -161,8 +161,8 @@
         },
         {
           "path": "PROVENANCE.json",
-          "size": 3402,
-          "sha256": "92f464323fb3cc0c788d77e32cedcd080fe96a21da7a8df96394f76581a3ab7f"
+          "size": 3399,
+          "sha256": "d15482252689b27742afb74bfbbbf9bafc49d9073adbf72820e71f15d8b13c7e"
         },
         {
           "path": "THIRD_PARTY_NOTICES.md",
@@ -210,6 +210,16 @@
           "sha256": "d5c22aa3118d240e877ad41c5d9fa232f9c77d757d4aac0c2f943afc0a95e0ef"
         },
         {
+          "path": "LICENSES/THIRD-PARTY/block-buffer-0.12.3/LICENSE-APACHE",
+          "size": 10849,
+          "sha256": "a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5"
+        },
+        {
+          "path": "LICENSES/THIRD-PARTY/block-buffer-0.12.3/LICENSE-MIT",
+          "size": 1082,
+          "sha256": "98181e7249d0c01737645ec982499ce99a0f07eb8f7d625b8840d799d10dbc01"
+        },
+        {
           "path": "LICENSES/THIRD-PARTY/bumpalo-3.20.3/LICENSE-APACHE",
           "size": 10847,
           "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
@@ -230,6 +240,16 @@
           "sha256": "378f5840b258e2779c39418f3f2d7b2ba96f1c7917dd6be0713f88305dbda397"
         },
         {
+          "path": "LICENSES/THIRD-PARTY/const-oid-0.10.3/LICENSE-APACHE",
+          "size": 10849,
+          "sha256": "a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5"
+        },
+        {
+          "path": "LICENSES/THIRD-PARTY/const-oid-0.10.3/LICENSE-MIT",
+          "size": 1082,
+          "sha256": "73b9dc2e79c7308998dd30296e073aefaefb944a68fb89aa412c23c0edcabcaa"
+        },
+        {
           "path": "LICENSES/THIRD-PARTY/cpufeatures-0.2.17/LICENSE-APACHE",
           "size": 10849,
           "sha256": "a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5"
@@ -240,6 +260,16 @@
           "sha256": "ae9baa7beea910273c2f384c2a6b721fb7bd02bda3436074a1072e4ee689f985"
         },
         {
+          "path": "LICENSES/THIRD-PARTY/cpufeatures-0.3.2/LICENSE-APACHE",
+          "size": 10849,
+          "sha256": "a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5"
+        },
+        {
+          "path": "LICENSES/THIRD-PARTY/cpufeatures-0.3.2/LICENSE-MIT",
+          "size": 1082,
+          "sha256": "73b9dc2e79c7308998dd30296e073aefaefb944a68fb89aa412c23c0edcabcaa"
+        },
+        {
           "path": "LICENSES/THIRD-PARTY/crypto-common-0.1.7/LICENSE-APACHE",
           "size": 10849,
           "sha256": "a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5"
@@ -248,6 +278,16 @@
           "path": "LICENSES/THIRD-PARTY/crypto-common-0.1.7/LICENSE-MIT",
           "size": 1065,
           "sha256": "3521672491a3479422d5fe1aca6645dd2984090f85da6e5205abfb18fb7a6897"
+        },
+        {
+          "path": "LICENSES/THIRD-PARTY/crypto-common-0.2.2/LICENSE-APACHE",
+          "size": 10849,
+          "sha256": "a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5"
+        },
+        {
+          "path": "LICENSES/THIRD-PARTY/crypto-common-0.2.2/LICENSE-MIT",
+          "size": 1070,
+          "sha256": "d2e7ec5355c96eeade56b09187ceb48a6a30299da3ce7531a66d3d11405ab963"
         },
         {
           "path": "LICENSES/THIRD-PARTY/csv-1.4.0/COPYING",
@@ -288,6 +328,16 @@
           "path": "LICENSES/THIRD-PARTY/digest-0.10.7/LICENSE-MIT",
           "size": 1057,
           "sha256": "9e0dfd2dd4173a530e238cb6adb37aa78c34c6bc7444e0e10c1ab5d8881f63ba"
+        },
+        {
+          "path": "LICENSES/THIRD-PARTY/digest-0.11.3/LICENSE-APACHE",
+          "size": 10849,
+          "sha256": "a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5"
+        },
+        {
+          "path": "LICENSES/THIRD-PARTY/digest-0.11.3/LICENSE-MIT",
+          "size": 1103,
+          "sha256": "af59cea35d7f5e2777a713b8d155d65efa2c339eb43f3c14e868c6ac8506edad"
         },
         {
           "path": "LICENSES/THIRD-PARTY/equivalent-1.0.3/LICENSE-APACHE",
@@ -360,6 +410,16 @@
           "sha256": "f7bdb3426d045cd50efd4953026e3eb5a83d0199f458a075602611b9344da5b9"
         },
         {
+          "path": "LICENSES/THIRD-PARTY/hybrid-array-0.4.16/LICENSE-APACHE",
+          "size": 10849,
+          "sha256": "a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5"
+        },
+        {
+          "path": "LICENSES/THIRD-PARTY/hybrid-array-0.4.16/LICENSE-MIT",
+          "size": 1082,
+          "sha256": "70c9d40f1f9545c3f133b8a67206e89da850f6468eed072281bb3701514114a9"
+        },
+        {
           "path": "LICENSES/THIRD-PARTY/indexmap-2.14.2/LICENSE-APACHE",
           "size": 10847,
           "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
@@ -400,6 +460,11 @@
           "sha256": "123a331b5dbf04c30097fa43b8f858bc85df671fe776de498d01f3d6b7c1f69e"
         },
         {
+          "path": "LICENSES/THIRD-PARTY/libyaml-rs-0.3.0/LICENSE-MIT",
+          "size": 1023,
+          "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
+        },
+        {
           "path": "LICENSES/THIRD-PARTY/memchr-2.8.3/COPYING",
           "size": 126,
           "sha256": "01c266bced4a434da0051174d6bee16a4c82cf634e2679b6155d40d75012390f"
@@ -415,189 +480,219 @@
           "sha256": "7e12e5df4bae12cb21581ba157ced20e1986a0508dd10d0e8a4ab9a4cf94e85c"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-core-0.4.0/owner/LICENSE",
+          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-core-0.5.0/owner/LICENSE",
           "size": 34020,
           "sha256": "d8a6cc31abc16b6748c7a21f21611f5a1ec33f67d22ca23d7da1c19b95496bee"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-core-0.4.0/owner/LICENSES/AGPL-3.0-or-later.txt",
+          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-core-0.5.0/owner/LICENSES/AGPL-3.0-or-later.txt",
           "size": 34020,
           "sha256": "d8a6cc31abc16b6748c7a21f21611f5a1ec33f67d22ca23d7da1c19b95496bee"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-core-0.4.0/owner/LICENSES/Apache-2.0.txt",
+          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-core-0.5.0/owner/LICENSES/Apache-2.0.txt",
           "size": 10280,
           "sha256": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-core-0.4.0/owner/LICENSES/BSD-3-Clause.txt",
+          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-core-0.5.0/owner/LICENSES/BSD-3-Clause.txt",
           "size": 1460,
           "sha256": "5a93d5831e1297ab10fe643e1a631e83be392896da14ee2951285a79012df69d"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-core-0.4.0/owner/LICENSES/CC-BY-4.0.txt",
+          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-core-0.5.0/owner/LICENSES/CC-BY-4.0.txt",
           "size": 17023,
           "sha256": "d557539df68e771cc1eedcc91d13f70fca930e508d11eedcafa4b15db49e3744"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-core-0.4.0/owner/LICENSES/COMMERCIAL-LICENSE.md",
+          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-core-0.5.0/owner/LICENSES/COMMERCIAL-LICENSE.md",
           "size": 682,
           "sha256": "951afe3e34cc4bfdea2253fc126d632fc76c3911dd3c39d0ce1eae9c144c60e5"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-core-0.4.0/owner/LICENSES/COMMERCIAL-LICENSE_FR.md",
+          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-core-0.5.0/owner/LICENSES/COMMERCIAL-LICENSE_FR.md",
           "size": 771,
           "sha256": "85f1526a08c0e6080510a9a04c635ff316b6f692e958e526e8042497146b3efa"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-core-0.4.0/owner/LICENSES/CeCILL-2.1.txt",
+          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-core-0.5.0/owner/LICENSES/CeCILL-2.1.txt",
           "size": 21778,
           "sha256": "4ea234937bc7b0aa5247e436690d1eb9324875bc7590ecde50befd38e35190a5"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-core-0.4.0/owner/LICENSES/MIT.txt",
+          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-core-0.5.0/owner/LICENSES/MIT.txt",
           "size": 1078,
           "sha256": "b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-core-0.4.0/owner/LICENSING.md",
+          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-core-0.5.0/owner/LICENSING.md",
           "size": 2541,
           "sha256": "efc4c0cf0b0e96be34154d7d3dde80e0bcb1868472afd33c56ecdef726c14031"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-core-0.4.0/owner/THIRD_PARTY_NOTICES.md",
+          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-core-0.5.0/owner/THIRD_PARTY_NOTICES.md",
           "size": 3698,
           "sha256": "dcafb67b86f1bc94141833c5bdfa320714ea8ca1c30c2cef5bb3fcdbc5a3e979"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-wasm-0.4.0/LICENSE",
+          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-wasm-0.5.0/LICENSE",
           "size": 34020,
           "sha256": "d8a6cc31abc16b6748c7a21f21611f5a1ec33f67d22ca23d7da1c19b95496bee"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-wasm-0.4.0/LICENSE-CeCILL-2.1",
+          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-wasm-0.5.0/LICENSE-CeCILL-2.1",
           "size": 21778,
           "sha256": "4ea234937bc7b0aa5247e436690d1eb9324875bc7590ecde50befd38e35190a5"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-wasm-0.4.0/owner/LICENSE",
+          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-wasm-0.5.0/owner/LICENSE",
           "size": 34020,
           "sha256": "d8a6cc31abc16b6748c7a21f21611f5a1ec33f67d22ca23d7da1c19b95496bee"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-wasm-0.4.0/owner/LICENSES/AGPL-3.0-or-later.txt",
+          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-wasm-0.5.0/owner/LICENSES/AGPL-3.0-or-later.txt",
           "size": 34020,
           "sha256": "d8a6cc31abc16b6748c7a21f21611f5a1ec33f67d22ca23d7da1c19b95496bee"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-wasm-0.4.0/owner/LICENSES/Apache-2.0.txt",
+          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-wasm-0.5.0/owner/LICENSES/Apache-2.0.txt",
           "size": 10280,
           "sha256": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-wasm-0.4.0/owner/LICENSES/BSD-3-Clause.txt",
+          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-wasm-0.5.0/owner/LICENSES/BSD-3-Clause.txt",
           "size": 1460,
           "sha256": "5a93d5831e1297ab10fe643e1a631e83be392896da14ee2951285a79012df69d"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-wasm-0.4.0/owner/LICENSES/CC-BY-4.0.txt",
+          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-wasm-0.5.0/owner/LICENSES/CC-BY-4.0.txt",
           "size": 17023,
           "sha256": "d557539df68e771cc1eedcc91d13f70fca930e508d11eedcafa4b15db49e3744"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-wasm-0.4.0/owner/LICENSES/COMMERCIAL-LICENSE.md",
+          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-wasm-0.5.0/owner/LICENSES/COMMERCIAL-LICENSE.md",
           "size": 682,
           "sha256": "951afe3e34cc4bfdea2253fc126d632fc76c3911dd3c39d0ce1eae9c144c60e5"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-wasm-0.4.0/owner/LICENSES/COMMERCIAL-LICENSE_FR.md",
+          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-wasm-0.5.0/owner/LICENSES/COMMERCIAL-LICENSE_FR.md",
           "size": 771,
           "sha256": "85f1526a08c0e6080510a9a04c635ff316b6f692e958e526e8042497146b3efa"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-wasm-0.4.0/owner/LICENSES/CeCILL-2.1.txt",
+          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-wasm-0.5.0/owner/LICENSES/CeCILL-2.1.txt",
           "size": 21778,
           "sha256": "4ea234937bc7b0aa5247e436690d1eb9324875bc7590ecde50befd38e35190a5"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-wasm-0.4.0/owner/LICENSES/MIT.txt",
+          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-wasm-0.5.0/owner/LICENSES/MIT.txt",
           "size": 1078,
           "sha256": "b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-wasm-0.4.0/owner/LICENSING.md",
+          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-wasm-0.5.0/owner/LICENSING.md",
           "size": 2541,
           "sha256": "efc4c0cf0b0e96be34154d7d3dde80e0bcb1868472afd33c56ecdef726c14031"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-wasm-0.4.0/owner/THIRD_PARTY_NOTICES.md",
+          "path": "LICENSES/THIRD-PARTY/nirs4all-datasets-wasm-0.5.0/owner/THIRD_PARTY_NOTICES.md",
           "size": 3698,
           "sha256": "dcafb67b86f1bc94141833c5bdfa320714ea8ca1c30c2cef5bb3fcdbc5a3e979"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-io-core-0.4.0/LICENSE",
+          "path": "LICENSES/THIRD-PARTY/nirs4all-formats-core-0.6.0/owner/LICENSES/AGPL-3.0-or-later.txt",
           "size": 34020,
           "sha256": "d8a6cc31abc16b6748c7a21f21611f5a1ec33f67d22ca23d7da1c19b95496bee"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-io-core-0.4.0/owner/COPY_PROVENANCE.md",
-          "size": 38239,
-          "sha256": "87adbeec7f7a594712b1c463bf7674a519887fa29354f09ada1e7371c3d10562"
+          "path": "LICENSES/THIRD-PARTY/nirs4all-formats-core-0.6.0/owner/LICENSES/CeCILL-2.1.txt",
+          "size": 21778,
+          "sha256": "4ea234937bc7b0aa5247e436690d1eb9324875bc7590ecde50befd38e35190a5"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-io-core-0.4.0/owner/LICENSE",
+          "path": "LICENSES/THIRD-PARTY/nirs4all-formats-core-0.6.0/owner/LICENSING.md",
+          "size": 1436,
+          "sha256": "a002efcef5dd83e5612fbd38990b0265da5fef66a67bfc7c849bdf06860076fd"
+        },
+        {
+          "path": "LICENSES/THIRD-PARTY/nirs4all-io-core-0.8.0/LICENSE",
           "size": 34020,
           "sha256": "d8a6cc31abc16b6748c7a21f21611f5a1ec33f67d22ca23d7da1c19b95496bee"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-io-core-0.4.0/owner/LICENSES/AGPL-3.0-or-later.txt",
+          "path": "LICENSES/THIRD-PARTY/nirs4all-io-core-0.8.0/owner/COPY_PROVENANCE.md",
+          "size": 37182,
+          "sha256": "f0a66f707ef2203482903e62c4812126b102fcb4c2af51684792b3ee92a4d7dc"
+        },
+        {
+          "path": "LICENSES/THIRD-PARTY/nirs4all-io-core-0.8.0/owner/LICENSE",
           "size": 34020,
           "sha256": "d8a6cc31abc16b6748c7a21f21611f5a1ec33f67d22ca23d7da1c19b95496bee"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-io-core-0.4.0/owner/LICENSES/Apache-2.0.txt",
+          "path": "LICENSES/THIRD-PARTY/nirs4all-io-core-0.8.0/owner/LICENSES/AGPL-3.0-or-later.txt",
+          "size": 34020,
+          "sha256": "d8a6cc31abc16b6748c7a21f21611f5a1ec33f67d22ca23d7da1c19b95496bee"
+        },
+        {
+          "path": "LICENSES/THIRD-PARTY/nirs4all-io-core-0.8.0/owner/LICENSES/Apache-2.0.txt",
           "size": 9723,
           "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-io-core-0.4.0/owner/LICENSES/BSD-3-Clause.txt",
+          "path": "LICENSES/THIRD-PARTY/nirs4all-io-core-0.8.0/owner/LICENSES/BSD-3-Clause.txt",
           "size": 1459,
           "sha256": "3cf06aba3588c41c514f6946bb2d757b413ff6491647d474800f55edca75dcb4"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-io-core-0.4.0/owner/LICENSES/COMMERCIAL-LICENSE.md",
+          "path": "LICENSES/THIRD-PARTY/nirs4all-io-core-0.8.0/owner/LICENSES/COMMERCIAL-LICENSE.md",
           "size": 670,
           "sha256": "e62a66dc45d618d419706048b17a840f87d0c0c5c940eadd1cf6ea13c7eae08f"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-io-core-0.4.0/owner/LICENSES/COMMERCIAL-LICENSE_FR.md",
+          "path": "LICENSES/THIRD-PARTY/nirs4all-io-core-0.8.0/owner/LICENSES/COMMERCIAL-LICENSE_FR.md",
           "size": 759,
           "sha256": "7d1fd841891d4cb53836a6aca2fbbf7f36ef3bca540a394a9d94633af34ea3d6"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-io-core-0.4.0/owner/LICENSES/CeCILL-2.1.txt",
+          "path": "LICENSES/THIRD-PARTY/nirs4all-io-core-0.8.0/owner/LICENSES/CeCILL-2.1.txt",
           "size": 21778,
           "sha256": "4ea234937bc7b0aa5247e436690d1eb9324875bc7590ecde50befd38e35190a5"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-io-core-0.4.0/owner/LICENSES/MIT.txt",
+          "path": "LICENSES/THIRD-PARTY/nirs4all-io-core-0.8.0/owner/LICENSES/MIT.txt",
           "size": 1078,
           "sha256": "b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-io-core-0.4.0/owner/LICENSES/Unicode-3.0.txt",
+          "path": "LICENSES/THIRD-PARTY/nirs4all-io-core-0.8.0/owner/LICENSES/Unicode-3.0.txt",
           "size": 1995,
           "sha256": "f7db81051789b729fea528a63ec4c938fdcb93d9d61d97dc8cc2e9df6d47f2a1"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-io-core-0.4.0/owner/LICENSING.md",
+          "path": "LICENSES/THIRD-PARTY/nirs4all-io-core-0.8.0/owner/LICENSES/Zlib-foldhash.txt",
+          "size": 856,
+          "sha256": "b1181a40b2a7b25cf66fd01481713bc1005df082c53ef73e851e55071b102744"
+        },
+        {
+          "path": "LICENSES/THIRD-PARTY/nirs4all-io-core-0.8.0/owner/LICENSES/Zlib.txt",
+          "size": 856,
+          "sha256": "e72111c52b7d96ebe25348dee19f0744f444d3c95ae6b1ecb6ccaecc5bce05ba"
+        },
+        {
+          "path": "LICENSES/THIRD-PARTY/nirs4all-io-core-0.8.0/owner/LICENSES/bzip2-1.0.6.txt",
+          "size": 2123,
+          "sha256": "54e1fd7bd53273e601c9599eb162a004dacddee031ae297ee7109a7beb93b1c2"
+        },
+        {
+          "path": "LICENSES/THIRD-PARTY/nirs4all-io-core-0.8.0/owner/LICENSING.md",
           "size": 2113,
           "sha256": "b41ad1d4b8e62c89e42704fc4c9b5bb8a2099a0ad0680d72e95efb57c5d3326c"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/nirs4all-io-core-0.4.0/owner/THIRD_PARTY_NOTICES.md",
-          "size": 5732,
-          "sha256": "c2f5c9061e7bc5a259a2d630330930ce9438f157e9646724824730ce516a5179"
+          "path": "LICENSES/THIRD-PARTY/nirs4all-io-core-0.8.0/owner/THIRD_PARTY_NOTICES.md",
+          "size": 6852,
+          "sha256": "4d618d7e9024ae372f6b701061c80ae512639624548447f43440da8376536e4c"
         },
         {
           "path": "LICENSES/THIRD-PARTY/once_cell-1.21.4/LICENSE-APACHE",
@@ -725,12 +820,12 @@
           "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/serde_json-1.0.154/LICENSE-APACHE",
+          "path": "LICENSES/THIRD-PARTY/serde_json-1.0.157/LICENSE-APACHE",
           "size": 9723,
           "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a"
         },
         {
-          "path": "LICENSES/THIRD-PARTY/serde_json-1.0.154/LICENSE-MIT",
+          "path": "LICENSES/THIRD-PARTY/serde_json-1.0.157/LICENSE-MIT",
           "size": 1023,
           "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
         },
@@ -753,6 +848,16 @@
           "path": "LICENSES/THIRD-PARTY/sha2-0.10.9/LICENSE-MIT",
           "size": 1138,
           "sha256": "b4eb00df6e2a4d22518fcaa6a2b4646f249b3a3c9814509b22bd2091f1392ff1"
+        },
+        {
+          "path": "LICENSES/THIRD-PARTY/sha2-0.11.3/LICENSE-APACHE",
+          "size": 10849,
+          "sha256": "a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5"
+        },
+        {
+          "path": "LICENSES/THIRD-PARTY/sha2-0.11.3/LICENSE-MIT",
+          "size": 1196,
+          "sha256": "831e0f43ad0bf014c1c4fec5767aae470434c1d66d6e671be2d823e729063e25"
         },
         {
           "path": "LICENSES/THIRD-PARTY/slab-0.4.12/LICENSE",
@@ -915,14 +1020,24 @@
           "sha256": "cb5aedb296c5246d1f22e9099f925a65146f9f0d6b4eebba97fd27a6cdbbab2d"
         },
         {
+          "path": "LICENSES/THIRD-PARTY/yaml_serde-0.10.7/LICENSE-APACHE",
+          "size": 9723,
+          "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a"
+        },
+        {
+          "path": "LICENSES/THIRD-PARTY/yaml_serde-0.10.7/LICENSE-MIT",
+          "size": 1023,
+          "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
+        },
+        {
           "path": "LICENSES/THIRD-PARTY/zmij-1.0.23/LICENSE-MIT",
           "size": 1023,
           "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
         },
         {
           "path": "PROVENANCE.json",
-          "size": 29061,
-          "sha256": "351d17c36d03f3429d2629148a81d83356de2bb826040e7a6ef4f91d815ecfdd"
+          "size": 33063,
+          "sha256": "457ca61e67a19de27f427414835f8596058aae1356d3416d3de937ee9185b36e"
         },
         {
           "path": "THIRD_PARTY_NOTICES.md",
@@ -931,8 +1046,8 @@
         },
         {
           "path": "nirs4all-datasets-wasm.licenses.json",
-          "size": 27887,
-          "sha256": "f49b0d7b99bcfcdc8d3e8b0008ffc82cb38b58557a2077ba60fdb876ad20be01"
+          "size": 32341,
+          "sha256": "bd37da1ff14b03e31406d39a32e73bca6d87fcb3690d678afd9d0d9ef7418375"
         }
       ]
     },
@@ -981,13 +1096,13 @@
         },
         {
           "path": "PROVENANCE.json",
-          "size": 18508,
-          "sha256": "f89427f1796d998dac2660a154400e3c88bd5af2d9c308115b19d76a4c7e9e54"
+          "size": 18628,
+          "sha256": "4e189e26d5cffb5d635df6c72ceed12062d4bff86f265e3f80c562dbf9b55e97"
         },
         {
           "path": "THIRD_PARTY_NOTICES.md",
-          "size": 2630,
-          "sha256": "39e06e5ca05c5bc5bab725d15f2eb28bfde7c33d79906c9f38534b7bb731a34a"
+          "size": 2916,
+          "sha256": "c7c01db02577d4148965612c68072d5b20d51706b3f010237a3c06b9ff654d2b"
         },
         {
           "path": "reader-backports/hdf5-reader/LICENSE-APACHE",
@@ -1001,8 +1116,8 @@
         },
         {
           "path": "reader-backports/hdf5-reader/PROVENANCE.json",
-          "size": 5845,
-          "sha256": "f568cb1ca6c529b6723e56a614a955343b52dea1bd38e3616673d3a867c0a779"
+          "size": 6105,
+          "sha256": "b543d124fdbb17d337b279af6e3a5bbb9c4a56a95c63fd21b5bf842ebbad3431"
         },
         {
           "path": "reader-backports/netcdf-reader/LICENSE-APACHE",
@@ -1017,7 +1132,7 @@
         {
           "path": "reader-backports/netcdf-reader/PROVENANCE.json",
           "size": 3357,
-          "sha256": "d35cc18475750fd1edffb52ea5daec0f85eabd640e64c8978e8af05105bc5c54"
+          "sha256": "78737654822cfb7137b5d6e8bc58b377f7078518a9b4a0885b2561a0e500928c"
         }
       ]
     },
@@ -1026,8 +1141,8 @@
       "files": [
         {
           "path": "COPY_PROVENANCE.md",
-          "size": 38239,
-          "sha256": "87adbeec7f7a594712b1c463bf7674a519887fa29354f09ada1e7371c3d10562"
+          "size": 37182,
+          "sha256": "f0a66f707ef2203482903e62c4812126b102fcb4c2af51684792b3ee92a4d7dc"
         },
         {
           "path": "LICENSE",
@@ -1075,24 +1190,39 @@
           "sha256": "f7db81051789b729fea528a63ec4c938fdcb93d9d61d97dc8cc2e9df6d47f2a1"
         },
         {
+          "path": "LICENSES/Zlib-foldhash.txt",
+          "size": 856,
+          "sha256": "b1181a40b2a7b25cf66fd01481713bc1005df082c53ef73e851e55071b102744"
+        },
+        {
+          "path": "LICENSES/Zlib.txt",
+          "size": 856,
+          "sha256": "e72111c52b7d96ebe25348dee19f0744f444d3c95ae6b1ecb6ccaecc5bce05ba"
+        },
+        {
+          "path": "LICENSES/bzip2-1.0.6.txt",
+          "size": 2123,
+          "sha256": "54e1fd7bd53273e601c9599eb162a004dacddee031ae297ee7109a7beb93b1c2"
+        },
+        {
           "path": "LICENSING.md",
           "size": 2113,
           "sha256": "b41ad1d4b8e62c89e42704fc4c9b5bb8a2099a0ad0680d72e95efb57c5d3326c"
         },
         {
           "path": "PROVENANCE.json",
-          "size": 5412,
-          "sha256": "23402d20488f9f858f4e06cf98e913d9e753e5a3409b4eea2af43880dcba9031"
+          "size": 6107,
+          "sha256": "afbf97c1f1598213f36433ae3a34b9b595cb6b75869854b6af20fd9a4a9edd79"
         },
         {
           "path": "THIRD_PARTY_NOTICES.md",
-          "size": 5732,
-          "sha256": "c2f5c9061e7bc5a259a2d630330930ce9438f157e9646724824730ce516a5179"
+          "size": 6852,
+          "sha256": "4d618d7e9024ae372f6b701061c80ae512639624548447f43440da8376536e4c"
         },
         {
           "path": "nirs4all-io-wasm.cdx.json",
-          "size": 34796,
-          "sha256": "43dd5e731f7f87fdce3f7f20ad04f5d7f162a48e9943d1dc2bcc6909b2d05e77"
+          "size": 72802,
+          "sha256": "decb73bc5c210da2c145fd2be3558c52fb245efc08f164faa26999228b0d8166"
         }
       ]
     },
@@ -1176,13 +1306,13 @@
         },
         {
           "path": "PROVENANCE.json",
-          "size": 10495,
-          "sha256": "9f7233bd040975ba120b59768cb70accc66bccd255a6af788e6f6656cd917a22"
+          "size": 11349,
+          "sha256": "7ce307ac4e57fb4798ca8cb91e9cd5e9d75868ca565cc201fb1740f4043cd087"
         },
         {
           "path": "THIRD_PARTY_LICENSES.md",
-          "size": 7437,
-          "sha256": "3da01033fea5f1efe31a5865693d294c7c378aad51d81f1e5dc9c07e668f752f"
+          "size": 7522,
+          "sha256": "43e117d52819134929208c28231056a72bbcd92bac09c0ae5311f9df3b7a96b8"
         }
       ]
     }

@@ -2,6 +2,8 @@
 //
 // Thin ccall/cwrap wrappers around the Emscripten module.
 import { Status, N4mError } from "./types.js";
+const ABI_MAJOR = 2;
+const ABI_MINOR = 32;
 let _module = null;
 /** Load and cache the Emscripten module. Call once at app startup. */
 export async function loadModule() {
@@ -12,8 +14,13 @@ export async function loadModule() {
     // `stage:wasm`. The import path must stay relative to dist/ so the shipped
     // package resolves the loader it bundles.
     const factory = (await import("./n4m.js")).default;
-    _module = await factory({});
-    return _module;
+    const module = await factory({});
+    const status = module.ccall("n4m_check_abi_compatibility", "number", ["number", "number"], [ABI_MAJOR, ABI_MINOR]);
+    if (status !== Status.OK) {
+        throw new N4mError(status, `libn4m WASM rejected required ABI ${ABI_MAJOR}.${ABI_MINOR}`);
+    }
+    _module = module;
+    return module;
 }
 export function getModule() {
     if (_module === null) {

@@ -1,20 +1,20 @@
 {
   "schema": "nirs4all-web.public-npm-acquisition.v1",
   "package": "@nirs4all/io-wasm",
-  "version": "0.4.0",
+  "version": "0.8.0",
   "source": {
     "repository": "https://github.com/GBeurier/nirs4all-io",
-    "commit": "c1c3cdfa0e394ef696c56ac65bfabdef1b65a468",
-    "tree": "a342170073609eb80ba500e28db5cb4e46ca26d6",
-    "tag": "v0.4.0"
+    "commit": "52b8e3471e75ba197cfaa2257210d21953c3bfe8",
+    "tree": "4b9316abef7024dddb65f7ed2a6c9982fb7210a1",
+    "tag": "v0.8.0"
   },
   "acquisition": {
-    "metadata_url": "https://registry.npmjs.org/@nirs4all/io-wasm/0.4.0",
-    "tarball_url": "https://registry.npmjs.org/@nirs4all/io-wasm/-/io-wasm-0.4.0.tgz",
-    "size": 1136647,
-    "sha256": "41266de8a32f6a9a3db848e33c8acb26ca900457e7f7c9b0afc1fcc0a0cf9e89",
-    "sha1": "f6e10725e7fe47ca1f57a28f3309446ccde1a62a",
-    "integrity": "sha512-7Yl4OimR7DaUTucD6PEAKUY19tZ0bFizejO1hghQ9zDcgNZUPQz8wintgtUCHuBTuPyG2gApfbAdTcfOmSxD0Q=="
+    "metadata_url": "https://registry.npmjs.org/@nirs4all/io-wasm/0.8.0",
+    "tarball_url": "https://registry.npmjs.org/@nirs4all/io-wasm/-/io-wasm-0.8.0.tgz",
+    "size": 2715770,
+    "sha256": "6bb483737f518411ad9a4da8033ebb56b07d406ea03d1df9a04e6b12b4ddf83b",
+    "sha1": "4eda53f2c571cd0f1c2603c5603dc97ac9de1fed",
+    "integrity": "sha512-XMd0IyLxHELL6lX3G+7oJn+g/UBBzejhxpVcxzewDYIIDV1HHc0nnRVMBNuI1+Bqsn1YhVPvTQFVwBXTTSaaHQ=="
   },
   "reproducibility": {
     "performed_by_web": false,
@@ -26,8 +26,8 @@
       "sha256": "d8a6cc31abc16b6748c7a21f21611f5a1ec33f67d22ca23d7da1c19b95496bee"
     },
     "nirs4all-io-wasm.cdx.json": {
-      "size": 34796,
-      "sha256": "43dd5e731f7f87fdce3f7f20ad04f5d7f162a48e9943d1dc2bcc6909b2d05e77"
+      "size": 72802,
+      "sha256": "decb73bc5c210da2c145fd2be3558c52fb245efc08f164faa26999228b0d8166"
     },
     "LICENSES/COMMERCIAL-LICENSE_FR.md": {
       "size": 759,
@@ -38,48 +38,64 @@
       "sha256": "e62a66dc45d618d419706048b17a840f87d0c0c5c940eadd1cf6ea13c7eae08f"
     },
     "COPY_PROVENANCE.md": {
-      "size": 38239,
-      "sha256": "87adbeec7f7a594712b1c463bf7674a519887fa29354f09ada1e7371c3d10562"
+      "size": 37182,
+      "sha256": "f0a66f707ef2203482903e62c4812126b102fcb4c2af51684792b3ee92a4d7dc"
     },
     "LICENSING.md": {
       "size": 2113,
       "sha256": "b41ad1d4b8e62c89e42704fc4c9b5bb8a2099a0ad0680d72e95efb57c5d3326c"
     },
     "README.md": {
-      "size": 9605,
-      "sha256": "2285c8cebe803539518727f0ffaa7cf79da7b8db0d68f77fa7c5928d6de27c1f"
+      "size": 10126,
+      "sha256": "b2b3a8a9d5013ec6c88179280dcaf321b2c5bc8ed7fc6478fda6935c6bfeef4e"
     },
     "THIRD_PARTY_NOTICES.md": {
-      "size": 5732,
-      "sha256": "c2f5c9061e7bc5a259a2d630330930ce9438f157e9646724824730ce516a5179"
+      "size": 6852,
+      "sha256": "4d618d7e9024ae372f6b701061c80ae512639624548447f43440da8376536e4c"
+    },
+    "assembled-wire.mjs": {
+      "size": 13429,
+      "sha256": "954e2bf6b717f131cd1773a92412ddaf54d3847ee1ccf8e6c6d3f1915db4a0db"
     },
     "idiomatic.mjs": {
       "size": 2684,
       "sha256": "a041c2304307eccbe805cfb97868eb2640fafe2fc51da8237e0a535135d1bfa3"
+    },
+    "inspection.mjs": {
+      "size": 4651,
+      "sha256": "3183aebf46fadf8d70a046f6b2341addf56469d0a638fcf87a311cce45857adc"
     },
     "numeric-wire.mjs": {
       "size": 1949,
       "sha256": "82e35e14f51aa49f6ad2da382e26d080e7b4ec84b257b6cf77da52b5410d618b"
     },
     "public-dataset.mjs": {
-      "size": 31123,
-      "sha256": "ab29fc57e4e78e3c6b49bd3aae026d3f310750c974803b7fa00a44906f621981"
+      "size": 33747,
+      "sha256": "932f466e837003292ddbc09cb93c87fd97a5348616072cfd5a1a82882de3ef7a"
+    },
+    "assembled-wire.d.ts": {
+      "size": 1192,
+      "sha256": "c08ae5be3a934420e1470ef97dc77977df4123215ca67e716167c04b751fffe3"
     },
     "idiomatic.d.ts": {
       "size": 2255,
       "sha256": "76cac94b2829a64977359ea807dd1c84bef41cb60af291c14eb3eecb372ceef0"
     },
+    "inspection.d.ts": {
+      "size": 807,
+      "sha256": "1813efe6caf80eae65805f7fd00ca47d5f5952d96123da319e3272fb60aa18cb"
+    },
     "types/nirs4all-io.d.ts": {
-      "size": 12078,
-      "sha256": "6d6f5a8c0f445e740c15f81e0c00298bfaa9915eba05a1a53b4a1b2bc35c91f5"
+      "size": 12123,
+      "sha256": "5f4c23ba801e23f93c474b9d8cec1e327e496a48e0a915302b8fddc55d5fe268"
     },
     "numeric-wire.d.ts": {
       "size": 744,
       "sha256": "48a26a8d6754a59e3d074c3c52351970e3f5725f3991899913bf61810229c0b0"
     },
     "public-dataset.d.ts": {
-      "size": 4765,
-      "sha256": "c5f53b89e2ceb21bc9aafe0d6ed8bd2f037eda58f1a36997ca895ec638c181a8"
+      "size": 5435,
+      "sha256": "8af73ec419eca2fd3928429bc0725ac6d8d9730c83ea934f5898be0299d67de3"
     },
     "LICENSES/AGPL-3.0-or-later.txt": {
       "size": 34020,
@@ -93,6 +109,10 @@
       "size": 1459,
       "sha256": "3cf06aba3588c41c514f6946bb2d757b413ff6491647d474800f55edca75dcb4"
     },
+    "LICENSES/bzip2-1.0.6.txt": {
+      "size": 2123,
+      "sha256": "54e1fd7bd53273e601c9599eb162a004dacddee031ae297ee7109a7beb93b1c2"
+    },
     "LICENSES/CeCILL-2.1.txt": {
       "size": 21778,
       "sha256": "4ea234937bc7b0aa5247e436690d1eb9324875bc7590ecde50befd38e35190a5"
@@ -105,44 +125,44 @@
       "size": 1995,
       "sha256": "f7db81051789b729fea528a63ec4c938fdcb93d9d61d97dc8cc2e9df6d47f2a1"
     },
-    "assembled-wire.mjs": {
-      "size": 11485,
-      "sha256": "c48f85e9c1243e5df67c778746b2275c6d8a79f87491d1b48951775d92786b45"
+    "LICENSES/Zlib-foldhash.txt": {
+      "size": 856,
+      "sha256": "b1181a40b2a7b25cf66fd01481713bc1005df082c53ef73e851e55071b102744"
     },
-    "assembled-wire.d.ts": {
-      "size": 1034,
-      "sha256": "4a07bd3320c2b58fd4ada71b04f88152737fa2e04ab974d5420c93a3993174b3"
+    "LICENSES/Zlib.txt": {
+      "size": 856,
+      "sha256": "e72111c52b7d96ebe25348dee19f0744f444d3c95ae6b1ecb6ccaecc5bce05ba"
     },
     "nirs4all_io_wasm.js": {
-      "size": 27221,
-      "sha256": "d3388bccc2540ead86cc41c27d0a932d732293df3ff61df8a85b2ff1f83bdc8c"
+      "size": 33402,
+      "sha256": "1985a8ce36e786d6dc9985ee02c830386b551e9641129657323f8887461d4be6"
     },
     "nirs4all_io_wasm.d.ts": {
-      "size": 6417,
-      "sha256": "65b2236b75322c7e2ee2e1ccb0d2303808c43593c5ab7c0ccddf1a79a69f9615"
+      "size": 17008,
+      "sha256": "a144ac7a0b7befd5d59d2b79221e9092a26566587794fd8c4b0175113b3cd69b"
     },
     "nirs4all_io_wasm_bg.wasm": {
-      "size": 2923508,
-      "sha256": "8aa49ab5482f0485fbb6434d1e30e02117bf0c02f0ca1d0382fdb4184bb8d247"
+      "size": 6978756,
+      "sha256": "c72f303dca99b5821762f92fbd12ca703c394614d9cf0093e2b027ec1e062da1"
     },
     "nirs4all_io_wasm_bg.wasm.d.ts": {
-      "size": 1465,
-      "sha256": "7c02f3dc116def130fe58a76321504653d20583636924c1837ab9f31301ef7a5"
+      "size": 2109,
+      "sha256": "6110f6432d7ebfbcef3e9f50240e8e61f1d68ebd3f57f68b1d93728097817e65"
     },
     "package.json": {
       "size": 689,
-      "sha256": "1890c5814417080b4c0553ac5305cddab5dfba7f5a14e33b27b0781da5f011e4"
+      "sha256": "606aaabb5a407cd57aadd15446c931ded31400c968dc762f776d2952bffebde3"
     }
   },
   "browser_deployment": {
     "payload": "Owner Release browser build; distinct from the registry Node payload.",
-    "receipt_url": "https://github.com/GBeurier/nirs4all-io/releases/download/v0.4.0/nirs4all-io-browser-web.provenance.json",
+    "receipt_url": "https://github.com/GBeurier/nirs4all-io/releases/download/v0.8.0/nirs4all-io-browser-web.provenance.json",
     "build": {
       "tool": "wasm-pack 0.15.0",
       "target": "web",
       "profile": "release",
       "cargo_locked": true,
-      "lock_sha256": "fbdce3687d53eda8934cf9d6e4efe91f85a627b45451d97c4b8c8f0b30e9a75b",
+      "lock_sha256": "a92f463d58b2497796b07687231e2f58ef2512a91502175a08f2735385492914",
       "command": "wasm-pack build bindings/wasm --target web --release -- --locked",
       "host": "Linux x86_64"
     }
